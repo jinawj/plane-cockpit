@@ -1263,6 +1263,7 @@
     Ft.hidden = !f;
     mini();
     rudUI();
+    tagsVis();
   }
   const TODN = { day: '낮', dusk: '해질녘', night: '밤' };
   const TOUR = {
@@ -1647,6 +1648,9 @@
       mem[k] = !mem[k];
       keep();
       screenUI();
+      // 켰는데도 안 보이는 때에는 까닭을 알려 준다
+      if (k === 'tags' && mem.tags && $('tags').hidden)
+        toast(cur() ? '이름표는 절차를 따라 하는 동안에는 숨습니다.' : '이름표는 ‘전체’나 좌석 시점에서 보입니다.');
     };
   $('fullb').onclick = () => {
     scrMenu(false);
@@ -1788,7 +1792,10 @@
     }
   };
   function tagsVis() {
-    $('tags').hidden = !mem.tags || view.mode !== 'look' || !!cur();
+    const off = !mem.tags || view.mode !== 'look' || !!cur();
+    if ($('tags').hidden === off) return;
+    $('tags').hidden = off;
+    need = true; // 다시 나타날 때 자리를 새로 잡는다
   }
   const tv = v3(0, 0, 0);
   function placeTags() {
