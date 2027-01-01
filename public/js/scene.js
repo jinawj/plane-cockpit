@@ -2110,51 +2110,97 @@ function pedADeco(g, p) {
   t('STBY', 408.5, 257, 2.5);
   t('TA', 421, 253.5, 2.5);
   t('TA/RA', 433.6, 257, 2.3);
-  // 추력 레버 둘레: 휠 자리, 트림 눈금, 가운데 눈금
+  // 추력 레버 둘레. 레버 각도 1도가 2mm이고 IDLE(0)이 y 132에 온다
   plate(140, 2, 180, 210);
+  R(184, 4, 92, 206, '#4f6c7c');
+  const yel = '#f5cf3a',
+    tri = (x, y, d, c = ink, r = 2.6) => {
+      // d 쪽을 가리키는 세모
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(x + d * r, y);
+      g.lineTo(x - d * r, y - r);
+      g.lineTo(x - d * r, y + r);
+      g.fill();
+    };
   for (const d of [-1, 1]) {
     const X = (q) => 230 + d * q;
     slot(X(79), 9, 19, 196);
-    R(Math.min(X(47), X(67)), 8, 20, 198, '#1d262b');
-    for (let i = 0; i <= 26; i++)
-      ln(ink, i % 4 ? 0.4 : 0.7, [X(66), 46 + i * 4.4], [X(i % 4 ? 63.5 : 61.5), 46 + i * 4.4]);
-    R(Math.min(X(66.2), X(67.4)), 78, 1.2, 62, '#39c25a');
-    ['UP', '0', '', '', 'DN'].forEach((s, i) => s && t(s, X(56), 46 + i * 27, 3));
-    ['4', '', '1', '2', '3'].forEach((s, i) => s && t(s, X(56), 46 + i * 24, 3));
-    ['43', '40', '35', '30', '25'].forEach((s, i) => t(s, X(51), 74 + i * 17, 2.5, 'center', '#8fe6a0'));
-    for (const [y, s] of [
-      [20, 'TO/GA'],
-      [50, 'FLX'],
-      [54, 'MCT'],
-      [80, 'CL'],
-      [134, '0'],
-    ])
-      t(s, X(39.5), y, 2.7);
-    for (const y of [20, 50, 80, 134]) ln(ink, 0.6, [X(34), y + (y === 50 ? 2 : 0)], [X(28), y + (y === 50 ? 2 : 0)]);
-    ln(ink, 0.5, [X(39.5), 84], [X(39.5), 97]);
-    vtx(g, 'A/THR', X(39.5), 108, 2.7);
-    ln(ink, 0.5, [X(39.5), 119], [X(39.5), 130]);
-    slot(X(20.5), 8, 7, 194);
+    // 피치 트림 눈금: 바깥쪽 CG, 안쪽 UP/DN, 초록 이륙 구간
+    R(Math.min(X(46.5), X(67.5)), 4, 21, 206, '#1d262b');
+    R(Math.min(X(48.2), X(50.6)), 64, 2.4, 105, '#39c25a');
+    ln(ink, 0.6, [X(51.4), 38], [X(51.4), 181]);
+    [
+      ['4', 44],
+      ['3', 58.5],
+      ['2', 76],
+      ['1', 98],
+      ['0', 118],
+      ['1', 139.5],
+      ['2', 161.5],
+      ['3', 176.5],
+    ].forEach(([s, y], i) => {
+      ln(ink, 0.7, [X(51.4), y], [X(53.4), y]);
+      t(s, X(55.4), y - (i === 4 ? 0 : 1.2), 2.9);
+      i !== 4 && t(i < 4 ? 'UP' : 'DN', X(55.2), y + 2.3, 2.2);
+    });
+    ln(ink, 0.6, [X(51.4), 64], [X(58.6), 64], [X(58.6), 169], [X(51.4), 169]);
+    [
+      ['17', 64, '10.5'],
+      ['20', 85],
+      ['25', 106],
+      ['30', 127],
+      ['35', 148],
+      ['40', 169, 0, '43'],
+    ].forEach(([s, y, a, b]) => {
+      ln(ink, 0.7, [X(58.6), y], [X(60), y]);
+      t('CG', X(63.2), y - (a ? 6 : 3.1), 2.3);
+      a && t(a, X(63.2), y - 3, 2.3);
+      t(s, X(63), y, 2.6);
+      b && t(b, X(63), y + 3.1, 2.4);
+    });
+    // 레버 자리 이름
+    for (const [y, a, b] of [
+      [42, 'TO', 'GA'],
+      [62, 'FLX', 'MCT'],
+      [82, 'CL'],
+    ]) {
+      t(a, X(39.6), b ? y - 1.7 : y, 3);
+      b && t(b, X(39.6), y + 1.7, 3);
+      tri(X(32.8), y, -d);
+    }
+    ln(ink, 0.7, [X(34.6), 82], [X(34.6), 132], [X(29.6), 132]);
+    [...'A/THR'].forEach((s, i) => t(s, X(39.4), 93 + i * 6.6, 4.4));
+    t('0', X(38), 132, 3.2);
+    tri(X(43.2), 132, d, ink, 2.9);
+    // 역추력 구간: 빗금은 글자를 피해 양옆에만 긋는다
+    g.save();
+    g.beginPath();
+    g.rect(Math.min(X(34.6), X(43)), 138, 8.4, 36);
+    g.clip();
+    for (let i = 0; i < 12; i++) ln(yel, 0.6, [X(43.5), 136 + i * 3.6], [X(34), 128 + i * 3.6]);
+    g.restore();
+    R(X(38.4) - 2.3, 143.5, 4.6, 21, '#4f6c7c');
+    [...'REV'].forEach((s, i) => t(s, X(38.4), 147.5 + i * 6.5, 4.6, 'center', yel));
+    ln(yel, 0.8, [X(34.6), 145], [X(34.6), 172]);
+    tri(X(32.8), 172, -d, yel);
+    t('FULL', X(37.5), 179.5, 3.2, 'center', yel);
+    // 레버가 지나가는 홈
+    rr(g, X(17.75) - 10, 31, 20, 172, 2);
+    g.fillStyle = '#131a1f';
+    g.fill();
+    g.strokeStyle = '#86a2b0';
+    g.lineWidth = 0.6;
+    g.stroke();
+    R(X(17.75) - 8.2, 33, 16.4, 167, '#232e35');
   }
-  R(218, 6, 24, 198, '#1d262b');
-  for (let a = 0; a <= 45; a += 5) {
-    const y = a <= 25 ? 134 - a * 2.16 : a <= 35 ? 80 - (a - 25) * 3 : 50 - (a - 35) * 3;
-    t(String(a), 230, y, 3.4);
-    ln(ink, 0.5, [221, y], [225, y]);
-    ln(ink, 0.5, [235, y], [239, y]);
+  // 가운데 눈금: REV FULL이 0, CL이 45
+  for (let a = 0; a <= 45; a++) {
+    const y = 172 - a * 2,
+      w = a % 5 ? 1.5 : 2.3;
+    for (const e of [-1, 1]) ln(ink, a % 5 ? 0.35 : 0.5, [230 + e * 6.2, y], [230 + e * (6.2 - w), y]);
+    a % 5 || t(String(a), 230, y, 3.1);
   }
-  const or = '#ff8a24';
-  g.save();
-  g.beginPath();
-  g.rect(221, 146, 18, 42);
-  g.clip();
-  for (let i = -2; i < 9; i++) ln(or, 1.4, [219, 152 + i * 6], [241, 142 + i * 6]);
-  g.restore();
-  R(223, 159, 14, 12, '#1d262b');
-  t('REV', 230, 162.5, 3.6, 'center', or);
-  t('FULL', 230, 167.5, 3.4, 'center', or);
-  ln(or, 1, [230, 190], [230, 199]);
-  ln(or, 1, [227, 196], [230, 200], [233, 196]);
   // 엔진 시동
   plate(184, 214, 92, 72);
   four(184, 214, 92, 72, 4.5);
@@ -2200,19 +2246,14 @@ function pedADeco(g, p) {
     t('1/2', X(17.5), 334, 3.8);
     t('FULL', X(18), 363, 3.8);
   }
-  // 플랩: 조금 솟은 둥근 판
+  // 플랩: 위로 볼록한 눈금판(입체는 pedExtra의 arch)
   plate(278, 289, 129, 89);
   four(278, 289, 129, 89, 6);
-  g.fillStyle = '#5d7a89';
-  rr(g, 285, 298, 39, 76, 3);
-  g.fill();
-  g.strokeStyle = '#2b3d48';
-  g.lineWidth = 0.8;
-  g.stroke();
-  slot(304, 298, 10, 73);
+  R(284.5, 298, 39, 76, '#4a6473');
+  slot(304, 299, 9, 74);
   for (const e of [-1, 1]) {
     const X = (q) => 304 + e * q;
-    ln(ink, 0.6, [X(7.5), 298], [X(7.5), 365]);
+    ln(ink, 0.9, [X(7), 300], [X(7), 365]);
     [
       ['0', 300],
       ['1', 311],
@@ -2220,8 +2261,8 @@ function pedADeco(g, p) {
       ['3', 344],
       ['FULL', 365],
     ].forEach(([s, y]) => {
-      ln(ink, 0.6, [X(7.5), y], [X(10), y]);
-      t(s, X(14), y, s.length > 1 ? 3.1 : 3.8);
+      ln(ink, 0.9, [X(7), y], [X(10), y]);
+      t(s, X(14), y, s.length > 1 ? 3.1 : 4);
     });
   }
   t('FLAPS', 362, 331, 6);
@@ -2770,7 +2811,7 @@ const Mt = (c, r = 0.6, m = 0.1, e = 0.3) => {
   glow.push(t);
   return shade(t);
 };
-let mTog, mBlk, mGry, mWht, mLev, mRed, mMet, mGls, knobMat;
+let mStl, mHnd, mTog, mBlk, mGry, mWht, mLev, mRed, mMet, mGls, knobMat;
 /* 잡고 있는 동안의 상태: LIFT는 뽑아 든 손잡이 */
 const LIFT = {};
 const act3 = new Map();
@@ -3056,7 +3097,7 @@ function plate(w, h, lines, bg, fg, z = 1) {
 }
 /* 밀고 당기는 레버의 자리(패널 위쪽이 +, 단위 m). app.js의 끌기도 이 값을 쓴다 */
 const SLIDE = {
-  thr: [-0.084, -0.046, -0.02, 0.008, 0.038, 0.068],
+  thr: [-0.084, -0.044, -0.019, 0.006, 0.026, 0.046], // 1도에 2mm: REV FULL -20, IDLE 0, CL 25, FLX/MCT 35, TO GA 45
   spd: [0.027, 0.019, 0, -0.029],
   flap: [0.034, 0.023, 0.008, -0.01, -0.031],
   gear: [0.024, -0.016],
@@ -3122,8 +3163,25 @@ function tile(w, d, h, r, m, x, y, z) {
     z + b,
   );
 }
-/* 추력 레버가 움직이는 둥근 언덕. y는 패널 안 세로 자리(m) */
-const hump = (y) => 0.028 * Math.max(0, Math.cos(Math.min(1, Math.abs(y - 0.193) / 0.103) * (Math.PI / 2))) ** 0.8;
+/* 레버가 움직이는 둥근 언덕(원의 일부). y는 패널 안 세로 자리(m), c 가운데, a 반 길이, h 높이 */
+const arcR = (a, h) => (a * a + h * h) / (2 * h);
+const arcZ = (y, c, a, h) => {
+  const R = arcR(a, h),
+    d = Math.abs(y - c);
+  return d < a ? Math.sqrt(R * R - d * d) - R + h : 0;
+};
+const hump = (y) => arcZ(y, 0.193, 0.103, 0.04), // 추력 레버
+  humpT = (y) => arcZ(y, 0.193, 0.103, 0.034), // 그 옆 트림 눈금
+  humpF = (y) => arcZ(y, -0.036, 0.038, 0.011); // 플랩 눈금판
+/* 단면 [반지름, 높이]를 z축 둘레로 돌린 모양 */
+const turn = (L, m, n = 36) =>
+  mesh(
+    new X3.LatheGeometry(
+      L.map((q) => new X3.Vector2(q[0] / 1000, q[1] / 1000)),
+      n,
+    ).rotateX(Math.PI / 2),
+    m,
+  );
 function buildMover(p, c, grp) {
   const o = new X3.Group(),
     pv = new X3.Group();
@@ -3138,15 +3196,53 @@ function buildMover(p, c, grp) {
   let T = () => [0],
     A = () => {};
   if (/^gasp/.test(id)) {
+    // 도톰한 테 안의 검은 구멍에 원통이 솟아 있다. 둘레 위쪽에 잔홈, 앞면은 막힌 평면
+    const kn = new X3.CylinderGeometry(0.0197, 0.0197, 0.0042, 144, 1, true),
+      q = kn.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const k = (i % 145) % 2 ? 0.965 : 1;
+      q.setXYZ(i, q.getX(i) * k, q.getY(i), q.getZ(i) * k);
+    }
+    kn.computeVertexNormals();
     o.add(
-      Cy(0.026, 0.033, 0.006, Mt('#3f5d70', 0.6, 0.1, 0.4), 0, 0, 0.003, 40).rotateX(z90),
-      mesh(new X3.TorusGeometry(0.0245, 0.003, 12, 40), mGls, 0, 0, 0.006),
+      turn(
+        [
+          [36, 0],
+          [34, 0.8],
+          [31, 2.6],
+          [28.5, 3.3],
+          [27, 2.6],
+          [26.2, 0],
+        ],
+        Mt('#3d5f77', 0.75, 0, 0.5),
+        48,
+      ),
+      mesh(new X3.CircleGeometry(0.0266, 40), Mt('#050607', 0.9, 0, 0.1), 0, 0, 0.0007),
     );
     pv.add(
-      mesh(new X3.CylinderGeometry(0.0195, 0.0215, 0.026, 36, 1, true).rotateX(z90), mGls, 0, 0, 0.017),
-      mesh(new X3.TorusGeometry(0.0175, 0.0024, 12, 36), mGls, 0, 0, 0.03),
-      Cy(0.016, 0.016, 0.002, mBlk, 0, 0, 0.014, 30).rotateX(z90),
-      Bx(0.0016, 0.009, 0.001, mWht, 0, 0.0185, 0.0325),
+      turn(
+        [
+          [22, 0],
+          [21, 11],
+          [19.6, 21],
+          [19.2, 21.6],
+        ],
+        mGls,
+        48,
+      ),
+      mesh(kn.rotateX(z90), mBlk, 0, 0, 0.0238),
+      turn(
+        [
+          [19.4, 25.8],
+          [19.2, 26.5],
+          [18.4, 26.9],
+          [17.8, 26.5],
+          [17.4, 25.9],
+          [0, 25.6],
+        ],
+        mGls,
+        48,
+      ),
     );
     T = () => [(-angOf(c) * Math.PI) / 180];
     A = (q) => (pv.rotation.z = q[0]);
@@ -3228,32 +3324,103 @@ function buildMover(p, c, grp) {
     T = () => [-(V(id) / (c.pos.length - 1) - 0.5) * 1.0];
     A = (q) => (pv.rotation.x = q[0]);
   } else if (/^thr/.test(id)) {
+    // s는 바깥쪽. 팔은 머리 바로 밑에서 안쪽이 파여 있고, 아래에는 홈을 덮는 휜 판이 붙어 함께 움직인다
     const s = id === 'thr1' ? -1 : 1,
-      arm = tile(0.033, 0.036, 0.05, 0.006, mGls, 0, -0.004, 0),
-      hd = Cy(0.0155, 0.0155, 0.041, mGls, 0, 0.006, 0.07, 32);
-    hd.rotation.z = z90;
-    const ring1 = Cy(0.0157, 0.0157, 0.0015, mMet, 0, 0.006, 0.07, 32);
-    ring1.rotation.z = z90;
-    const at = Cy(0.0045, 0.0045, 0.004, mRed, s * 0.0222, 0.006, 0.07);
+      R = arcR(0.103, 0.04),
+      sh = new X3.Shape(),
+      U = (k, u, z, ...a) => sh[k](...[u, z, ...a].map((q, i) => (q * (i % 2 ? 1 : s)) / 1000));
+    U('moveTo', 5.5, -12);
+    U('lineTo', 5.5, 82);
+    U('lineTo', -1, 82);
+    U('lineTo', -1, 58);
+    U('quadraticCurveTo', -1, 50, -7, 50);
+    U('lineTo', -10, 50);
+    U('quadraticCurveTo', -12, 50, -12, 47);
+    U('lineTo', -12, -12);
+    const arm = new X3.ExtrudeGeometry(sh, {
+      depth: 0.019,
+      bevelSize: 0.0012,
+      bevelThickness: 0.0015,
+      bevelSegments: 2,
+      curveSegments: 8,
+    })
+      .rotateX(z90)
+      .translate(0, 0.0095, 0);
+    const cov = new X3.PlaneGeometry(0.0205, 0.104, 1, 26).translate(-s * 0.00275, -0.011, 0),
+      q = cov.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const a = q.getY(i) / R;
+      q.setY(i, Math.sin(a) * (R + 0.0016));
+      q.setZ(i, Math.cos(a) * (R + 0.0016) - R);
+    }
+    cov.computeVertexNormals();
+    const hd = turn(
+      [
+        [0, -17.2],
+        [13.8, -17.2],
+        [15.6, -16.7],
+        [16.2, -15.6],
+        [15.8, -14.2],
+        [15, -13.2],
+        [14.7, 0],
+        [15, 13.2],
+        [15.8, 14.2],
+        [16.2, 15.6],
+        [15.6, 16.7],
+        [13.8, 17.2],
+        [0, 17.2],
+      ],
+      mHnd,
+    );
+    hd.rotation.y = z90;
+    hd.position.z = 0.08;
+    const at = Cy(0.0048, 0.0048, 0.004, mRed, s * 0.0186, 0, 0.08);
     at.rotation.z = z90;
-    pv.add(arm, hd, ring1, at, tile(0.022, 0.02, 0.016, 0.005, mBlk, 0, 0.002, 0.046));
-    const n = plate(0.012, 0.012, [id[3]], '#14181a', '#ffffff');
-    n.position.set(0, 0.006, 0.0858);
-    pv.add(n);
+    pv.add(mesh(arm, mHnd), mesh(cov, mBlk), hd, at);
     T = () => [LIFT[id] ?? sl[V(id)]];
+    // 언덕의 둥근 면에 늘 수직으로 선다
     A = (q) => {
+      const y = o.position.y + q[0];
       pv.position.y = q[0];
-      pv.position.z = hump(o.position.y + q[0]);
-      pv.rotation.x = -q[0] * 3.2;
+      pv.position.z = hump(y);
+      pv.rotation.x = -Math.asin((y - 0.193) / R);
     };
   } else if (/^mst/.test(id)) {
-    const cap = Bx(0.023, 0.018, 0.016, mGls, 0, 0, 0.034),
-      n = plate(0.019, 0.0135, ['ENG', id[3]], '#14181a', '#ffffff');
-    n.position.set(0, 0, 0.0422);
-    const s = Cy(0.0062, 0.0068, 0.028, mMet, 0, 0, 0.014);
-    s.rotation.x = z90;
-    pv.add(s, cap, n);
-    for (const z of [0.009, 0.016]) pv.add(Cy(0.0074, 0.0074, 0.003, mMet, 0, 0, z, 28).rotateX(z90));
+    // 금속 기둥 위에 얇은 네모 금속판. 윗면만 검고 조종사 쪽으로 기울었다
+    const cap = new X3.Group(),
+      n = plate(0.0152, 0.0142, ['ENG', id[3]], '#15181a', '#e9e6df');
+    n.position.z = 0.00475;
+    cap.add(
+      tile(0.0188, 0.0178, 0.004, 0.0028, mStl, 0, 0, 0),
+      tile(0.0166, 0.0156, 0.0008, 0.0022, mBlk, 0, 0, 0.0038),
+      n,
+    );
+    cap.position.z = 0.0305;
+    cap.rotation.x = 0.3;
+    cap.updateMatrix();
+    for (const m of [...cap.children]) {
+      m.applyMatrix4(cap.matrix);
+      pv.add(m);
+    }
+    pv.add(
+      turn(
+        [
+          [6.4, 0],
+          [6.4, 6],
+          [7.2, 6.4],
+          [7.2, 8.4],
+          [6.2, 8.9],
+          [6.2, 11],
+          [7.2, 11.6],
+          [7.9, 15],
+          [8, 19],
+          [7.2, 23.5],
+          [5.6, 27.5],
+          [5, 31],
+        ],
+        mStl,
+      ),
+    );
     // 밑동을 축으로 앞뒤로 젖혀진다
     T = () => [LIFT[id + 'y'] ?? sl[V(id)], up()];
     A = (q) => ((pv.rotation.x = -q[0] * 24), (pv.position.z = q[1]));
@@ -3271,26 +3438,39 @@ function buildMover(p, c, grp) {
             [0, 0, 0.071, 0.0145, 0.0095],
             [0, 0, 0.073, 0.011, 0.007],
           ]),
-          mGls,
+          mHnd,
         ),
       );
     else {
-      // 원반 두 장을 포갠 손잡이. 아래 것이 당겨 올리는 걸쇠다
-      const dsc = (r, z) =>
+      // 가로로 길고 둥글게 솟은 손잡이. 밑의 작은 판 두 장이 당겨 올리는 걸쇠다
+      pv.add(
         mesh(
-          loft([
-            [0, 0, z - 0.0045, r * 0.8, r * 0.44],
-            [0, 0, z - 0.002, r, r * 0.55],
-            [0, 0, z + 0.002, r, r * 0.55],
-            [0, 0, z + 0.0055, r * 0.86, r * 0.46],
-          ]),
-          mGls,
-        );
-      pv.add(dsc(0.0185, 0.034), Cy(0.0034, 0.0034, 0.016, mMet, 0, 0, 0.044, 18).rotateX(z90), dsc(0.0215, 0.053));
-      o.add(tile(0.026, 0.004, 0.004, 0.0015, mBlk, 0, 0.038, 0));
+          loft(
+            [
+              [0, 0, 0.0445, 0.017, 0.0105],
+              [0, 0, 0.0452, 0.0208, 0.0138],
+              [0, 0, 0.0475, 0.0213, 0.0142],
+              [0, 0.0006, 0.0515, 0.0202, 0.0128],
+              [0, 0.0012, 0.0555, 0.0165, 0.0095],
+              [0, 0.0016, 0.0578, 0.0098, 0.0052],
+              [0, 0.0016, 0.0584, 0.002, 0.001],
+            ],
+            40,
+            0.62,
+          ),
+          mHnd,
+        ),
+        tile(0.029, 0.021, 0.0042, 0.005, mHnd, 0, -0.001, 0.0325),
+        tile(0.017, 0.015, 0.0035, 0.004, mHnd, 0, 0, 0.0235),
+        Cy(0.0032, 0.0032, 0.03, mMet, 0, 0, 0.03, 18).rotateX(z90),
+      );
     }
     T = () => [LIFT[id + 'y'] ?? sl[V(id)], up() + (id === 'spd' && V(id) === 1 ? 0.009 : 0)];
-    A = (q) => ((pv.position.y = q[0]), (pv.position.z = q[1]), (pv.rotation.x = -q[0] * 2.4));
+    A = (q) => {
+      pv.position.y = q[0];
+      pv.position.z = q[1] + (id === 'flap' ? humpF(o.position.y + q[0]) : 0);
+      pv.rotation.x = -q[0] * (id === 'flap' ? 7 : 2.4);
+    };
   } else if (id === 'gear') {
     // 바퀴 모양 손잡이
     const w = Cy(0.0135, 0.0135, 0.013, mBlk, 0, 0, 0.041, 32),
@@ -3868,6 +4048,8 @@ function buildScene() {
   mLev = Mt('#9aa5ad', 0.45, 0.1);
   mRed = Mt('#b3221b');
   mMet = Mt('#b7bfc3', 0.35, 0.6);
+  mStl = Mt('#aeb1b0', 0.3, 0.5, 0.24);
+  mHnd = Mt('#1d2124', 0.3, 0.1, 0.35); // 레버 손잡이: 둥근 면이 읽히도록 mGls보다 조금 밝다
   mTog = Mt('#cdc9bf', 0.4, 0.1, 0.62);
   mGls = Mt('#101315', 0.22, 0.15, 0.35);
   mBel = Mt('#84a6bd', 0.85);
@@ -4206,38 +4388,40 @@ function rectsPlate(p, L) {
 function pedExtra(p, grp, mat, fh) {
   const X = (x) => (x - p.w / 2) / 1000,
     Y = (y) => (p.h / 2 - y) / 1000;
-  {
-    // 패널 그림을 그대로 입혀 눈금이 언덕을 따라 휘게 한다
-    const W = 92,
-      H = 206,
-      g = new X3.PlaneGeometry(W / 1000, H / 1000, 1, 48),
+  // 패널 그림을 그대로 입혀 눈금이 언덕을 따라 휘게 한다. xa~xb, 가운데 cy, 길이 H(mm)
+  const sd = Mt('#3d4d58', 0.7);
+  sd.side = X3.DoubleSide;
+  const arch = (xa, xb, cy, H, f) => {
+    const g = new X3.PlaneGeometry((xb - xa) / 1000, H / 1000, 1, 48),
+      xm = X((xa + xb) / 2),
       q = g.attributes.position,
       u = g.attributes.uv,
-      cy = 107;
+      n = 32,
+      ps = [];
     for (let i = 0; i < q.count; i++) {
       const y = q.getY(i) + Y(cy);
-      q.setZ(i, hump(y) + 0.0004);
-      u.setXY(i, (q.getX(i) + X(230) + p.w / 2000) / (p.w / 1000), 1 - fh * ((p.h / 2000 - y) / (p.h / 1000)));
+      q.setZ(i, f(y) + 0.0004);
+      u.setXY(i, (q.getX(i) + xm + p.w / 2000) / (p.w / 1000), 1 - fh * ((p.h / 2000 - y) / (p.h / 1000)));
     }
     g.computeVertexNormals();
-    grp.add(mesh(g, mat, X(230), Y(cy), 0));
+    grp.add(mesh(g, mat, xm, Y(cy), 0));
     // 옆면
-    const sd = Mt('#3d4d58', 0.7),
-      n = 24,
-      ps = [];
-    sd.side = X3.DoubleSide;
-    for (const x of [X(230 - W / 2), X(230 + W / 2)])
+    for (const x of [X(xa), X(xb)])
       for (let i = 0; i < n; i++) {
         const a = Y(cy) - H / 2000 + (i / n) * (H / 1000),
           b = a + H / 1000 / n;
-        ps.push(x, a, 0, x, b, 0, x, b, hump(b), x, a, 0, x, b, hump(b), x, a, hump(a));
+        ps.push(x, a, 0, x, b, 0, x, b, f(b), x, a, 0, x, b, f(b), x, a, f(a));
       }
     const e = new X3.BufferGeometry();
     e.setAttribute('position', new X3.Float32BufferAttribute(ps, 3));
     e.setAttribute('uv', new X3.Float32BufferAttribute(new Float32Array((ps.length / 3) * 2), 2));
     e.computeVertexNormals();
     grp.add(mesh(e, sd));
-  }
+  };
+  arch(184, 276, 107, 206, hump);
+  arch(162.5, 183.5, 107, 206, humpT);
+  arch(276.5, 297.5, 107, 206, humpT);
+  arch(284.5, 323.5, 336, 76, humpF);
   const k = new X3.Group(),
     x0 = X(298),
     x1 = X(388),
@@ -4750,12 +4934,13 @@ function shell() {
     lin,
   );
   // 오버헤드 패널 뒤를 막는 지붕. 패널 가장자리와 천장 사이로 하늘이 새지 않게 한다
+  // 옆벽 아래 끝은 천장 안쪽 모서리(곧은 선)보다 1cm쯤 낮아야 한다. 높으면 그 사이로 하늘이 보인다
   const roof = [
-    [0.55, 1.93, 1.98],
-    [0.18, 1.79, 1.9],
-    [-0.2, 1.66, 1.76],
-    [-0.54, 1.53, 1.62],
-    [-0.575, 1.54, 1.575],
+    [0.55, 1.92, 1.98],
+    [0.18, 1.78, 1.9],
+    [-0.2, 1.643, 1.76],
+    [-0.54, 1.52, 1.62],
+    [-0.575, 1.53, 1.575],
   ];
   for (let i = 0; i < 4; i++) {
     const [z0, a0, b0] = roof[i],

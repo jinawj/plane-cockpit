@@ -35,6 +35,7 @@
 | 1번 엔진 먼저 시동(2025년 초 변경) | FlyByWire 엔진 시동 안내, [PPRuNe 토론](https://www.pprune.org/tech-log/664362-a320-engine-start-procedure-change.html) | 중간. 두 곳이 일치하지만 에어버스 원문은 못 봄 |
 | 페달을 끝까지 밟으면 앞바퀴 약 6도 | [PPRuNe, FCTM 인용이라고 함](https://www.pprune.org/tech-log/298488-a320-rudder-pedal-advice.html) | 중간 |
 | PEDAL DISC의 역할 | [MSFS 포럼](https://forums.flightsimulator.com/t/tiller-nose-wheel-a330-a320-a321-a400-broken/745543), [FSLabs 지원 문서](https://support.flightsimlabs.com/kb/faq.php?id=36) | 중간 |
+| 천장 패널의 검은 원통(`gasp1`, `gasp2`): 목록에 "3rd and 4th occupant air outlets"가 있다 | [에어버스 조종실 교육 자료 STL 945.7136/97, 2.20쪽](https://www.slideshare.net/slideshow/a320-flight/253226898) | 이름은 중간(다른 사람이 올린 사본). 그림 속 자리가 이 원통인지는 확인하지 못해 화면에 '추정'이라고 쓴다 |
 
 ## 경고음과 음성
 
