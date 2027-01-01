@@ -1236,7 +1236,7 @@
           )
           .join('')}</div>`;
       } else
-        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}"><h3>화질</h3><div class="row">${[['auto', mem.q === 'auto' ? `자동(지금 ${QLT[QN].n})` : '자동'], ...Object.entries(QLT).map(([k, q]) => [k, q.n])].map(([k, n]) => `<button class="chip" data-ql="${k}" aria-pressed="${mem.q === k}">${n}</button>`).join('')}</div><p class="cap">느리거나 기기가 뜨거우면 낮음을 고르세요.</p><h3>움직임</h3><div class="row"><button class="chip" data-go="mv" aria-pressed="${!!mem.mv}">활주·접지 흔들림 ${mem.mv ? '켜짐' : '꺼짐'}</button></div>`;
+        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}"><div class="row"><button class="chip" data-go="mine">${SND.mine() ? '비행기 음성을 기본으로 되돌리기' : '내 비행기 음성 파일 넣기'}</button></div><p class="cap">넣은 파일은 이 기기에만 저장됩니다.</p><h3>화질</h3><div class="row">${[['auto', mem.q === 'auto' ? `자동(지금 ${QLT[QN].n})` : '자동'], ...Object.entries(QLT).map(([k, q]) => [k, q.n])].map(([k, n]) => `<button class="chip" data-ql="${k}" aria-pressed="${mem.q === k}">${n}</button>`).join('')}</div><p class="cap">느리거나 기기가 뜨거우면 낮음을 고르세요.</p><h3>움직임</h3><div class="row"><button class="chip" data-go="mv" aria-pressed="${!!mem.mv}">활주·접지 흔들림 ${mem.mv ? '켜짐' : '꺼짐'}</button></div>`;
     } else {
       if (!$('q')) {
         B.innerHTML = `<label class="cap" for="q">이름, 약어, 기능으로 찾기</label><input id="q" type="search" autocomplete="off" placeholder="예: APU, 연료, 방빙, MASTER"><div id="rs"></div>`;
@@ -1469,6 +1469,25 @@
       SND.voice = mem.voice = !SND.voice;
       keep();
       render();
+    } else if (D.go === 'mine') {
+      if (SND.mine()) {
+        SND.setMine();
+        toast('비행기 음성을 기본으로 되돌렸습니다.');
+        render();
+      } else {
+        const f = document.createElement('input');
+        f.type = 'file';
+        f.accept = '.json,application/json';
+        f.onchange = async () => {
+          try {
+            toast(`비행기 음성 ${SND.setMine(await f.files[0].text())}개를 이 기기에 넣었습니다.`);
+          } catch (e) {
+            toast('넣지 못했습니다. 비행기 음성 묶음 파일이 맞는지 확인하세요.');
+          }
+          render();
+        };
+        f.click();
+      }
     } else if (D.go === 'mv') {
       mem.mv = !mem.mv;
       keep();

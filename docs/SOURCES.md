@@ -47,7 +47,7 @@
 - 스위치와 레버 소리의 높이와 길이는 사용자 영상에서 쟀다. 음원은 넣지 않았다.
 - APU는 조종실에서 대체로 안 들리고, 환기와 에어컨이 꺼져 아주 조용할 때나 들린다: [AVSIM 포럼](https://www.avsim.com/forums/topic/112164-shouldnt-you-be-able-to-hear-the-apu/)(검색 결과 발췌만 봤고 원문은 열지 않았다). 지금 크기(환기 소리보다 약 3 dB 작게)는 어림이고 실제로 잰 값이 아니다.
 - PTU는 첫 엔진 시동 때 막혀 있고(주차 브레이크를 걸고 ENG MASTER 하나만 켠 상태) 두 번째 시동 때 자체 시험을 한다: [PPRuNe](https://www.pprune.org/tech-log/652452-a320-ptu-inhibited.html)(검색 결과 요약만 봤고 원문은 열지 않았다). 시험이 4.5초 이어지는 것과 소리의 높이, 간격은 어림이다.
-- 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다. 비행기 음성은 높이를 사용자 녹음(약 115 Hz)에 맞추고 스피커처럼 가공했다.
+- 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다. 비행기 음성은 높이를 사용자 녹음(약 115 Hz)에 맞추고 스피커처럼 가공했다. 사용자가 본인 기기에 직접 넣은 음성 묶음(소리 설정)이 있으면 그것이 먼저 나온다. 그 녹음은 권리자가 따로 있어 저장소와 공개 사이트에 넣지 않는다.
 - 엔진 화재 때 되풀이 차임이 울리고 MASTER WARN이나 화재 버튼으로 끈다: [NASA 자료](https://hsi.arc.nasa.gov/flightcognition/download/appendix/A320/4_A320%20EngineFailureFire%20.pdf). 음높이와 간격은 없다. 화장실 연기 경고음(392 Hz)은 다른 소리다: [BEA 부록](https://bea.aero/fileadmin/documents/etudes/feucockpitEN/8.Appendix_Lavatory.pdf).
 
 ## 화면과 조명
