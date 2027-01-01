@@ -49,7 +49,10 @@
 - 자동조종 해제음(830 Hz 떨림 세 번)은 녹음에서 쟀지만 그 소리가 해제음이라는 것은 추정이다.
 - 스위치와 레버 소리의 높이와 길이는 사용자 영상에서 쟀다. 음원은 넣지 않았다.
 - APU는 조종실에서 대체로 안 들리고, 환기와 에어컨이 꺼져 아주 조용할 때나 들린다: [AVSIM 포럼](https://www.avsim.com/forums/topic/112164-shouldnt-you-be-able-to-hear-the-apu/)(검색 결과 발췌만 봤고 원문은 열지 않았다). 지금 크기(환기 소리보다 약 3 dB 작게)는 어림이고 실제로 잰 값이 아니다.
-- PTU는 첫 엔진 시동 때 막혀 있고(주차 브레이크를 걸고 ENG MASTER 하나만 켠 상태) 두 번째 시동 때 자체 시험을 한다: [PPRuNe](https://www.pprune.org/tech-log/652452-a320-ptu-inhibited.html)(검색 결과 요약만 봤고 원문은 열지 않았다). 시험이 4.5초 이어지는 것과 소리의 높이, 간격은 어림이다.
+- PTU는 첫 엔진 시동 때 막혀 있고(주차 브레이크를 걸고 ENG MASTER 하나만 켠 상태) 두 번째 시동 때 자체 시험을 한다: [PPRuNe](https://www.pprune.org/tech-log/652452-a320-ptu-inhibited.html)(검색 결과 요약만 봤고 원문은 열지 않았다). 시험이 8초 이어지는 것은 아래 녹음의 길이에 맞춘 어림이다.
+- PTU 소리는 바퀴 가까이, 날개 부근 객실 바닥 아래에서 나고 압력 차가 500 psi일 때 돈다. 조종석에서는 안 들린다는 조종사 말도 있다: [The Points Guy](https://thepointsguy.com/news/why-airbus-planes-sometimes-bark/). 엔진 하나로 다닐 때와 시동·정지 때 들린다: [위키백과](https://en.wikipedia.org/wiki/Power_transfer_unit). 압력이 오르내려 켜졌다 꺼졌다 한다: [Ask the Pilot](https://askthepilot.com/?p=3047). 셋 다 원문을 읽었고, 스포일러 소리라는 자료는 없었다.
+- PTU 소리의 높이(1060→310 Hz로 1초, 그 뒤 313 Hz가 으뜸)와 간격(0.377초)은 사용자가 준 객실 녹음(유튜브 쇼츠 3oYbmX6c2Ak)에서 쟀다. 음원은 넣지 않았다. 조종석에서의 크기는 사용자가 원해 실제보다 키웠고, 오래 돌 때 쉬는 길이는 어림이다.
+- 플랩·슬랫이 움직일 때의 모터 소리는 포럼 글의 검색 결과 요약만 봤다. 높이(196 Hz)와 크기, 한 칸에 3.3초 걸리는 것은 모두 어림이다.
 - 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다. 비행기 음성은 높이를 사용자 녹음(약 115 Hz)에 맞추고 스피커처럼 가공했다.
 - 엔진 화재 때 되풀이 차임이 울리고 MASTER WARN이나 화재 버튼으로 끈다: [NASA 자료](https://hsi.arc.nasa.gov/flightcognition/download/appendix/A320/4_A320%20EngineFailureFire%20.pdf). 음높이와 간격은 없다. 화장실 연기 경고음(392 Hz)은 다른 소리다: [BEA 부록](https://bea.aero/fileadmin/documents/etudes/feucockpitEN/8.Appendix_Lavatory.pdf).
 

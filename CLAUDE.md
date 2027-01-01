@@ -76,7 +76,7 @@
 - 밤에는 패널 캔버스의 밝은 글자와 선이 주황으로 빛난다. 빛나면 안 되는 부분(종이, 금속)은 어둡게 칠한다.
 - 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다.
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
-- **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다.
+- **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). PTU 소리는 `ptuLong`(처음 긴 소리)과 `ptuBark`(되풀이)이고 값은 녹음에서 쟀다. 언제 도는지는 `Q.ptu`. 플랩 모터 소리(`flapRun`)의 빠르기 0.3은 `own.js`의 `c.flap`과 같아야 날개와 함께 멎는다. 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다.
 - 시간은 `performance.now()`와 `setTimeout` 대신 `clk()`와 `later()`를 쓴다. 그래야 일시정지가 통한다.
 - 창밖 땅 무늬는 `world.js`의 `fieldTex(ss)`가 만든 3km 한 장을 되풀이하고, 시가지·마을·길·낮은 언덕은 `scenery()`가 짓는다. 시골 마을 집은 화질 '낮음'에서 감춘다(`userData.fill`). 착륙 길 아래 건물은 높이를 제한한다(`cap`).
 - 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.

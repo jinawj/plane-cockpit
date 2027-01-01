@@ -222,16 +222,85 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       L['s' + n] = noise('bandpass', 2400, 3, p);
     });
     L.rub = noise('lowpass', 520, 0.4);
-    L.pump = osc('sawtooth', 100);
+    // 플랩·슬랫을 돌리는 유압 모터. 벽과 바닥을 지나 오므로 높은 소리를 깎는다
+    L.flapF = A.createBiquadFilter();
+    L.flapF.type = 'lowpass';
+    L.flapF.connect(out);
+    L.flapM = osc('sawtooth', 120, L.flapF);
+    L.flapW = osc('triangle', 300, L.flapF);
+    L.flapN = noise('bandpass', 700, 0.8, L.flapF);
+    // PTU: 겹친 음과 잡음(ptE가 크기를 끊는다) → 벽을 지난 먹먹함(ptF) → 켜고 끄기(ptG)
+    L.ptE = A.createGain();
+    L.ptF = A.createBiquadFilter();
+    L.ptG = A.createGain();
+    L.ptE.gain.value = L.ptG.gain.value = 0;
+    L.ptF.type = 'lowpass';
+    L.ptE.connect(L.ptF).connect(L.ptG).connect(out);
+    for (const [f, v] of [
+      [313, 0.4],
+      [453, 0.13],
+      [522, 0.13],
+      [656, 0.12],
+      [719, 0.2],
+      [845, 0.08],
+      [1086, 0.05],
+    ])
+      osc('sine', f, L.ptE).g.gain.value = v;
+    noise('bandpass', 470, 1.2, L.ptE).g.gain.value = 2.1;
     L.trim = osc('triangle', 210);
   }
+  /* PTU 소리. 높이, 길이, 간격은 사용자가 준 객실 녹음에서 쟀다(음원을 넣은 것이 아니라 잰 값으로 만든 소리).
+     처음: 1060Hz에서 310Hz로 1초 동안 미끄러지는 '위이이잉', 이어서 2초쯤 '우웅' */
+  const PTL = 3.25, // 처음 긴 소리의 길이(초)
+    PTD = 0.377; // 그 뒤 '웅'이 되풀이되는 간격(초)
+  const ptuLong = (t0) => {
+    [
+      [0.34, [1060, 0], [990, 0.16], [720, 0.45], [540, 0.62], [400, 0.75], [313, 0.95]],
+      [0.26, [860, 0], [780, 0.16], [590, 0.48], [450, 0.65], [313, 0.95]],
+      [0.05, [2120, 0], [1980, 0.16], [1440, 0.45], [1080, 0.62], [800, 0.75], [626, 0.95]],
+    ].forEach(([v, ...path]) => {
+      const o = A.createOscillator(),
+        g = A.createGain();
+      path.forEach(([f, t], i) =>
+        i ? o.frequency.linearRampToValueAtTime(f, t0 + t) : o.frequency.setValueAtTime(f, t0),
+      );
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(v, t0 + 0.1);
+      g.gain.setValueAtTime(v, t0 + 0.5);
+      g.gain.linearRampToValueAtTime(0, t0 + 1);
+      o.connect(g).connect(L.ptF);
+      o.start(t0);
+      o.stop(t0 + 1.05);
+    });
+    const e = L.ptE.gain;
+    e.setValueAtTime(0, t0);
+    e.linearRampToValueAtTime(0.15, t0 + 0.3);
+    e.linearRampToValueAtTime(0.46, t0 + 1);
+    e.linearRampToValueAtTime(0.36, t0 + 2.2);
+    e.linearRampToValueAtTime(0.46, t0 + PTL - 0.35);
+    e.linearRampToValueAtTime(0.2, t0 + PTL);
+  };
+  // '웅' 한 번: 0.1초 만에 커졌다가 0.2초쯤에 걸쳐 잦아든다
+  const ptuBark = (t0, v) =>
+    [
+      [0.1, 1],
+      [0.15, 0.8],
+      [0.2, 0.5],
+      [0.25, 0.2],
+      [0.3, 0.08],
+      [PTD, 0.04],
+    ].forEach(([t, k]) => L.ptE.gain.linearRampToValueAtTime(k * v, t0 + t));
   const set = (p, v, tc = 0.12) => p.setTargetAtTime(v, now(), tc);
   let pw,
     gr0 = null,
     crcT = 0,
     crcN = 0,
     evT = 0,
-    pumpT = 0;
+    ptN = 0, // 다음 PTU 소리가 날 때
+    ptI = -1, // 이번에 몇 번째인가. -1이면 멎어 있다
+    fp0 = 0, // 플랩이 실제로 와 있는 자리(레버보다 늦다)
+    fpS = null,
+    fpT = 0;
   /* 화면과 같은 상태값(S)을 보고 계속 나는 소리의 크기와 높이를 맞춘다 */
   function tick() {
     if (!A || A.state !== 'running') return;
@@ -307,13 +376,59 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       beep(430, 0.37, 0.35, 0.16, 'square');
       evT = t + 0.76;
     }
-    // PTU가 내는 '개 짖는' 소리. 언제 도는지는 sim.js의 Q.ptu가 정한다
-    if (Q.ptu() && t > pumpT) {
-      set(L.pump.o.frequency, 130, 0.01);
-      L.pump.g.gain.setValueAtTime(0.05, t);
-      L.pump.g.gain.linearRampToValueAtTime(0, t + 0.28);
-      L.pump.o.frequency.linearRampToValueAtTime(75, t + 0.3);
-      pumpT = t + 0.75;
+    flapRun();
+    ptuRun(t);
+  }
+  /* 플랩·슬랫이 움직이는 동안의 '위이잉'. 빠르기는 own.js에서 날개의 플랩이 움직이는 빠르기와 같다 */
+  function flapRun() {
+    const c = clk() / 1000,
+      to = V('flap') || 0;
+    if (fpS !== S) ((fpS = S), (fp0 = to)); // 절차를 새로 시작하면 그 자리에서 시작한다
+    const on = fp0 !== to && hydOn(),
+      up = to < fp0,
+      k = on ? (SND.ext ? 1.5 : 1) : 0,
+      ld = Math.min(1, S.fl.ias / 200) * (up ? -12 : 12); // 바람을 안고 펼 때는 힘들어 조금 낮다
+    if (on) {
+      const d = Math.min(1, Math.max(0, c - fpT)) * (sim.ff || 1) * 0.3;
+      fp0 += Math.max(-d, Math.min(d, to - fp0));
+    }
+    fpT = c;
+    SND.flapOn = on;
+    const w = Math.sin(c * 5) * 2;
+    set(L.flapF.frequency, SND.ext ? 2200 : 1100);
+    set(L.flapM.g.gain, 0.06 * k, on ? 0.16 : 0.2);
+    set(L.flapW.g.gain, 0.05 * k, on ? 0.2 : 0.16);
+    set(L.flapN.g.gain, 0.07 * k, 0.2);
+    set(L.flapM.o.frequency, on ? 196 - ld + w : 90, on ? 0.3 : 0.25);
+    set(L.flapW.o.frequency, on ? 588 - ld * 3 + w * 3 : 270, on ? 0.3 : 0.25);
+  }
+  /* PTU가 내는 '개 짖는' 소리: 처음에 길게 '위이이잉' 하고 '웅, 웅, 웅' 되풀이한다.
+     언제 도는지는 sim.js의 Q.ptu가 정한다. 오래 돌 때는 열두 번쯤 짖고 잠깐 쉰다(쉬는 길이는 어림).
+     조종석은 실제로 객실보다 훨씬 작게 들린다고 하지만, 알아듣도록 조금 키웠다 */
+  function ptuRun(t) {
+    if (!Q.ptu()) {
+      if (ptI >= 0) (set(L.ptG.gain, 0, 0.07), L.ptE.gain.cancelScheduledValues(t + 0.4));
+      return void (ptI = -1);
+    }
+    if (ptI < 0) {
+      ptI = 0;
+      ptN = t + 0.05;
+      L.ptE.gain.cancelScheduledValues(t);
+      ptuLong(ptN);
+      ptN += PTL;
+    }
+    set(L.ptG.gain, SND.ext ? 0.5 : 0.3, 0.02);
+    set(L.ptF.frequency, SND.ext ? 3500 : 1500);
+    // tick은 0.25초마다 온다. 간격이 흔들리지 않게 조금 먼저 건다
+    while (ptN < t + 0.6) {
+      if (ptN < t) ptN = t + 0.02;
+      L.ptE.gain.setValueAtTime(ptI ? 0.04 : 0.2, ptN);
+      ptuBark(ptN, 0.92 + Math.random() * 0.16);
+      ptN += PTD;
+      if (++ptI % 12 === 0) {
+        L.ptE.gain.linearRampToValueAtTime(0, ptN + 0.05);
+        ptN += 1.5 + Math.random() * 2.5;
+      }
     }
   }
   /* 기어 잠금 소리. end: 다 움직여 잠기는 쿵(왼쪽, 오른쪽, 앞이 조금씩 어긋난다) */
@@ -451,10 +566,10 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
   }
   /* 사용자가 준 녹음을 자른 것(voice/real). 권리자가 따로 있어 공개 사이트에는 없고, 개발 서버로 열 때만 있으면 먼저 쓴다 */
   let real = {};
-    fetch('voice/real/list.json')
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((j) => (real = j))
-      .catch(() => {});
+  fetch('voice/real/list.json')
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((j) => (real = j))
+    .catch(() => {});
   const vox = (o, text) => {
     const k = o.who + '|' + text;
     return real[k] || (typeof VOX !== 'undefined' && VOX[k]);

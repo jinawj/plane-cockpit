@@ -970,9 +970,9 @@ function step(dt0) {
       a.on = 0;
     }
   } else if (a.avail) a.egt += (380 - a.egt) * Math.min(1, dt * 0.09);
-  // 두 번째 ENG MASTER를 켜는 순간 PTU 자체 시험이 잠깐 돈다(4.5초는 어림)
+  // 두 번째 ENG MASTER를 켜는 순간 PTU 자체 시험이 잠깐 돈다(8초는 사용자 녹음의 길이에 맞춘 어림)
   const two = V('mst1') && V('mst2') ? 1 : 0;
-  if (two && S.two === 0 && !air() && S.eng[1].n2 > 50 !== S.eng[2].n2 > 50) S.ptuT = clk() + 4500;
+  if (two && S.two === 0 && !air() && S.eng[1].n2 > 50 !== S.eng[2].n2 > 50) S.ptuT = clk() + 8000;
   S.two = two;
   // 엔진
   for (const n of [1, 2]) {
