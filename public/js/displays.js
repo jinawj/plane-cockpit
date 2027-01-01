@@ -103,7 +103,12 @@ const MP = {
         d += l;
         z = Math.round((d / DIST) * 48 + 2);
         const a = w === 'RKPC07' ? '137/ 118' : d < 30 ? '250/ 5000' : d > 205 ? '280/FL150' : '.78/FL280';
-        return [(w === 'RKPC07' ? 'DEST ' : /^TD|^BULTI/.test(w) ? 'BULTI2T ' : 'Y711 ') + l + 'NM', w, '00' + String(z).padStart(2, '0'), a];
+        return [
+          (w === 'RKPC07' ? 'DEST ' : /^TD|^BULTI/.test(w) ? 'BULTI2T ' : 'Y711 ') + l + 'NM',
+          w,
+          '00' + String(z).padStart(2, '0'),
+          a,
+        ];
       }),
     );
     return L.slice(S.fpo, S.fpo + 6);

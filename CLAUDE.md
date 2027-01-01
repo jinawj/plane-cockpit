@@ -78,6 +78,7 @@
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
 - **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다.
 - 시간은 `performance.now()`와 `setTimeout` 대신 `clk()`와 `later()`를 쓴다. 그래야 일시정지가 통한다.
+- 창밖 땅 무늬는 `world.js`의 `fieldTex(ss)`가 만든 3km 한 장을 되풀이하고, 시가지·마을·길·낮은 언덕은 `scenery()`가 짓는다. 시골 마을 집은 화질 '낮음'에서 감춘다(`userData.fill`). 착륙 길 아래 건물은 높이를 제한한다(`cap`).
 - 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.
 - 비행기 겉모양의 치수(날개 `WSEC`, 샤크렛 `SHK`, 플랩 덮개 `TRK`, 수직꼬리 `FNS`, 수평꼬리 `HSS`, 엔진 `NAC`·`DUCT`·`CORE`·`PYL`)는 `world.js`에 한 번만 적고 `own.js`와 서 있는 비행기(`hull().plane`)가 함께 쓴다. 단위는 m, 코끝에서 뒤로 잰 거리다.
 - 탑승교(`S.fl.jk`)와 견인차(`S.fl.tk`)의 자리는 `flight.js`의 `gate()`가 정하고 `world.js`가 그린다.

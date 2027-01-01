@@ -2462,7 +2462,16 @@ function scenery(k, A, R, tw) {
           P = local(x, 0, z, ang),
           e = gap * 0.47;
         // 블록 바닥(포장과 마당). 비탈에서는 건물만 세운다
-        if (y < 0.5) rd.quad(pick(['#989a8e', '#a09e94', '#8f9488']), ...[[-e, -e], [e, -e], [e, e], [-e, e]].map(([u, v]) => P(u, 0, v).filter((_, k) => k !== 1)));
+        if (y < 0.5)
+          rd.quad(
+            pick(['#989a8e', '#a09e94', '#8f9488']),
+            ...[
+              [-e, -e],
+              [e, -e],
+              [e, e],
+              [-e, e],
+            ].map(([u, v]) => P(u, 0, v).filter((_, k) => k !== 1)),
+          );
         for (const side of [-1, 1]) {
           const [px, , pz] = P(0, 0, side * gap * 0.22),
             h = cap(px, pz, 6 + R() * (ss ? 9 : 6) + (R() < 0.03 ? 10 + R() * (ss ? 40 : 18) : 0)),
@@ -2489,7 +2498,8 @@ function scenery(k, A, R, tw) {
   // 낮은 언덕과 오름. 이륙과 착륙 길 아래, 강, 시가지는 비운다
   const hills = A.pk.map(([x, z, h], i) => [x, z, ss ? h * 2.1 + 500 : i ? 420 + h * 0.5 : 0]),
     free = (x, z, m) =>
-      !towns.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + m) && !hills.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + m);
+      !towns.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + m) &&
+      !hills.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + m);
   for (let i = 0, made = 0; i < 400 && made < (ss ? 22 : 14); i++) {
     let x = (R() - 0.5) * 30000,
       z = (R() - 0.5) * 30000;
@@ -2506,7 +2516,19 @@ function scenery(k, A, R, tw) {
       if (Math.abs(px) < 2000 || wet(px, pz)) continue;
       const foot = new X3.Color(ss ? '#7b9062' : '#6f8457'),
         wood = new X3.Color(ss ? '#53704a' : '#5a7745');
-      cone(px, pz, [[r, 0], [r * 0.62, h * 0.42], [r * 0.28, h * 0.86], [0, h]], (y, c) => c.copy(foot).lerp(wood, Math.min(1, y / (h * 0.4))), 22, 7);
+      cone(
+        px,
+        pz,
+        [
+          [r, 0],
+          [r * 0.62, h * 0.42],
+          [r * 0.28, h * 0.86],
+          [0, h],
+        ],
+        (y, c) => c.copy(foot).lerp(wood, Math.min(1, y / (h * 0.4))),
+        22,
+        7,
+      );
       hills.push([px, pz, r * 0.85]);
     }
   }
@@ -2545,8 +2567,24 @@ function scenery(k, A, R, tw) {
       const y = hy(px, pz);
       // 마당: 위에서 볼 때 마을이 들판과 구별되게
       if (y < 0.5)
-        rd.quad(pick(['#aca791', '#9d9b8c', '#a99a7c']), ...[[-13, -10], [13, -10], [13, 10], [-13, 10]].map(([a, e]) => [px + a * c - e * n, pz + a * n + e * c]));
-      house(px, y, pz, 12 + R() * 11, cap(px, pz, 3.5 + R() * 3), 8 + R() * 5, ang + (R() < 0.2 ? 1.57 : 0) + (R() - 0.5) * 0.3);
+        rd.quad(
+          pick(['#aca791', '#9d9b8c', '#a99a7c']),
+          ...[
+            [-13, -10],
+            [13, -10],
+            [13, 10],
+            [-13, 10],
+          ].map(([a, e]) => [px + a * c - e * n, pz + a * n + e * c]),
+        );
+      house(
+        px,
+        y,
+        pz,
+        12 + R() * 11,
+        cap(px, pz, 3.5 + R() * 3),
+        8 + R() * 5,
+        ang + (R() < 0.2 ? 1.57 : 0) + (R() - 0.5) * 0.3,
+      );
       if (k % 7 === 0) tw.push([px, y + 4, pz]);
     }
     // 마을 나무
@@ -2560,7 +2598,8 @@ function scenery(k, A, R, tw) {
     if (ss && R() < 0.35) {
       const [gx, gz] = [x + 380, z + 260];
       if (!off(gx, gz) && !off(gx + 120, gz + 60) && free(gx, gz, 0))
-        for (let k = 0; k < 9; k++) rbox('#c6ccc7', gx + k * 13 * -n, 0, gz + k * 13 * c, 70 + R() * 20, 3, 8, ang, '#aeb5b0');
+        for (let k = 0; k < 9; k++)
+          rbox('#c6ccc7', gx + k * 13 * -n, 0, gz + k * 13 * c, 70 + R() * 20, 3, 8, ang, '#aeb5b0');
     }
   }
   // 김포: 한강 양쪽 둑길
