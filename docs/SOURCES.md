@@ -45,6 +45,7 @@
 - V1은 동료 조종사가 부르게 했다. A320에 자동 V1 호출이 없다는 말은 포럼 글에서만 봐서 미검증이다.
 - 자동조종 해제음(830 Hz 떨림 세 번)은 녹음에서 쟀지만 그 소리가 해제음이라는 것은 추정이다.
 - 스위치와 레버 소리의 높이와 길이는 사용자 영상에서 쟀다. 음원은 넣지 않았다.
+- APU는 조종실에서 대체로 안 들리고, 환기와 에어컨이 꺼져 아주 조용할 때나 들린다: [AVSIM 포럼](https://www.avsim.com/forums/topic/112164-shouldnt-you-be-able-to-hear-the-apu/)(검색 결과 발췌만 봤고 원문은 열지 않았다). 지금 크기(환기 소리보다 약 3 dB 작게)는 어림이고 실제로 잰 값이 아니다.
 - 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다. 비행기 음성은 높이를 사용자 녹음(약 115 Hz)에 맞추고 스피커처럼 가공했다.
 - 엔진 화재 때 되풀이 차임이 울리고 MASTER WARN이나 화재 버튼으로 끈다: [NASA 자료](https://hsi.arc.nasa.gov/flightcognition/download/appendix/A320/4_A320%20EngineFailureFire%20.pdf). 음높이와 간격은 없다. 화장실 연기 경고음(392 Hz)은 다른 소리다: [BEA 부록](https://bea.aero/fileadmin/documents/etudes/feucockpitEN/8.Appendix_Lavatory.pdf).
 

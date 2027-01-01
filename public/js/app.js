@@ -2594,6 +2594,7 @@
     if (rt > 0.25) {
       rt = 0;
       if (!sim.pause) {
+        SND.ext = view.mode === 'ext';
         SND.tick();
         flush();
         procTick();

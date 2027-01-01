@@ -251,10 +251,12 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     // 공중에서는 바람이 덮으므로 환기 소리를 낮춘다
     const pk = 0.036 - 0.014 * Math.min(1, f.ias / 200);
     set(L.pack.g.gain, (Q.pack(1) ? pk : 0) + (Q.pack(2) ? pk : 0), 0.8);
-    const a = S.apu.n / 100;
-    set(L.apuN.g.gain, a * 0.05);
+    // APU는 꼬리 끝에 있어 조종실에서는 환기 소리에 묻힌다. 바깥에서 볼 때만 크게 낸다
+    const a = S.apu.n / 100,
+      ak = SND.ext ? 1 : 0.25;
+    set(L.apuN.g.gain, a * 0.05 * ak);
     set(L.apuN.b.frequency, 300 + a * 900);
-    set(L.apuT.g.gain, a > 0.02 ? 0.003 + a * 0.005 : 0);
+    set(L.apuT.g.gain, a > 0.02 ? (0.003 + a * 0.005) * ak : 0);
     set(L.apuT.o.frequency, 60 + a * 820);
     [1, 2].forEach((n) => {
       const e = S.eng[n],
