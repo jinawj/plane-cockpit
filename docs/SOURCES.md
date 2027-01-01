@@ -58,6 +58,12 @@
 - 밤의 주황 조명: [Pilots of America](https://www.pilotsofamerica.com/community/threads/question-about-the-cockpit-illumination-colour-of-the-airbus-320.142360/)
 - 조종석 모양: [a320.xga.ie](https://a320.xga.ie/)의 파노라마에서 잰 어림값
 
+## 비행기 겉모양
+
+- 길이, 폭, 바퀴·문·엔진·플랩 덮개의 자리: 에어버스가 공항용으로 공개한 [A320 Aircraft Characteristics](https://www.airbus.com/sites/default/files/2023-05/Airbus-techdata-AC-A320_0523.pdf)(2023년 5월 판)의 치수 그림. 숫자만 쓰고 그림은 옮기지 않았다.
+- 날개와 꼬리의 앞뒤 자리는 그 그림에서 눈으로 잰 어림이다. 날개 두께와 비틀림, 파일런 모양, 색은 어림이다.
+- 팬 날개 36장: [CFM56](https://en.wikipedia.org/wiki/CFM_International_CFM56)(CFM56-5 계열 전체의 숫자로 적혀 있고 -5B만 따로 확인하지는 못했다)
+
 ## 찾지 못한 것
 
 - 화재 경고음의 공식 음높이와 간격, 조명 노브를 돌릴 때의 소리
