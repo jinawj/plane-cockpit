@@ -44,7 +44,7 @@ function resetSim() {
     fpo: 0, // F-PLN에서 맨 위에 보이는 줄
     sq: '2000',
     ft: {},
-    rf: { L: { a: '121.500', b: '118.100' }, R: { a: '121.900', b: '126.250' } }, // RMP: a 사용, b 대기
+    rf: { L: { a: '121.500', b: '118.100' }, R: { a: '121.900', b: '126.250' }, 3: { a: '121.500', b: '127.600' } }, // RMP: a 사용, b 대기
     clock: 0,
     faults: {},
     rud: 0,
@@ -106,7 +106,7 @@ function resetSim() {
     },
   };
   for (const c of Object.values(C)) if (c.pos || c.cont || c.tgl || c.rad || c.sel) S.v[c.id] = c.v0;
-  ['rvL', 'rvR', 'acp3tx', 'acpLtx', 'acpRtx'].forEach((k) => (S.v[k] = 0));
+  ['rvL', 'rvR', 'rv3', 'acp3tx', 'acpLtx', 'acpRtx'].forEach((k) => (S.v[k] = 0));
   S.v.eoL = S.v.eoR = -1;
   sim.log = {};
 }
@@ -462,7 +462,7 @@ function press(id) {
     S.axt = 1;
     note('자동 소화 장치를 시험합니다. 이 모형에서는 소화병을 쏘지 않습니다. 옆의 RESET으로 끝냅니다.');
   } else if (id === 'horn') S.hornOff = 1;
-  else if (/^(cmech|call|cfwd|caft)$/.test(id)) {
+  else if (/^(cmech|cfwd|caft)$/.test(id)) {
     snd('call');
     note(
       id === 'cmech'

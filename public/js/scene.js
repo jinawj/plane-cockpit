@@ -558,7 +558,7 @@ function drawCtl(g, c) {
       g.stroke();
       g.fillStyle = '#e4e7e5';
       g.fillRect(c.x - 0.6, c.y - c.w * 0.36, 1.2, c.w * 0.36);
-    } else if (c.rad && ped) {
+    } else if (c.rad && (ped || /^rv/.test(c.id))) {
       // 키 위의 작은 세모가 초록으로 켜진다
       g.fillStyle = lit ? '#4fe06a' : '#6b7a82';
       g.beginPath();
@@ -588,7 +588,7 @@ function drawCtl(g, c) {
         const a = ((i - (n - 1) / 2) * st * Math.PI) / 180,
           ov = c.p === 'ovhd',
           R = c.r + (ov ? 4.6 : 3.4) + Math.abs(Math.sin(a)) * t.length * (ov ? 1.1 : 0.75);
-        if (/^wx|^nd|^sw|^ir\d$|^tc|^atc|^mode|^x|^p|^w|^rt/.test(c.id))
+        if (/^wx|^nd|^sw|^ir\d$|^ad(disp|sys)$|^tc|^atc|^mode|^x|^p|^w|^rt/.test(c.id))
           txt(g, t, c.x + Math.sin(a) * R, c.y - Math.cos(a) * R, ov ? 3.8 : c.lt ? 2.4 : 2.9);
         g.strokeStyle = COL.ink;
         g.lineWidth = 0.4;
@@ -1271,6 +1271,25 @@ const DECO = {
     wl([41, 444], [41, 480]);
     wl([87, 608], [87, 638]);
     wl([571, 434], [571, 496]);
+    // ADIRS 선택기 위의 묶음 선과 이름
+    wl([10, 89], [10, 85], [34, 85]);
+    wl([68, 85], [85, 85], [85, 89]);
+    t0('DISPLAY', 51, 85, 4.1);
+    t0('DATA', 31, 92, 3.5);
+    // 세 번째 오디오 패널의 PA
+    t0('PA', 608.5, 67, 3.6);
+    // 세 번째 RMP: 주파수 창 이름, SEL 자리, STBY NAV 줄, 전원 스위치 표시
+    t0('ACTIVE', 538, 133, 3.2);
+    t0('STBY/CRS', 604, 133, 3.2);
+    g.fillStyle = '#10161a';
+    g.beginPath();
+    g.arc(540.5, 184, 4.2, 0, 7);
+    g.fill();
+    wl([516, 196], [540, 196]);
+    wl([574, 196], [598, 196]);
+    t0('STBY NAV', 557, 196, 3.2);
+    t0('ON', 624, 195, 3.2);
+    t0('OFF', 624, 222, 3.2);
     t0('RAIN RPLNT', 38, 727, 4.6);
     t0('WIPER', 94, 719, 4.6);
     t0('RAIN RPLNT', 602, 727, 4.6);
@@ -1395,8 +1414,14 @@ const DECO = {
     bx('PACK 2', 280, 554);
     go([78, 570], [78, 559]);
     go([280, 570], [280, 559]);
-    go([78, 565], [219, 565]);
-    go([239, 565], [280, 565]);
+    go([78, 565], [225.6, 565]);
+    go([232.4, 565], [280, 565]);
+    // X BLEED 밸브 표시
+    g.strokeStyle = N;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(229, 565, 3.4, 0, 7);
+    g.stroke();
     go([131, 565], [131, 569]);
     go([178, 565], [178, 571]);
     tri(78, 560, 0);
