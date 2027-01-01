@@ -4971,30 +4971,56 @@ function shell() {
     strip(q, lin);
     liner(q, 0.06, 0.94, 0.12, 0.92, lin, gapm);
   }
-  // 오버헤드 양옆의 네모난 천장등. DOME 스위치를 따라 켜진다
-  const ceil = (lamps.ceil = Mt('#d9d6cc', 0.5, 0, 0.03));
+  // 오버헤드 양옆의 천장등. DOME 스위치를 따라 켜진다.
+  // 둥근 테 안에 우윳빛 덮개를 씌운 모양. 덮개는 가운데가 밝고 가장자리로 갈수록 어두워진다
+  const glass = document.createElement('canvas');
+  glass.width = glass.height = 128;
+  {
+    const g = glass.getContext('2d');
+    g.fillStyle = '#8c8c8c';
+    g.fillRect(0, 0, 128, 128);
+    g.filter = 'blur(14px)';
+    g.fillStyle = '#fff';
+    rr(g, 24, 24, 80, 80, 24);
+    g.fill();
+  }
+  const soft = new X3.CanvasTexture(glass);
+  const ceil = (lamps.ceil = Mt('#8f8c84', 0.4, 0, 0.03));
   ceil.emissive.set('#ffd9a0');
-  ceil.side = X3.DoubleSide;
+  ceil.emissiveMap = soft;
   glow.pop();
   for (const i of [0, 5]) {
     const q = [hi[i], hi[i + 1], top[i + 1], top[i]],
-      flip = i > 0,
-      n = new X3.Vector3()
-        .crossVectors(v3(...q[2]).sub(v3(...q[0])), v3(...q[3]).sub(v3(...q[1])))
-        .normalize();
+      P4 = q.map((p) => v3(...p)),
+      n = new X3.Vector3().crossVectors(P4[2].clone().sub(P4[0]), P4[3].clone().sub(P4[1])).normalize();
     if (n.y > 0) n.negate();
-    const at = (u, v, h) =>
-        [0, 1, 2].map((k) => {
-          const a = flip ? 1 - u : u;
-          return (
-            (q[0][k] * (1 - a) + q[1][k] * a) * (1 - v) +
-            (q[3][k] * (1 - a) + q[2][k] * a) * v +
-            n.getComponent(k) * h
-          );
-        }),
-      rect = (u0, u1, v0, v1, h) => [at(u0, v0, h), at(u1, v0, h), at(u1, v1, h), at(u0, v1, h)];
-    strip(rect(0.24, 0.8, 0.33, 0.67, 0.0135), dark);
-    strip(rect(0.27, 0.77, 0.37, 0.63, 0.015), ceil);
+    const across = P4[1].clone().add(P4[2]).sub(P4[0]).sub(P4[3]).multiplyScalar(0.5),
+      along = P4[2].clone().add(P4[3]).sub(P4[0]).sub(P4[1]).multiplyScalar(0.5),
+      X = across.clone().addScaledVector(n, -across.dot(n)).normalize(),
+      w = across.length() * 0.46,
+      h = along.length() * 0.26,
+      r = Math.min(w, h) * 0.32,
+      g = new X3.Group();
+    // 천장 안감(안쪽으로 12mm) 바로 위에 얹는다
+    g.position
+      .copy(P4[0])
+      .add(P4[1])
+      .add(P4[2])
+      .add(P4[3])
+      .multiplyScalar(0.25)
+      .addScaledVector(across, i ? -0.02 : 0.02)
+      .addScaledVector(n, 0.012);
+    g.quaternion.setFromRotationMatrix(new X3.Matrix4().makeBasis(X, n.clone().cross(X), n));
+    const lens = finer(new X3.ShapeGeometry(rrect(new X3.Shape(), 0, 0, w, h, r), 8), 0.05),
+      p = lens.attributes.position,
+      uv = lens.attributes.uv;
+    for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / w + 0.5, p.getY(k) / h + 0.5);
+    g.add(
+      mesh(lens, ceil, 0, 0, 0.004),
+      lip(0, 0, w, h, r, lin, 0.014, 0.006),
+      lip(0, 0, w + 0.028, h + 0.028, r + 0.014, gapm, 0.002, 0.001),
+    );
+    scene.add(g);
   }
   strip(
     [
