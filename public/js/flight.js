@@ -129,6 +129,7 @@ function flSet(on, ph, o) {
       t: 0,
       d: 0,
       run: '',
+      wpi: 0,
       thr: null,
       call: null,
       said: {},
@@ -565,9 +566,22 @@ const FPH = {
     return 1;
   },
 };
-/* 첫 항로 지점을 향한 yaw. 김포에서는 왼쪽으로 돌아 남쪽으로 간다 */
+/* 다음 출발 절차 지점을 향한 yaw. 활주로 방향으로 곧장 가다가 TD040에서 왼쪽으로 돌아 남쪽으로 간다.
+   선회 반경(약 3.3km)만큼 앞에서 다음 지점으로 넘어가고, 이미 지나친 지점은 건너뛴다 */
 const course = (f) => {
-  const w = APT.ss.wp[0];
+  const P = APT.ss.wp;
+  while (f.wpi < P.length - 1) {
+    const [, x, z] = P[f.wpi],
+      [, nx, nz] = P[f.wpi + 1],
+      [px, pz] = f.wpi ? P[f.wpi - 1].slice(1) : [0, 0],
+      u = [x - px, z - pz],
+      v = [nx - x, nz - z],
+      turn = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])),
+      left = ((x - f.x) * u[0] + (z - f.z) * u[1]) / Math.hypot(...u);
+    if (left > 200 + 3300 * Math.tan(turn / 2)) break;
+    f.wpi++;
+  }
+  const w = P[f.wpi];
   return (Math.atan2(-(w[1] - f.x), -(w[2] - f.z)) * 180) / Math.PI;
 };
 /* 공중에서 앞으로 나아가기. ty: 목표 yaw */

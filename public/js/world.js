@@ -1392,7 +1392,7 @@ function airport(k, A, R) {
   for (const t of A.tw) top.strip(t, 23.4, 0);
   // 활주로: a에서 b 쪽으로 그린다
   const r = flat(),
-    rwy = (a, b, w, full) => {
+    rwy = (a, b, w, full, ends) => {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
         u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
         at = (x, s) => [a[0] + u[0] * s - u[1] * x, a[1] + u[1] * s + u[0] * x],
@@ -1406,6 +1406,10 @@ function airport(k, A, R) {
           );
       bar('#6b7275', 0, l / 2, w + 15, l + 130);
       bar(AS, 0, l / 2, w, l);
+      if (ends) {
+        bar('#858c8d', 0, ends[0] / 2, w, ends[0]);
+        bar('#858c8d', 0, l - ends[1] / 2, w, ends[1]);
+      }
       top.strip([a, b], w, l);
       // 활주로 앞뒤의 노란 갈매기표: 굴러도 되는 곳이 아니라는 뜻
       for (const e of [0, 1])
@@ -1428,19 +1432,20 @@ function airport(k, A, R) {
         for (let i = 0; i < n; i++) for (const q of [-1, 1]) bar(WH, q * (3 + i * 3.1), s(21), 1.8, 30);
         if (full)
           for (const q of [-1, 1]) {
-            bar(WH, q * 9.5, s(330), 7, 50);
+            bar(WH, q * 9.5, s(425), 7, 50); // 조준점: 400m에서 시작
             for (const [d, m] of [
               [150, 3],
-              [480, 2],
-              [630, 2],
-              [780, 1],
+              [300, 3],
+              [600, 2],
+              [750, 2],
+              [900, 1],
             ])
               for (let i = 0; i < m; i++) bar(WH, q * (8 + i * 3.6), s(d + 11), 1.8, 22.5);
           }
       }
     };
   rwy(a2, b2, ss ? 60 : 45, ss);
-  rwy([0, 0], [0, -A.len], 45, 1);
+  rwy([0, 0], [0, -A.len], 45, 1, ss && [151, 156]);
   for (const t of A.tw.concat(
     A.pp.filter((l) => !l.some((p) => OWN[k] && Math.hypot(p[0] - OWN[k][0], p[1] - OWN[k][1]) < 20)),
   ))
@@ -2271,7 +2276,30 @@ function lightsW(k, A, R, tw) {
       return P3.length / 3 - 1;
     };
   for (let z = 0; z >= -L; z -= 60) for (const x of [-24, 24]) put(z < 600 - L ? '#ffc45a' : '#fff6de', x, 0.4, z);
-  for (let z = -15; z >= 10 - L; z -= 30) put(z < 300 - L ? '#ff4a3a' : '#fff6de', 0, 0.1, z, 0.6);
+  // 중심선등: 김포 32R에는 없다(AIP AD 2.14). 제주 07은 15m 간격, 끝 900m부터 빨강·하양, 끝 300m는 빨강
+  if (!ss)
+    for (let z = -15, i = 0; z >= 10 - L; z -= 15, i++)
+      put(z < 300 - L || (z < 900 - L && i % 2) ? '#ff4a3a' : '#fff6de', 0, 0.1, z, 0.55);
+  // 나란한 14R/32L과 가로지르는 13/31의 가장자리 등(14R/32L은 중심선등도)
+  {
+    const [a, b] = A.rw2,
+      l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+      at = (x, s) => [a[0] + u[0] * s - u[1] * x, a[1] + u[1] * s + u[0] * x],
+      e = (ss ? 60 : 45) / 2 + 1.5,
+      on = (x, z) => Math.abs(x) < 26 && z < 30 && z > -L - 30; // 쓰는 활주로 위는 비운다
+    for (let s = 0; s <= l; s += 60)
+      for (const x of [-e, e]) {
+        const [px, pz] = at(x, s);
+        if (!on(px, pz)) put('#fff6de', px, 0.4, pz, 0.8);
+      }
+    if (ss)
+      for (let s = 15; s < l; s += 30) {
+        const [px, pz] = at(0, s);
+        put(s > l - 300 ? '#ff4a3a' : '#fff6de', px, 0.1, pz, 0.5);
+      }
+  }
+  if (!ss) for (let x = 24; x <= 30; x += 3) for (const q of [-1, 1]) put('#45ff8a', q * x, 0.4, 2);
   for (let x = -22; x <= 22; x += 3) {
     put('#45ff8a', x, 0.4, 2);
     put('#ff4030', x, 0.4, -L - 2);
@@ -2299,7 +2327,7 @@ function lightsW(k, A, R, tw) {
     ROUTE[q].p.forEach((p, i) => i % 18 || Math.abs(p[0]) < 2 || put('#3dff8c', p[0], 0.1, p[1], 0.45));
   for (const t of A.term) for (const p of t) put('#fff0cc', p[0], 22, p[1], -1.5);
   for (const [x, z] of W.mast) for (const q of [-1.2, 1.2]) put('#fff3d6', x - 0.9, 24, z + q, -2.2);
-  W.papi = [0, 1, 2, 3].map((i) => put('#ffffff', -33 - (3 - i) * 9, 0.8, -300, 2.1));
+  W.papi = [0, 1, 2, 3].map((i) => put('#ffffff', -33 - (3 - i) * 9, 0.8, -360, 2.1)); // 착지 조준점 옆
   // 도시 불빛: 밤에만
   for (const p of tw) put(R() < 0.75 ? '#ffd08a' : '#dfeaff', ...p, -(0.8 + R()));
   const g = new X3.BufferGeometry();
@@ -2506,7 +2534,7 @@ function renderWorld(mode) {
   if (W.tug) W.tug.visible = f.ap === 'ss' && !f.alt && !f.ph;
   if (W.tug && W.tug.visible) tugPose(f);
   // 진입각 표시등: 3도보다 높으면 흰색이 늘고 낮으면 빨간색이 는다
-  const an = (Math.atan2(y - 2, Math.max(1, z + 300)) * 180) / Math.PI,
+  const an = (Math.atan2(y - 0.8, Math.max(1, z + 360)) * 180) / Math.PI,
     c = W.pts.geometry.attributes.color;
   W.papi.forEach((i, j) => {
     const w = an > [2.5, 2.83, 3.17, 3.5][j];

@@ -1,5 +1,5 @@
 /* data/의 OpenStreetMap 원본(ODbL)을 활주로 기준 좌표로 바꿔 public/js/airports.js를 만든다.
-   원점은 쓰는 활주로의 시작점, 활주 방향이 -z, 단위 m. 활주로 시작점 좌표와 방위는 AIP(2022-12-15) 값 */
+   원점은 쓰는 활주로의 시작점, 활주 방향이 -z, 단위 m. 활주로 좌표, 방위, 출발 절차 지점은 AIP(2026-12-23) 값 */
 import fs from 'fs';
 const R = Math.PI / 180;
 const AP = {
@@ -112,9 +112,16 @@ for (const [k, a] of Object.entries(AP)) {
     o.river = read('han')
       .filter((e) => e.tags.name === '한강')
       .map((w) => r(simp(w.geometry.map(L), 60)));
+    // 활주로 32R의 표준 출발 절차 RNAV BULTI 2T와 그 뒤의 항로 Y711 첫 지점(MONSI는 지나지 않는다)
     const Y = [
-      ['MONSI', 37, 12, 47, 126, 50, 15],
-      ['BULTI', 36, 43, 22, 126, 49, 30],
+      ['TD040', 37, 38, 3.0, 126, 41, 33.7],
+      ['TD050', 37, 33, 41.1, 126, 35, 37.1],
+      ['TD100', 37, 24, 18.8, 126, 34, 21.2],
+      ['TD120', 37, 19, 24.8, 126, 35, 40.7],
+      ['TD130', 37, 13, 20.6, 126, 37, 40.9],
+      ['TD180', 37, 1, 3.4, 126, 41, 43.1],
+      ['TD200', 36, 54, 8.6, 126, 43, 59.3],
+      ['BULTI', 36, 43, 22.3, 126, 49, 29.7],
       ['MEKIL', 36, 33, 22, 126, 49, 53],
     ];
     o.wp = Y.map((w) => [w[0], ...r([ll(w[1] + w[2] / 60 + w[3] / 3600, w[4] + w[5] / 60 + w[6] / 3600)])[0]]);
@@ -145,7 +152,7 @@ for (const [k, a] of Object.entries(AP)) {
   }
 }
 const js = `/* scripts/airports.mjs가 만든 파일. 손으로 고치지 않는다.
-   공항 배치, 해안선, 강, 산: (c) OpenStreetMap contributors, ODbL 1.0. 활주로 좌표와 항로 지점: 국토교통부 AIP 2022-12-15판 */
+   공항 배치, 해안선, 강, 산: (c) OpenStreetMap contributors, ODbL 1.0. 활주로 좌표와 항로 지점: 국토교통부 AIP 2026-12-23판 */
 'use strict';
 const APT = ${JSON.stringify(out)};
 `;

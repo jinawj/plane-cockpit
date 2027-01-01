@@ -13,11 +13,14 @@
 
 ## 공항과 항로
 
-항공정보간행물(AIP)은 **2022년 12월 15일판**입니다. 지금은 달라졌을 수 있습니다.
+항공정보간행물(AIP)은 **2026년 12월 23일판**을 2027-01-02에 열어 확인했습니다. 지금은 달라졌을 수 있습니다.
 
-- [김포 RKSS](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKSS-en-GB.html): 활주로, 주파수, ILS, 전이고도, 관제 이양 순서
-- [제주 RKPC](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKPC-en-GB.html): 활주로, 주파수, ILS, 도착 유도로
-- [ENR 3.3](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-ENR-3.3-en-GB.html): 항공로 Y711의 지점과 거리
+- [김포 RKSS](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKSS-en-GB.html): 활주로 길이와 방위, 주파수, ILS, 등화(32R에는 중심선등이 없음, 14R/32L에는 있음), 활주로 포장(32R 양 끝은 콘크리트), 출발 절차 목록(32L/R에서 Y711은 RNAV BULTI 2T)
+- [김포 출발 절차 도표](https://aim.koca.go.kr/eaipPub/Package/2026-11-12/pdf/AD/RKSS/(2-14)%20SID.pdf)(2026-11-12 도표): BULTI 2T의 지점 TD040~TD200의 좌표와 차례
+- [제주 RKPC](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKPC-en-GB.html): 활주로, 주파수, ILS, 07 활주로 등화(중심선등 15m 간격, 가장자리 등 60m 간격), 도착 유도로
+- [ENR 3.3](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-ENR-3.3-en-GB.html): 항공로 Y711의 지점 좌표(MONSI~ELPOS). 구간 거리는 2022-12-15판에서 읽은 값 그대로이고 이번에는 다시 읽지 않았습니다
+- 착지 표지(조준점 400m, 접지구역 150m 간격): ICAO Annex 14를 옮긴 2차 자료([Annex 14 실무 지침 사본](https://www.iacm.gov.mz/uploads/regulations/regulation-1767602225252-237425438.pdf), [SKYbrary](https://skybrary.aero/articles/touchdown-zone-tdz))의 검색 요약으로 확인했습니다. 원문 표를 직접 읽지는 못했습니다
+- 화면의 PAPI는 활주로 시작에서 360m입니다. 실제 위치(AIP의 MEHT로 계산하면 400m 안팎)보다 조금 앞인데, 이 화면의 착륙 길(시작점 통과 50ft)에 맞춘 값입니다
 - 활주로, 유도로, 터미널, 해안선의 좌표: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
 - 참고: [김포](https://en.wikipedia.org/wiki/Gimpo_International_Airport), [제주](https://en.wikipedia.org/wiki/Jeju_International_Airport), [경로 1](https://jetstreamvirtual.com/routes/jja-rkss-rkpc), [경로 2](https://flightplandatabase.com/plan/7118491)
 

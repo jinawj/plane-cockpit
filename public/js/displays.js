@@ -23,10 +23,16 @@ function Ln(g, p, c = W_, w = 2) {
 }
 const f1 = (x) => x.toFixed(1);
 /* ── MCDU 페이지 ──
-   항로 Y711과 구간 거리는 AIP(2022-12-15판), 무게와 시간과 연료는 예시 */
+   출발 절차 BULTI 2T, 항로 Y711과 구간 거리는 AIP(2026-12-23판), 무게와 시간과 연료는 예시 */
 const LEG = [
-  ['MONSI', 20],
-  ['BULTI', 29],
+  ['TD040', 8],
+  ['TD050', 6],
+  ['TD100', 9],
+  ['TD120', 5],
+  ['TD130', 6],
+  ['TD180', 13],
+  ['TD200', 7],
+  ['BULTI', 12],
   ['MEKIL', 10],
   ['GONAX', 10],
   ['BEDES', 14],
@@ -97,7 +103,7 @@ const MP = {
         d += l;
         z = Math.round((d / DIST) * 48 + 2);
         const a = w === 'RKPC07' ? '137/ 118' : d < 30 ? '250/ 5000' : d > 205 ? '280/FL150' : '.78/FL280';
-        return [(w === 'RKPC07' ? 'DEST ' : 'Y711 ') + l + 'NM', w, '00' + String(z).padStart(2, '0'), a];
+        return [(w === 'RKPC07' ? 'DEST ' : /^TD|^BULTI/.test(w) ? 'BULTI2T ' : 'Y711 ') + l + 'NM', w, '00' + String(z).padStart(2, '0'), a];
       }),
     );
     return L.slice(S.fpo, S.fpo + 6);
