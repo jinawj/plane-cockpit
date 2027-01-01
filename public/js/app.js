@@ -472,6 +472,7 @@
     }
     if (domeOn && !V('dome') && !(s0 && targets(s0).includes('dome'))) ring('dome', 't');
     else if (st.sel && !(s0 && targets(s0).includes(st.sel))) ring(st.sel, 's');
+    if (st.hl && !(s0 && targets(s0).includes(st.hl))) ring(st.hl, 's');
     need = true;
   }
   /* ── 상태 변경과 다시 그리기 ── */
@@ -651,6 +652,7 @@
   function setV(id, val) {
     const c = C[id];
     st.last = [id, val, st.step];
+    st.fx = fxMark(st.fx, id, st.tab === 'proc' ? st.step : null);
     if (c.g && !S.gd[id]) openG(id);
     if (/^thr/.test(id)) V(id) !== val && detent(val);
     else if (V(id) !== val) snd(SNDOF(c), sideOf(c));
@@ -685,6 +687,7 @@
   function pushB(id) {
     const c = C[id];
     st.last = [id, null, st.step];
+    st.fx = fxMark(st.fx, id, st.tab === 'proc' ? st.step : null);
     if (c.g && !S.gd[id]) openG(id);
     snd('press', sideOf(c));
     pressAnim(id);
@@ -1161,13 +1164,36 @@
     else if (!targets(s).includes(id)) t = '<p class="fit">이 단계에서 쓰는 장치는 아닙니다.</p>';
     return `<div class="now" id="now"><p class="cap">${at !== st.step ? '앞 단계에서 만진 장치' : look ? '살펴보는 장치' : '방금 만진 장치'}</p><h3>${esc(c.n)}${on ? ': ' + esc(c.pos[i]) : ''}</h3>${on && POSD[id] ? posHTML(c, i).replace(/<b>.*?<\/b> /, '') : `<p>${esc(c.d)}</p>${TAG(c.v)}`}${t}</div>`;
   }
+  /* 원인과 결과: 만진 뒤 실제로 달라진 값. 누르면 그 화면을 보여 준다 */
+  function fxHTML() {
+    const L = st.fx ? fxList(st.fx) : [];
+    return L.length
+      ? `<div class="fx"><p class="cap">바뀐 것 · 누르면 화면을 봅니다</p>${L.map((x) => `<button data-fx="${x.k}">${x.t}</button>`).join('')}</div>`
+      : '';
+  }
+  let hlT, sdT0;
+  function showFx(k) {
+    const p = PROBE[k];
+    // ECAM 키를 누른 것처럼 그 쪽을 잠깐 띄우고, 시간이 지나면 자동 선택으로 돌려놓는다
+    if (p.page && Q.ac() && DR.page() !== p.page) {
+      const was = S.sd;
+      S.sd = p.page;
+      unlater(sdT0);
+      sdT0 = later(() => S.sd === p.page && ((S.sd = was), after()), 12000);
+    }
+    st.hl = p.at;
+    unlater(hlT);
+    hlT = later(() => ((st.hl = null), paintRings()), 8000);
+    goAt([p.at], 1);
+    after();
+  }
   function render() {
     const B = $('body'),
       Ft = $('foot');
     let h = '',
       f = '';
     if (st.sel && st.tab !== 'find') {
-      h = ctlHTML(C[st.sel]);
+      h = ctlHTML(C[st.sel]) + fxHTML();
       f = `<button class="b" data-go="sel">위치 보기</button><button class="b p" data-go="back">닫기</button>`;
     } else if (st.tab === 'proc' && st.menu) h = menuHTML();
     else if (st.tab === 'proc') {
@@ -1183,7 +1209,7 @@
           T0 = targets(s),
           early = s.wait && !s.wait(),
           wait = !ok && acted2(s) && s.live;
-        h = `<div class="bar"><i style="width:${((st.step + (ok ? 1 : 0)) / n) * 100}%"></i></div><div class="top"><p class="cap">${st.full ? `실제 비행 ${FULL.indexOf(proc) + 1}/${FULL.length} · ` : ''}${PROCS[proc].n} · ${PH[s.ph]} · ${st.step + 1}/${n}</p><span><button class="lk" data-go="pv" aria-label="절차에서 장치를 보는 방식 바꾸기">시점: ${HOWN[mem.how][0]}</button><button class="lk" data-go="menu">절차 목록</button></span></div><div class="line"><span>${esc(s.t)}</span><i></i><span>${esc(s.a)}</span></div>`;
+        h = `<div class="bar"><i style="width:${((st.step + (ok ? 1 : 0)) / n) * 100}%"></i></div><div class="top"><p class="cap">${st.full ? `실제 비행 ${FULL.indexOf(proc) + 1}/${FULL.length} · ` : ''}${PROCS[proc].n} · ${PH[s.ph]} · ${st.step + 1}/${n}${whoOf(s) ? ` · <b class="who">담당 ${WHON[whoOf(s)]}</b>` : ''}</p><span><button class="lk" data-go="pv" aria-label="절차에서 장치를 보는 방식 바꾸기">시점: ${HOWN[mem.how][0]}</button><button class="lk" data-go="menu">절차 목록</button></span></div><div class="line"><span>${esc(s.t)}</span><i></i><span>${esc(s.a)}</span></div>`;
         const lv = s.live
             ? `<ul class="live">${s
                 .live()
@@ -1198,7 +1224,8 @@
         if (s.radio) h += radioHTML(s);
         if (T0.includes('stickL')) h += PAD;
         h += lastHTML(s);
-        h += s.rud ? RUDFIG + `<div class="row">${RUDBTN}</div>` + lv + tx : acted2(s) ? lv + tx : tx + lv;
+        const fx = fxHTML();
+        h += s.rud ? RUDFIG + `<div class="row">${RUDBTN}</div>` + lv + tx : acted2(s) ? lv + fx + tx : fx + tx + lv;
         if (s.f && !ok) h += `<p>사용 <b>${S.rf.L.a}</b>, 대기 <b>${S.rf.L.b}</b></p>` + tuneBtns();
         if (T0.length)
           h += `<div class="row">${T0.map((id) => {
@@ -1252,13 +1279,16 @@
       st.shown = 'find';
       return;
     }
-    const key = st.tab + st.menu + proc + st.step + st.sel + st.panel,
-      keepY = st.shown === key ? B.scrollTop : 0;
+    const key = st.tab + st.menu + proc + st.step + st.sel + st.panel;
+    if (st.shown !== key) st.gl = null;
+    const keepY = st.shown === key ? B.scrollTop : 0;
     if (B.dataset.h !== h) {
       const fo = document.activeElement,
         fi = fo && B.contains(fo) ? [...B.querySelectorAll('button')].indexOf(fo) : -1;
       B.innerHTML = h;
       B.dataset.h = h;
+      glossify(B);
+      glossOpen(B, st.gl);
       if (fi >= 0) B.querySelectorAll('button')[fi]?.focus({ preventScroll: true });
     }
     B.scrollTop = keepY;
@@ -1300,6 +1330,10 @@
       .filter((c) => !c.ch && !c.hid && q.every((w) => hay(c).includes(w)))
       .sort((a, b) => sc(a) - sc(b));
     $('rs').innerHTML =
+      glossFind(q)
+        .slice(0, 4)
+        .map((k) => `<p class="gld">${glossHTML(k)}</p>`)
+        .join('') +
       `<p class="cap">${L.length}개${L.length > 60 ? ' 가운데 60개' : ''}</p>` +
       L.slice(0, 60)
         .map((c) => `<button class="res" data-find="${c.id}">${esc(c.n)}<small>${esc(where(c))}</small></button>`)
@@ -1380,7 +1414,7 @@
     st.step = n;
     st.sel = null;
     if (!resumed) setRF(n);
-    if (!carry) st.last = null; // 저절로 넘어간 단계에서는 방금 만진 장치 설명을 남겨 둔다
+    if (!carry) st.last = st.fx = null; // 저절로 넘어간 단계에서는 방금 만진 장치 설명을 남겨 둔다
     const s = STEPS[n];
     if (s) {
       if (s.radio && s.rd === undefined) s.rd = 0;
@@ -1398,6 +1432,7 @@
   function reset() {
     prep('cold');
     mem.run = null;
+    st.fx = null;
     STEPS.forEach((s) => ['seen', 'gone', 'rd', 'came'].forEach((k) => delete s[k]));
     repaint(true);
     paintDU(1);
@@ -1426,6 +1461,8 @@
       return setTab(b.id.slice(2));
     }
     if (b.id === 'fold' || b.id === 'unfold') return fold(!mem.fold);
+    if (D.gl) return glossOpen($('body'), (st.gl = st.gl === D.gl ? null : D.gl));
+    if (D.fx) return showFx(D.fx);
     if (D.go === 'unpause') return pause(false);
     if (
       (WORK.includes(D.go) ||

@@ -790,6 +790,42 @@
           padding: 10px 2px;
           min-height: 48px;
         }
+        .gl {
+          border: 0;
+          background: none;
+          padding: 0;
+          font: inherit;
+          color: inherit;
+          text-decoration: underline dotted;
+          text-underline-offset: 3px;
+        }
+        .gld {
+          display: block;
+          margin: 4px 0 8px;
+          padding: 6px 10px;
+          border-left: 3px solid var(--rule);
+          font:
+            400 14px/1.5 'IBM Plex Sans KR',
+            sans-serif;
+        }
+        .fx {
+          margin: 6px 0 10px;
+        }
+        .fx .cap {
+          margin: 0;
+        }
+        .fx button {
+          display: block;
+          width: 100%;
+          text-align: left;
+          border: 0;
+          border-bottom: 1px solid var(--rule);
+          background: none;
+          padding: 6px 2px;
+          min-height: 36px;
+          font-size: 14px;
+          color: var(--ok);
+        }
         .res small {
           display: block;
           color: var(--mut);
@@ -937,6 +973,10 @@
       <h3>설명의 근거</h3>
       <ul>
         <li>
+          단계에 붙은 <b>담당</b> 표시(기장·부기장·PF·PM)는 공개 학습 자료에서 찾은 단계에만 있습니다. 항공사마다 다를
+          수 있습니다.
+        </li>
+        <li>
           <b>공개 문서 확인</b> 표시는 핵심 기능을 FlyByWire A32NX(시뮬레이터용 A320neo) 공개 안내서에서 대조했다는
           뜻입니다. 에어버스 원문 매뉴얼이 아닙니다. 러더 페달의 앞바퀴 조향 각도(약 6도)와 PEDAL DISC는 조종사 게시판과
           시뮬레이터 자료에서 확인했습니다.
@@ -1023,6 +1063,8 @@
     <script src="js/airports.js"></script>
     <script src="js/flight.js"></script>
     <script src="js/steps.js"></script>
+    <script src="js/gloss.js"></script>
+    <script src="js/effect.js"></script>
     <script src="voice/list.js"></script>
     <script src="js/sound.js"></script>
     <script src="js/scene.js"></script>

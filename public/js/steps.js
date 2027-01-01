@@ -1483,6 +1483,18 @@ const PROCS = {
     nx: 'start',
   },
 };
+/* 누가 하는 일인가. 자료에서 확인한 단계만 붙이고 나머지는 비운다(SOURCES.md). 항공사마다 다를 수 있다
+   C 기장, F 부기장, PF 조종 담당, PM 감시 담당, B 둘 다. 무전과 주파수 맞추기는 모두 PM */
+const WHO = {
+  start: { 'BAT 1 + 2': 'F', 'EXT PWR': 'F', 'APU FIRE TEST': 'F', 'ADIRS 1, 2, 3': 'F', 'APU MASTER SW': 'F', 'APU START': 'F' },
+  taxi: { 'FLIGHT CONTROLS': 'B' },
+  to: { ROTATE: 'PF', 'LDG GEAR': 'PM', FLAPS: 'PM' },
+  ld: { FLAPS: 'PM', 'LDG GEAR': 'PM', 'AP': 'PF', FLARE: 'PF', 'THR LEVERS': 'PF', BRAKES: 'PF' },
+  off: { 'ADIRS 1, 2, 3': 'C', 'EMER EXIT LT, NO SMOKING': 'F', 'BAT 1 + 2': 'F' },
+  fire: { ECAM: 'PM', MAYDAY: 'PM' },
+};
+const WHON = { C: '기장', F: '부기장', PF: 'PF(조종 담당)', PM: 'PM(감시 담당)', B: '기장·부기장 함께' };
+const whoOf = (s) => WHO[proc]?.[s.t] || (s.f || (s.radio && s.out) ? 'PM' : '');
 let proc = 'start',
   PH = PH0,
   STEPS = mk();

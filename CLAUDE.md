@@ -55,6 +55,8 @@
 | `js/flight.js`        | 정해진 길을 따라가는 비행과 지상 이동                                    | `flSet`, `flGo`, `flStep`, `gate`, `ROUTE`                                                    |
 | `js/steps.js`         | 여덟 절차, 무전, 완료 조건                                               | `PROCS`, `STEPS`, `setProc`, `order`, `targets`, `done`                                       |
 | `voice/list.js`       | 미리 만든 음성 목록(`scripts/voices.mjs`가 만든다). `voice/real/`은 공개 금지 | `VOX`                                                                                         |
+| `js/gloss.js`         | 약어 풀이 표(카드에서 처음 나온 약어에 밑줄, 찾기에도 나옴)              | `GLOSS`, `glossify`, `glossOpen`, `glossFind`                                                 |
+| `js/effect.js`        | 장치를 만진 뒤 실제로 달라진 계산값을 많아야 세 개 알려 줌               | `PROBE`, `EFFECT`, `fxMark`, `fxList`                                                         |
 | `js/sound.js`         | 소리 합성과 무전 읽기                                                    | `SND`, `snd`                                                                                  |
 | `js/scene.js`         | 3D 조종석, 패널 캔버스, 레버·노브 모양                                   | `PW`, `movers`, `pickables`, `PLACE`                                                          |
 | `js/rear.js`          | 좌석, 조종석 뒤쪽 벽·문·콘솔, 창틀, 비상 장비(사진에서 각도를 재어 맞춤) | `rear`, `seats`, `RM`, `EQV`                                                                  |
@@ -85,4 +87,4 @@
 
 - **설명 고치기:** `panels.js`에서 이름으로 찾아 마지막 문자열을 고친다.
 - **장치 추가:** `panels.js`의 해당 `mod(...)` 아래에 `pb`, `onb`, `mom`, `knob`, `dial`, `tog`, `key`, `ann`, `lev`, `du` 중 하나로 추가한다. 좌표는 구역 안 기준이다. 동작이 필요하면 `sim.js`, 모양이 특별하면 `buildMover`에 더한다. 위치가 있는 노브·토글·레버는 `posinfo.js`에도 위치별 설명을 넣는다.
-- **절차 고치기:** `steps.js`의 `mk()`. `do`는 목표 위치, `press`는 누르는 버튼, `chk`는 눈으로 확인, `need`는 완료 조건, `f`는 맞출 무전 주파수(`tuneStep`), `live`는 진행 목록, `radio`는 무전(문구를 바꾸면 음성도 다시 만든다), `fly`는 비행이 흘러가는 단계다. 절차의 시작 상태와 다음 절차는 `PROCS`에 있다. `em: 1`이면 메뉴에서 ‘사고·비상’으로 들어가고 이어지는 비행에서 빠진다.
+- **절차 고치기:** `steps.js`의 `mk()`. `do`는 목표 위치, `press`는 누르는 버튼, `chk`는 눈으로 확인, `need`는 완료 조건, `f`는 맞출 무전 주파수(`tuneStep`), `live`는 진행 목록, `radio`는 무전(문구를 바꾸면 음성도 다시 만든다), `fly`는 비행이 흘러가는 단계다. 절차의 시작 상태와 다음 절차는 `PROCS`에 있다. `em: 1`이면 메뉴에서 ‘사고·비상’으로 들어가고 이어지는 비행에서 빠진다. 카드의 ‘담당’은 `WHO` 표가 단계 **제목**으로 찾으니 제목을 바꾸면 표도 바꾼다.

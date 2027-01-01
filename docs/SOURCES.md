@@ -64,7 +64,24 @@
 - 날개와 꼬리의 앞뒤 자리는 그 그림에서 눈으로 잰 어림이다. 날개 두께와 비틀림, 파일런 모양, 색은 어림이다.
 - 팬 날개 36장: [CFM56](https://en.wikipedia.org/wiki/CFM_International_CFM56)(CFM56-5 계열 전체의 숫자로 적혀 있고 -5B만 따로 확인하지는 못했다)
 
+## 약어 풀이와 담당 표시
+
+- 약어의 영어 원말(`js/gloss.js`): [FlyByWire Airbus Terms and Abbreviations](https://docs.flybywiresim.com/pilots-corner/airliner/abbreviations/). PM, PAPI, IDG는 [위키백과 항공 약어 목록](https://en.wikipedia.org/wiki/List_of_aviation,_avionics,_aerospace_and_aeronautical_abbreviations)을 요약해 읽었다(믿을 만한 정도 낮음). V1 풀이는 원말이 아니라 뜻이다.
+- 담당(`steps.js`의 `WHO`)은 **학습 자료 수준**이며 에어버스 공식 자료가 아니다. 항공사마다 다를 수 있다.
+
+| 내용 | 출처 | 믿을 만한 정도 |
+| --- | --- | --- |
+| 지상의 전원, APU 화재 시험과 시동, ADIRS를 부기장(CM2)이 | [A320 절차 학습 자료](https://www.slideshare.net/KevinMndez19/a320pdf), [A320 Smart Checklist](https://drsafak.github.io/Safak/A320_Smart_Checklist/prelim.html) | 낮음 |
+| 끝내기의 ADIRS는 기장, 배터리와 표시등은 부기장 | 위 Smart Checklist만 | 낮음 |
+| 비행 중 PF/PM 구분 | [A320 Normal Procedures 학습 자료](https://www.slideshare.net/slideshow/a320-normalprocedures/183095436) | 낮음 |
+| 무전과 체크리스트 읽기는 PM | [SKYbrary PF/PM](https://skybrary.aero/articles/pilot-flying-pf-and-pilot-monitoring-pm) | 검색 결과 발췌만 봄(원문 열기 실패) |
+| 기어와 플랩은 PF가 말하고 PM이 조작 | [Flight Safety Foundation 자료](https://humansystems.arc.nasa.gov/flightcognition/Publications/FSF_Monitoring_FINAL.pdf) | 검색 결과 발췌만 봄 |
+| FLIGHT CONTROLS는 둘 다 확인 | [FlyByWire 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf) | 원문 읽음 |
+| 로테이트, 플레어, AP 해제, 추력, 브레이크는 PF | '조종 담당'이라는 말뜻에서 따른 것 | 짐작 |
+
 ## 찾지 못한 것
+
+- ENG MASTER와 엔진 화재 조치를 누가 하는지(화면에서 비워 두었다)
 
 - 화재 경고음의 공식 음높이와 간격, 조명 노브를 돌릴 때의 소리
 
