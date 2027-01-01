@@ -1,0 +1,64 @@
+# A320 조종석 둘러보기
+
+비공식 학습용 3D 조종석 웹페이지. **작업을 시작하기 전에 `docs/START-HERE.md`를 읽고, `docs/ROADMAP.md`에서는 맡은 세션 칸만 읽는다.** `docs/HANDOFF.md`(구조 주의점, 한계)와 `docs/TODO-LATER.md`(전에 미뤄 둔 기능)는 필요할 때만 연다.
+
+## 명령
+
+- `npm run dev`: 개발 서버(http://localhost:5173, 휴대폰 접속 주소도 출력)
+- `npm run check`: 패널 정의 검사(중복 id, 겹침, 구역 이탈, 절차가 가리키는 장치). 1초 안에 끝난다
+- `npm test`: check + 여덟 절차 완주 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여덟 개로 동시에 돌려 1분쯤. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
+- `node scripts/airports.mjs`: `data/`의 지도 자료로 `public/js/airports.js` 다시 만들기
+- `npm run unverified`: `docs/UNVERIFIED.md` 다시 만들기
+- `npm run format`
+
+## 지킬 것
+
+- 사용자는 한국어로 대화하고, 화면 글도 한국어다. 장치 이름과 체크리스트 용어(ENG MASTER, IGN/START)는 영어 그대로 둔다.
+- **확인하지 않은 내용을 사실처럼 쓰지 않는다.** 설명마다 `v` 값이 있다. `v: 1`은 공개 자료에서 핵심 기능을 확인했다는 뜻이고, 없으면 화면에 "일반 지식, 미검증"이 뜬다(사용자가 2027-01-02에 이 화면 표시를 지우기로 했다. 로드맵 S5에서 지우며, `v` 값과 출처 기록은 계속 지킨다). 자료를 실제로 열어 확인했을 때만 `v: 1`로 바꾸고 `docs/SOURCES.md`에 출처를 적는다.
+- 사용자의 판단이 틀렸으면 그렇게 말한다. 무조건 동의하지 않는다.
+- 에어버스 로고, 공식 매뉴얼(FCOM 등)의 문장이나 그림을 넣지 않는다. 비공식이라는 안내를 지우지 않는다.
+- 계정 만들기, 도메인 구매, 결제, 배포 공개는 사용자가 한다. Claude가 할 일과 사용자가 할 일을 나눠서 알려 준다.
+- 휴대폰이 우선이다. 390px 너비에서 먼저 확인한다.
+- **커밋은 묻지 않고 한다**(사용자가 2027-01-02에 정함). 작업 하나가 끝나고 `npm test`가 모두 통과하면 `main`에 커밋하고 `git push`한다. 올리면 공개 사이트가 저절로 바뀐다(`.github/workflows/pages.yml`). 하나라도 실패하면 커밋하지 않고 알린다. 사용자 사진, 영상, 개인 정보는 올리지 않는다.
+- 코드를 고치면 끝내기 전에 `npm test`를 돌린다. 장치를 추가하면 `npm run unverified`도 돌린다.
+
+## 구조
+
+빌드 없는 정적 사이트. `public/index.html`이 일반 스크립트를 아래 순서로 읽고, **전역 변수를 함께 쓴다.** 순서를 바꾸면 깨진다.
+
+| 파일                  | 하는 일                                                                  | 주요 전역                                                                                     |
+| --------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `vendor/three.min.js` | three.js r128 UMD                                                        | `THREE`                                                                                       |
+| `js/panels.js`        | 패널·구역·장치 정의와 설명. 단위는 mm, 패널 왼쪽 위가 원점               | `P`, `C`, `M`                                                                                 |
+| `js/posinfo.js`       | 노브·스위치·레버의 위치별 설명(전부 미검증)                              | `POSD`                                                                                        |
+| `js/sim.js`           | 전기·공압·유압·APU·엔진·조종면 계산, 버튼 점등                           | `S`, `V`, `Q`, `operate`, `press`, `step`, `surfStep`, `lights`, `clk`, `later`, `tune`, `FQ` |
+| `js/displays.js`      | PFD, ND, ECAM, MCDU 화면 그리기(512 좌표계 캔버스)                       | `DR`, `drawDU`                                                                                |
+| `js/airports.js`      | 김포·제주 배치와 항로(자동 생성, 직접 고치지 않는다)                     | `APT`                                                                                         |
+| `js/flight.js`        | 정해진 길을 따라가는 비행과 지상 이동                                    | `flSet`, `flGo`, `flStep`, `gate`, `ROUTE`                                                    |
+| `js/steps.js`         | 여덟 절차, 무전, 완료 조건                                               | `PROCS`, `STEPS`, `setProc`, `order`, `targets`, `done`                                       |
+| `voice/list.js`       | 미리 만든 무전 음성 목록(`scripts/voices.mjs`가 만든다)                  | `VOX`                                                                                         |
+| `js/sound.js`         | 소리 합성과 무전 읽기                                                    | `SND`, `snd`                                                                                  |
+| `js/scene.js`         | 3D 조종석, 패널 캔버스, 레버·노브 모양                                   | `PW`, `movers`, `pickables`, `PLACE`                                                          |
+| `js/rear.js`          | 좌석, 조종석 뒤쪽 벽·문·콘솔, 창틀, 비상 장비(사진에서 각도를 재어 맞춤) | `rear`, `seats`, `RM`, `EQV`                                                                  |
+| `js/world.js`         | 창밖 풍경, 시간대, 빛과 그림자                                           | `renderWorld`, `setTime`, `TODS`, `LU`, `useAP`                                               |
+| `js/own.js`           | 바깥에서 보는 우리 비행기(날개, 엔진, 바퀴, 조명)                        | `OW`, `ownStep`, `ownPose`                                                                    |
+| `js/app.js`           | 시점 이동, 터치, 설명 카드, 실행 루프                                    | 블록 안에 있음. 시험용으로 `window.__t`만 공개                                                |
+
+- 상태는 모두 `S`에 있다. 스위치 위치는 `S.v[id]`이고 `V(id)`로 읽는다. `resetSim()`이 `S`를 새 객체로 바꾸므로 `S`를 다른 변수에 담아 두지 않는다.
+- 패널 하나가 캔버스 한 장이다. 버튼은 그 캔버스를 입힌 입체 조각을 패널마다 하나로 합쳐 그린다(그리기 호출을 줄이려는 구조). 버튼 모양을 바꾸려면 `drawCtl`을 고친다.
+- 노브, 토글, 레버는 `buildMover`가 만든 별도 모양이고 `movers[id]()`가 위치를 맞춘다.
+- 패널 바탕(판, 선, 글자, 나사)은 `scene.js`의 `DECO[패널 id]`가 그린다. 페데스탈은 `pedKit`, `pedFDeco`, `pedADeco`, 외곽은 `PEDR`과 `rectsPlate`, 메인 패널은 `mainDeco`와 `mainPlate`다. 장치를 옮기면 바탕의 글자와 선도 함께 옮긴다.
+- 조종석의 작은 광원은 `LS` 표에 있고 `lsSet(이름, 세기)`로 켠다. 세기는 `setLamps`가 밝기 노브와 전원을 보고 정한다.
+- 밤에는 패널 캔버스의 밝은 글자와 선이 주황으로 빛난다. 빛나면 안 되는 부분(종이, 금속)은 어둡게 칠한다.
+- 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다.
+- 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
+- 시간은 `performance.now()`와 `setTimeout` 대신 `clk()`와 `later()`를 쓴다. 그래야 일시정지가 통한다.
+- 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.
+- 탑승교(`S.fl.jk`)와 견인차(`S.fl.tk`)의 자리는 `flight.js`의 `gate()`가 정하고 `world.js`가 그린다.
+- 화면은 바뀐 것이 있을 때만 다시 그린다. 새로 움직이는 것을 만들면 `need = true`를 넣어야 보인다.
+
+## 자주 하는 작업
+
+- **설명 고치기:** `panels.js`에서 이름으로 찾아 마지막 문자열을 고친다.
+- **장치 추가:** `panels.js`의 해당 `mod(...)` 아래에 `pb`, `onb`, `mom`, `knob`, `dial`, `tog`, `key`, `ann`, `lev`, `du` 중 하나로 추가한다. 좌표는 구역 안 기준이다. 동작이 필요하면 `sim.js`, 모양이 특별하면 `buildMover`에 더한다. 위치가 있는 노브·토글·레버는 `posinfo.js`에도 위치별 설명을 넣는다.
+- **절차 고치기:** `steps.js`의 `mk()`. `do`는 목표 위치, `press`는 누르는 버튼, `chk`는 눈으로 확인, `need`는 완료 조건, `f`는 맞출 무전 주파수(`tuneStep`), `live`는 진행 목록, `radio`는 무전(문구를 바꾸면 음성도 다시 만든다), `fly`는 비행이 흘러가는 단계다. 절차의 시작 상태와 다음 절차는 `PROCS`에 있다. `em: 1`이면 메뉴에서 ‘사고·비상’으로 들어가고 이어지는 비행에서 빠진다.

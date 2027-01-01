@@ -1,0 +1,67 @@
+# 출처
+
+에어버스 원문 매뉴얼은 하나도 직접 확인하지 못했습니다. 아래는 공개 자료이며, FlyByWire 안내서는 시뮬레이터용 A320**neo** 문서입니다. 이 모형은 A320ceo(CFM56) 시동을 기준으로 하므로 neo와 다른 수치는 그대로 옮기면 안 됩니다.
+
+## FlyByWire A32NX 안내서
+
+- [조종석 전체](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/)
+- 오버헤드: [ELEC](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/elec/), [FUEL](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/fuel/), [HYD](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/hyd/), [APU](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/apu/), [AIR COND](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/ac/), [ADIRS](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/adirs/), [EXT LT](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/ext-lt/), [FIRE](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/fire/), [ANTI ICE](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/anti-ice/)
+- [엔진 패널](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/pedestal/engine/), [ECAM 조종 패널](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/pedestal/ecam-control/), [FCU](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/glareshield/fcu/)
+- 절차: [전원 넣기](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/starting-the-aircraft/), [엔진 시동과 지상 활주](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/engine-start-taxi/)
+
+- 이륙, 착륙, 정리: [이륙·상승·순항](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/takeoff-climb-cruise/), [착륙](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/landing/), [착륙 뒤](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/after-landing/), [전원 끄기](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/powering-down/)
+
+## 공항과 항로
+
+항공정보간행물(AIP)은 **2022년 12월 15일판**입니다. 지금은 달라졌을 수 있습니다.
+
+- [김포 RKSS](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKSS-en-GB.html): 활주로, 주파수, ILS, 전이고도, 관제 이양 순서
+- [제주 RKPC](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKPC-en-GB.html): 활주로, 주파수, ILS, 도착 유도로
+- [ENR 3.3](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-ENR-3.3-en-GB.html): 항공로 Y711의 지점과 거리
+- 활주로, 유도로, 터미널, 해안선의 좌표: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
+- 참고: [김포](https://en.wikipedia.org/wiki/Gimpo_International_Airport), [제주](https://en.wikipedia.org/wiki/Jeju_International_Airport), [경로 1](https://jetstreamvirtual.com/routes/jja-rkss-rkpc), [경로 2](https://flightplandatabase.com/plan/7118491)
+
+## 항공무전
+
+원칙(먼저 부르기, 복창, 글자 읽기, 'takeoff'라는 말을 아끼는 까닭, 조난 호출)만 확인했고 **문구는 예시이며 미검증**입니다.
+
+- [음성 기호](https://en.wikipedia.org/wiki/NATO_phonetic_alphabet), [테네리페 참사](https://en.wikipedia.org/wiki/Tenerife_airport_disaster), [Mayday](https://en.wikipedia.org/wiki/Mayday), [Pan-pan](https://en.wikipedia.org/wiki/Pan-pan), [항공교통관제](https://en.wikipedia.org/wiki/Air_traffic_control), [비행고도](https://en.wikipedia.org/wiki/Flight_level)
+
+## 개별 사실
+
+| 내용 | 출처 | 믿을 만한 정도 |
+| --- | --- | --- |
+| CFM 자동 시동: N2 16% 점화, 22% 연료, 50% 스타터 차단, 약 60% 아이들 | [Brainscape 학습 카드](https://brainscape.com/flashcards/engines-cfm-732428/packs/1377277) | 낮음. 개인이 만든 카드 |
+| 1번 엔진 먼저 시동(2025년 초 변경) | FlyByWire 엔진 시동 안내, [PPRuNe 토론](https://www.pprune.org/tech-log/664362-a320-engine-start-procedure-change.html) | 중간. 두 곳이 일치하지만 에어버스 원문은 못 봄 |
+| 페달을 끝까지 밟으면 앞바퀴 약 6도 | [PPRuNe, FCTM 인용이라고 함](https://www.pprune.org/tech-log/298488-a320-rudder-pedal-advice.html) | 중간 |
+| PEDAL DISC의 역할 | [MSFS 포럼](https://forums.flightsimulator.com/t/tiller-nose-wheel-a330-a320-a321-a400-broken/745543), [FSLabs 지원 문서](https://support.flightsimlabs.com/kb/faq.php?id=36) | 중간 |
+
+## 경고음과 음성
+
+- 빨간 경고는 되풀이되는 차임, 노란 주의는 한 번 울리는 차임: [FlyByWire 경고등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/glareshield/warning/). 음높이와 빠르기(980 Hz, 초당 4번)는 어림이다.
+- 안전띠 표시등: 켜면 낮은 한 음이 객실에 울리고, 문을 닫은 조종석에서는 거의 안 들린다: [FlyByWire 표시등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/signs/). [다른 글](https://airhostess.es/significado-dings-chimes-avion/)은 높은 한 음이라고 해서 음높이는 미검증이다.
+- 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다.
+
+- 엔진 화재 때 되풀이 차임이 울리고 MASTER WARN이나 화재 버튼으로 끈다: [NASA 자료](https://hsi.arc.nasa.gov/flightcognition/download/appendix/A320/4_A320%20EngineFailureFire%20.pdf). 음높이와 간격은 없다. 화장실 연기 경고음(392 Hz)은 다른 소리다: [BEA 부록](https://bea.aero/fileadmin/documents/etudes/feucockpitEN/8.Appendix_Lavatory.pdf).
+
+## 화면과 조명
+
+- 화면 구성: [PFD](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/pfd/), [ECAM 계통 페이지](https://www.aviationhunt.com/airbus-a320-ecam-sd-pages/), [E/WD](https://www.aviationhunt.com/?p=5192). 수치는 예시다.
+- 조명 노브: [INT LT](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/int-lt/)
+- 글자가 빛나는 원리(투명판 위에 흰 층, 빛 막는 층, 겉색을 쌓고 글자만 깎아 뒤에서 비춘다): [F-15 모의 패널 제작기](https://f15sim.com/?p=70), [MSFS 포럼](https://forums.flightsimulator.com/t/diy-backlit-panels/613861), [SAE AS7788](https://saemobilus.sae.org/content/AS7788A/). 에어버스 문서로는 확인하지 못했다.
+- 밤의 주황 조명: [Pilots of America](https://www.pilotsofamerica.com/community/threads/question-about-the-cockpit-illumination-colour-of-the-airbus-320.142360/)
+- 조종석 모양: [a320.xga.ie](https://a320.xga.ie/)의 파노라마에서 잰 어림값
+
+## 찾지 못한 것
+
+- 화재 경고음의 음높이와 간격, 조명 노브를 돌릴 때의 소리
+
+- 좌석벨트·금연 표시등 객실 신호음의 정확한 음높이
+- 자동조종 중에 스틱이 중립에 머무는 것과 페달의 움직임: 검색 결과에서 발췌만 봤고 원문은 열지 않았다
+- 탑승교, 견인차, 표지판, 조명탑의 자리와 움직이는 시간(화면의 것은 어림)
+- 노브·스위치 위치별 설명(`js/posinfo.js`)은 자료와 하나씩 대조하지 않았다
+- 소화액이 퍼지는 시간, APU 화재 때 저절로 꺼지는 조건, 이륙 설정 경고의 전체 목록, 주차 브레이크 손잡이의 정확한 움직임
+- 공항 관제탑의 정확한 자리와 높이(화면의 것은 어림)
+- 회로차단기 패널의 실제 배치(사진에서 본 모양만 옮겼다)
+- 러더 최대 각도(자료마다 달라 화면에는 %로만 표시)
+- 패널의 실제 치수와 정확한 버튼 위치(지금 배치는 일반 지식으로 놓은 것)

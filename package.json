@@ -1,0 +1,19 @@
+{
+  "name": "a320-cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A320 조종석 둘러보기: 비공식 학습용 3D 조종석",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "check": "node scripts/check-panels.mjs",
+    "unverified": "node scripts/list-unverified.mjs",
+    "test": "npm run check && node test/smoke.mjs",
+    "format": "prettier --write public/js public/index.html scripts test"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0",
+    "prettier": "^3.4.0"
+  },
+  "engines": { "node": ">=18" }
+}

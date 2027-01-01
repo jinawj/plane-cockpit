@@ -1,0 +1,17 @@
+// 무전과 호출 문구를 모아 [말하는 쪽, 화면 글] 목록으로 내놓는다. scripts/voices.mjs와 검사가 함께 쓴다
+import { readFileSync } from 'node:fs';
+import { PROCS } from './load.mjs';
+export function voiceLines() {
+  const out = new Map();
+  const add = (who, en) => out.set(who + '|' + en, [who, en]);
+  for (const q of Object.values(PROCS))
+    for (const s of q.mk()) {
+      for (const [who, en] of s.radio || []) add(who, en);
+    }
+  const f = readFileSync(new URL('../public/js/flight.js', import.meta.url), 'utf8');
+  for (const m of f.matchAll(/callout\('([^']+)'/g)) add('CALL', m[1]);
+  // 고도 호출 목록: [[높이, '영어', '뜻'], …]
+  for (const m of f.matchAll(/\[\d+, '([A-Z][^']*)', '[^']*[가-힣]/g)) add('CALL', m[1]);
+  return [...out.values()];
+}
+if (process.argv[1]?.endsWith('voice-lines.mjs')) console.log(JSON.stringify(voiceLines(), null, 1));

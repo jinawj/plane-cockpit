@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A320 조종석 둘러보기</title>
+    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="A320 조종석을 3D로 둘러보며 버튼마다 설명을 보고, 엔진 시동부터 김포 이륙과 제주 착륙까지 따라 해 보는 학습용 모형입니다. 에어버스와 관계없는 비공식 자료입니다."
+    />
+    <meta property="og:title" content="A320 조종석 둘러보기" />
+    <meta
+      property="og:description"
+      content="버튼마다 설명을 보고 시동, 이륙, 착륙까지 따라 해 보는 비공식 학습용 3D 조종석"
+    />
+    <meta name="theme-color" content="#2b353b" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="fonts/b612.css" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --card: light-dark(#fff, #171c1f);
+        --ink: light-dark(#12181b, #eef2f2);
+        --mut: light-dark(#566168, #a3afb4);
+        --rule: light-dark(#d5dadb, #343d42);
+        --soft: light-dark(#eef1f0, #222a2e);
+        --act: light-dark(#0a5fae, #6fb7f2);
+        --onact: light-dark(#fff, #07141f);
+        --ok: light-dark(#137a3a, #62d287);
+        --warn: light-dark(#8a4b00, #f4b45c);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #2b353b;
+        color: var(--ink);
+        font:
+          16px/1.55 'IBM Plex Sans KR',
+          'Apple SD Gothic Neo',
+          'Noto Sans KR',
+          'Noto Sans CJK KR',
+          sans-serif;
+        overflow: hidden;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--act);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      #app {
+        height: 100%;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) minmax(250px, 44%);
+      }
+      #app.low {
+        grid-template-rows: minmax(0, 1fr) 56px;
+      }
+      @media (min-width: 760px) {
+        #app,
+        #app.low {
+          grid-template-rows: minmax(0, 1fr);
+          grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 430px);
+        }
+        #app.low {
+          grid-template-columns: minmax(0, 1fr) 72px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <style>
+        #view {
+          container-type: size;
+          position: relative;
+          overflow: hidden;
+          background: #2b353b;
+        }
+        #gl {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          display: block;
+          cursor: grab;
+          touch-action: none;
+          outline-offset: -3px;
+        }
+        #gl.drag {
+          cursor: grabbing;
+        }
+        #top {
+          position: absolute;
+          inset: 0 0 auto 0;
+          display: flex;
+          gap: 10px;
+          align-items: center;
+          justify-content: space-between;
+          padding: 10px 12px;
+          pointer-events: none;
+          color: #fff;
+        }
+        #top h1 {
+          margin: 0;
+          font-size: 17px;
+          font-weight: 700;
+          line-height: 1.2;
+          text-shadow: 0 1px 3px #000a;
+        }
+        #top button,
+        #views button,
+        #env button {
+          pointer-events: auto;
+          border: 0;
+          background: #11181ccc;
+          color: #fff;
+          border-radius: 8px;
+          min-height: 44px;
+          padding: 0 14px;
+          font-size: 14px;
+          font-weight: 500;
+          white-space: nowrap;
+        }
+        #views {
+          position: absolute;
+          inset: auto 0 0 0;
+          display: flex;
+          gap: 6px;
+          padding: 10px 132px 10px 12px;
+          pointer-events: none;
+        }
+        #vt {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        /* 바깥 시간: 카드와 따로, 3D 화면 오른쪽 아래에 늘 있다 */
+        #env {
+          position: absolute;
+          right: 12px;
+          bottom: 10px;
+          pointer-events: none;
+        }
+        #envl {
+          position: absolute;
+          right: 0;
+          bottom: 50px;
+          display: flex;
+          gap: 4px;
+          padding: 6px;
+          border-radius: 12px;
+          background: #11181cf2;
+          pointer-events: auto;
+        }
+        #xb:not([hidden]) ~ #env #envl {
+          bottom: 142px;
+        }
+        #env #envl button {
+          background: #ffffff1c;
+        }
+        #env #envl button[aria-pressed='true'] {
+          background: #fff;
+          color: #12181b;
+        }
+        #vt::after,
+        #envb::after {
+          content: '▴';
+          margin-left: 8px;
+        }
+        #envb[aria-expanded='true']::after,
+        #vt[aria-expanded='true']::after {
+          content: '▾';
+        }
+        #vl {
+          position: absolute;
+          left: 12px;
+          bottom: 60px;
+          width: min(340px, calc(100% - 24px));
+          max-height: min(440px, calc(100cqh - 124px));
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 6px;
+          padding: 8px;
+          border-radius: 12px;
+          background: #11181cf2;
+          pointer-events: auto;
+        }
+        #vl[hidden] {
+          display: none;
+        }
+        #vl button {
+          background: #ffffff1c;
+          text-align: left;
+          white-space: normal;
+        }
+        #vl [data-v='look'] {
+          grid-column: 1 / -1;
+        }
+        #vl button[aria-pressed='true'] {
+          background: #fff;
+          color: #12181b;
+        }
+        #xb {
+          position: absolute;
+          inset: auto 0 56px 0;
+          display: grid;
+          gap: 6px;
+          pointer-events: none;
+        }
+        #xb div {
+          display: flex;
+          gap: 6px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          padding: 0 12px;
+          pointer-events: auto;
+          width: fit-content;
+          max-width: 100%;
+        }
+        #xb button {
+          flex: none;
+          min-height: 40px;
+          padding: 0 12px;
+          border: 0;
+          border-radius: 10px;
+          background: #11181ccc;
+          color: #fff;
+          font-size: 14px;
+          white-space: nowrap;
+        }
+        #xb button[aria-pressed='true'] {
+          background: #fff;
+          color: #12181b;
+        }
+        #tags button {
+          position: absolute;
+          transform: translate(-50%, -50%);
+          border: 1px solid #fff9;
+          background: #11181cb8;
+          color: #fff;
+          border-radius: 99px;
+          font-size: 13px;
+          min-height: 34px;
+          padding: 0 12px;
+          white-space: nowrap;
+        }
+        #views #back {
+          background: #ffcf4d;
+          color: #1d1500;
+          font-weight: 700;
+          box-shadow: 0 0 0 4px #2b353b66;
+        }
+        #aims button,
+        #see {
+          position: absolute;
+          transform: translate(-50%, -100%);
+          border: 0;
+          background: #ffd400;
+          color: #1d1500;
+          border-radius: 8px;
+          font-size: 14px;
+          line-height: 1.3;
+          padding: 5px 10px;
+          white-space: nowrap;
+          box-shadow: 0 1px 6px #0008;
+        }
+        #aims .ok {
+          background: #46d36b;
+          color: #04210d;
+        }
+        #aims .now {
+          background: #fff;
+          color: #12181b;
+        }
+        #top button[aria-pressed='true']#pause,
+        #paus {
+          background: #ffcf4d;
+          color: #1d1500;
+          font-weight: 700;
+        }
+        #paus {
+          border-radius: 10px;
+          padding: 8px 14px;
+          font-size: 14px;
+        }
+        #mini {
+          pointer-events: auto;
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          max-width: 100%;
+          background: var(--card);
+          color: var(--ink);
+          border-radius: 10px;
+          padding: 6px 6px 6px 12px;
+          font-size: 14px;
+          line-height: 1.35;
+        }
+        #mini .b {
+          flex: none;
+          min-height: 44px;
+          padding: 0 12px;
+        }
+        @media (max-width: 480px) {
+          #top button {
+            padding: 0 10px;
+          }
+          #top h1 {
+            font-size: 15px;
+          }
+        }
+        #load {
+          position: absolute;
+          inset: 0;
+          display: grid;
+          place-content: center;
+          text-align: center;
+          color: #fff;
+          gap: 6px;
+          padding: 24px;
+          background: #2b353b;
+        }
+        #load b {
+          font-size: 20px;
+        }
+        #load p {
+          margin: 0;
+        }
+        #toast {
+          position: absolute;
+          left: 12px;
+          right: 12px;
+          bottom: 66px;
+          margin: auto;
+          width: fit-content;
+          max-width: 520px;
+          background: #11181cf2;
+          color: #fff;
+          border-radius: 10px;
+          padding: 10px 14px;
+          font-size: 15px;
+          line-height: 1.45;
+        }
+        #msg {
+          position: absolute;
+          inset: 62px 12px auto;
+          display: grid;
+          gap: 6px;
+          justify-items: center;
+          pointer-events: none;
+        }
+        #sub,
+        #hold {
+          max-width: 560px;
+          background: #0b1013e0;
+          color: #fff;
+          border-radius: 10px;
+          padding: 8px 12px;
+          font-size: 14px;
+          line-height: 1.4;
+        }
+        #sub b {
+          display: block;
+          color: #8fd0ff;
+          font-size: 13px;
+        }
+        #sub span,
+        #sub small {
+          display: block;
+        }
+        #sub small {
+          color: #d5dfe3;
+          font-size: 14px;
+        }
+        #hold {
+          background: #ffcf4d;
+          color: #1d1500;
+          font-weight: 700;
+        }
+      </style>
+      <section id="view" aria-label="3D 조종석">
+        <canvas
+          id="gl"
+          tabindex="0"
+          aria-label="조종석 3D 화면. 화살표 키로 움직이고 더하기, 빼기 키로 확대합니다. 모든 장치는 찾기 목록에서도 고를 수 있습니다."
+        ></canvas>
+        <div id="tags"></div>
+        <div id="aims"></div>
+        <button id="see" tabindex="-1" hidden></button>
+        <div id="top">
+          <h1>A320 조종석 둘러보기</h1>
+          <div>
+            <button id="pause" aria-label="일시정지" aria-pressed="false">멈춤</button>
+            <button id="snd">소리 켜짐</button> <button id="info">출처와 한계</button>
+          </div>
+        </div>
+        <div id="msg">
+          <div id="mini" hidden></div>
+          <div id="paus" role="status" hidden>일시정지. 둘러보고 설명을 읽을 수 있습니다</div>
+          <div id="hold" role="status" hidden></div>
+          <div id="sub" aria-live="polite" hidden></div>
+        </div>
+        <div id="toast" role="status" hidden></div>
+        <div id="xb" hidden></div>
+        <div id="env">
+          <div id="envl" role="group" aria-label="바깥 시간" hidden></div>
+          <button id="envb" aria-expanded="false" aria-controls="envl"></button>
+        </div>
+        <div id="views" role="group" aria-label="시점"></div>
+        <div id="load">
+          <b>조종석을 준비하고 있습니다</b>
+          <p id="loadt">3D 도구를 내려받는 중</p>
+        </div>
+      </section>
+      <style>
+        #card {
+          background: var(--card);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+        #tabs {
+          display: flex;
+          border-bottom: 1px solid var(--rule);
+          flex: none;
+        }
+        #tabs button {
+          flex: 1;
+          border: 0;
+          background: none;
+          min-height: 50px;
+          font-weight: 500;
+          color: var(--mut);
+          border-bottom: 3px solid transparent;
+        }
+        #tabs button[aria-selected='true'] {
+          color: var(--ink);
+          border-color: var(--act);
+          font-weight: 700;
+        }
+        #tabs #fold {
+          flex: 0 0 72px;
+          font-size: 14px;
+        }
+        #body {
+          flex: 1;
+          overflow-y: auto;
+          padding: 14px 16px 18px;
+          overscroll-behavior: contain;
+        }
+        .low #body,
+        .low #foot {
+          display: none;
+        }
+        @media (min-width: 760px) {
+          .low #tabs {
+            flex-direction: column;
+            border: 0;
+          }
+          .low #tabs button,
+          .low #tabs #fold {
+            flex: none;
+            min-height: 56px;
+            padding: 0;
+            font-size: 14px;
+          }
+          .low #tabs #fold {
+            order: -1;
+          }
+        }
+        #foot {
+          flex: none;
+          display: flex;
+          gap: 8px;
+          padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+          border-top: 1px solid var(--rule);
+        }
+        .b {
+          border: 1px solid var(--rule);
+          background: var(--card);
+          border-radius: 9px;
+          min-height: 46px;
+          padding: 0 14px;
+          font-weight: 500;
+        }
+        .b.p {
+          background: var(--act);
+          color: var(--onact);
+          border-color: var(--act);
+          font-weight: 700;
+          flex: 1;
+        }
+        .b:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+        .bar {
+          height: 5px;
+          background: var(--soft);
+          border-radius: 9px;
+          overflow: hidden;
+          margin: 0 0 10px;
+        }
+        .bar i {
+          display: block;
+          height: 100%;
+          background: var(--act);
+        }
+        .cap {
+          margin: 0;
+          font-size: 14px;
+          color: var(--mut);
+        }
+        .line {
+          display: flex;
+          align-items: baseline;
+          gap: 8px;
+          margin: 2px 0 8px;
+          font:
+            700 19px/1.3 'B612',
+            'IBM Plex Sans KR',
+            sans-serif;
+        }
+        .line i {
+          flex: 1 1 12px;
+          border-bottom: 2px dotted var(--mut);
+          transform: translateY(-4px);
+        }
+        .line span:last-child {
+          text-align: right;
+          color: var(--act);
+        }
+        #body p {
+          margin: 0 0 12px;
+        }
+        .row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+          margin: 0 0 12px;
+        }
+        .chip {
+          border: 1px solid var(--rule);
+          background: var(--soft);
+          border-radius: 8px;
+          min-height: 44px;
+          padding: 4px 12px;
+          font-size: 14px;
+          text-align: left;
+        }
+        .chip[aria-pressed='true'] {
+          background: var(--ink);
+          color: var(--card);
+          border-color: var(--ink);
+          font-weight: 700;
+        }
+        .chip.ok {
+          color: var(--ok);
+          border-color: currentColor;
+          font-weight: 700;
+        }
+        .now {
+          margin: 0 0 12px;
+          padding: 10px 12px;
+          background: var(--soft);
+          border-radius: 9px;
+        }
+        .now h3 {
+          margin: 2px 0 4px;
+        }
+        .now p {
+          margin: 0 0 4px;
+        }
+        .fit {
+          color: var(--ok);
+          font-weight: 500;
+        }
+        .fit.no {
+          color: var(--ink);
+        }
+        .live {
+          list-style: none;
+          margin: 0 0 12px;
+          padding: 0;
+        }
+        .live li {
+          display: flex;
+          gap: 10px;
+          padding: 4px 0;
+          color: var(--mut);
+        }
+        .live li::before {
+          content: '';
+          flex: none;
+          width: 16px;
+          height: 16px;
+          border: 2px solid currentColor;
+          border-radius: 50%;
+          margin-top: 4px;
+        }
+        .live li.y {
+          color: var(--ok);
+          font-weight: 500;
+        }
+        .live li.y::before {
+          background: currentColor;
+        }
+        h2 {
+          font-size: 21px;
+          line-height: 1.25;
+          margin: 0 0 4px;
+        }
+        h3 {
+          font-size: 16px;
+          margin: 14px 0 6px;
+        }
+        .tag {
+          display: inline-block;
+          font-size: 13px;
+          border-radius: 5px;
+          padding: 1px 8px;
+          border: 1px solid currentColor;
+          color: var(--ok);
+          margin: 4px 0 10px;
+        }
+        .tag.n {
+          color: var(--warn);
+        }
+        #rs1 {
+          width: 100%;
+          height: 44px;
+          accent-color: var(--act);
+          margin: 0;
+        }
+        .fig {
+          display: grid;
+          grid-template-columns: 78px minmax(0, 1fr);
+          gap: 14px;
+          align-items: center;
+          margin: 0 0 10px;
+        }
+        .fig svg {
+          width: 78px;
+          height: 104px;
+        }
+        .fig p {
+          margin: 0 !important;
+          font-size: 15px;
+        }
+        #q {
+          width: 100%;
+          height: 48px;
+          border: 1px solid var(--rule);
+          border-radius: 9px;
+          background: var(--soft);
+          padding: 0 14px;
+          font-size: 16px;
+          margin-bottom: 8px;
+        }
+        .res {
+          display: block;
+          width: 100%;
+          text-align: left;
+          border: 0;
+          border-bottom: 1px solid var(--rule);
+          background: none;
+          padding: 10px 2px;
+          min-height: 48px;
+        }
+        .res small {
+          display: block;
+          color: var(--mut);
+          font-size: 13px;
+        }
+        .top {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+        }
+        .lk {
+          flex: none;
+          border: 0;
+          background: none;
+          color: var(--act);
+          min-height: 44px;
+          margin: -10px 0;
+          padding: 0 4px;
+          font-size: 14px;
+          font-weight: 500;
+        }
+        .res em {
+          float: right;
+          font-style: normal;
+          color: var(--ok);
+          font-size: 14px;
+        }
+        .res.go {
+          color: var(--act);
+          font-weight: 700;
+        }
+        .rad {
+          list-style: none;
+          margin: 0 0 12px;
+          padding: 0;
+          display: grid;
+          gap: 8px;
+        }
+        .rad li {
+          background: var(--soft);
+          border-radius: 10px;
+          padding: 8px 12px;
+          margin-right: 18px;
+          display: grid;
+          gap: 2px;
+        }
+        .rad li.me {
+          margin: 0 0 0 18px;
+          border: 1px solid var(--act);
+        }
+        .rad b {
+          font-size: 13px;
+          color: var(--act);
+        }
+        .rad small {
+          color: var(--mut);
+          font-size: 14px;
+        }
+        .ok {
+          color: var(--ok);
+        }
+        .stars {
+          font-size: 30px;
+          line-height: 1;
+          color: #d99a00;
+        }
+        .stars i {
+          font-style: normal;
+          color: var(--rule);
+        }
+        .pad {
+          position: relative;
+          height: 132px;
+          border: 1px dashed var(--mut);
+          border-radius: 12px;
+          background: var(--soft);
+          margin: 0 0 12px;
+          display: grid;
+          place-items: center;
+          touch-action: none;
+          user-select: none;
+          cursor: grab;
+        }
+        .pad i {
+          width: 46px;
+          height: 46px;
+          border-radius: 50%;
+          background: var(--act);
+        }
+        .pad span {
+          position: absolute;
+          bottom: 4px;
+          font-size: 13px;
+          color: var(--mut);
+          pointer-events: none;
+        }
+        .rng {
+          width: 100%;
+          height: 44px;
+          accent-color: var(--act);
+        }
+        dialog {
+          border: 0;
+          border-radius: 14px;
+          background: var(--card);
+          color: var(--ink);
+          max-width: 560px;
+          width: calc(100% - 32px);
+          max-height: 86%;
+          padding: 20px;
+          overflow-y: auto;
+        }
+        dialog::backdrop {
+          background: #000a;
+        }
+        dialog p,
+        dialog ul {
+          margin: 0 0 12px;
+        }
+        dialog ul {
+          padding-left: 20px;
+        }
+        dialog a {
+          color: var(--act);
+        }
+      </style>
+      <section id="card" aria-label="설명">
+        <div id="tabs" role="tablist">
+          <button role="tab" id="t-proc" aria-selected="true">따라 하기</button
+          ><button role="tab" id="t-free" aria-selected="false">자유 탐색</button
+          ><button role="tab" id="t-find" aria-selected="false">찾기</button
+          ><button id="fold" aria-label="설명 접기" aria-expanded="true">접기</button>
+        </div>
+        <div id="body"></div>
+        <div id="foot"></div>
+      </section>
+    </div>
+    <dialog id="dlg" aria-labelledby="dlgh">
+      <h2 id="dlgh" tabindex="-1" style="outline: 0">출처와 한계</h2>
+      <p>
+        공개 자료로 만든 학습용 모형입니다. 에어버스가 만들거나 승인한 것이 아니며, 실제 비행이나 정비, 훈련에 쓰면 안
+        됩니다.
+      </p>
+      <h3>설명의 근거</h3>
+      <ul>
+        <li>
+          <b>공개 문서 확인</b> 표시는 핵심 기능을 FlyByWire A32NX(시뮬레이터용 A320neo) 공개 안내서에서 대조했다는
+          뜻입니다. 에어버스 원문 매뉴얼이 아닙니다. 러더 페달의 앞바퀴 조향 각도(약 6도)와 PEDAL DISC는 조종사 게시판과
+          시뮬레이터 자료에서 확인했습니다.
+        </li>
+        <li><b>미검증</b> 표시는 일반 지식으로 썼고 이번에 문서로 대조하지 않은 항목입니다.</li>
+      </ul>
+      <h3>엔진 시동 순서</h3>
+      <p>
+        예전 절차는 2번 엔진이 먼저였습니다. 2번이 주차 브레이크 쪽 노랑 유압을 만들기 때문입니다. 2025년 초 에어버스
+        절차가 1번 먼저로 바뀌었다고 FlyByWire 안내서와 조종사 게시판이 전합니다. 항공사마다 다를 수 있어 절차 화면에서
+        순서를 고르게 했습니다.
+      </p>
+      <h3>실제와 다른 점</h3>
+      <ul>
+        <li>배치와 비율은 단순화했습니다. 버튼 위치는 일반 지식에 따라 놓은 것이라 기체와 항공사에 따라 다릅니다.</li>
+        <li>엔진은 A320ceo의 CFM56을 기준으로 했습니다. neo는 점화·연료·스타터 차단 시점이 다릅니다.</li>
+        <li>
+          엔진 수치의 움직임, 걸리는 시간, 연료량, 무게, 이착륙 속도는 예시입니다. 시간은 기본 4배로 빠르게 흐릅니다.
+        </li>
+        <li>
+          비행기는 정해진 길을 저절로 따라갑니다. 손으로 마음대로 모는 비행 시뮬레이터가 아니고, 할 일을 하지 않으면 그
+          자리에서 기다립니다.
+        </li>
+        <li>
+          활주로, 유도로, 터미널의 자리는 실제 김포공항과 제주공항의 지도 자료를 따랐습니다. 건물 높이, 도시, 산의
+          모양은 단순하게 지어낸 것입니다.
+        </li>
+        <li>
+          활주로 번호, 주파수, 항로는 2022년 12월 15일판 항공정보간행물(AIP)에서 확인했습니다. 지금은 달라졌을 수
+          있습니다. 무전 문구와 편명은 예시입니다.
+        </li>
+        <li>뒤쪽 회로차단기 패널의 배치는 일반 지식으로 놓은 것이고, 일부 차단기만 계통과 연결했습니다.</li>
+        <li>소리는 모두 계산해서 만든 흉내입니다. 실제 녹음이 아닙니다.</li>
+      </ul>
+      <h3>참고한 곳</h3>
+      <ul>
+        <li>
+          공항 지도 자료: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (ODbL)
+        </li>
+        <li>
+          항공정보간행물:
+          <a href="https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKSS-en-GB.html">김포(RKSS)</a>,
+          <a href="https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKPC-en-GB.html">제주(RKPC)</a>,
+          <a href="https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-ENR-3.3-en-GB.html">항로</a>
+        </li>
+        <li>
+          <a href="https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/landing/"
+            >FlyByWire 착륙 안내</a
+          >
+        </li>
+        <li>
+          <a href="https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/"
+            >FlyByWire A32NX 조종석 안내</a
+          >
+        </li>
+        <li>
+          <a href="https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/engine-start-taxi/"
+            >FlyByWire 엔진 시동 안내</a
+          >
+        </li>
+        <li>
+          <a href="https://www.pprune.org/tech-log/298488-a320-rudder-pedal-advice.html">PPRuNe: A320 러더 페달</a>
+        </li>
+        <li>
+          <a href="https://www.pprune.org/tech-log/664362-a320-engine-start-procedure-change.html"
+            >PPRuNe: 시동 순서 변경 토론</a
+          >
+        </li>
+      </ul>
+      <div class="row"><button class="b p" id="dlgx">닫기</button></div>
+    </dialog>
+    <script src="vendor/three.min.js"></script>
+    <script src="js/panels.js"></script>
+    <script src="js/posinfo.js"></script>
+    <script src="js/sim.js"></script>
+    <script src="js/displays.js"></script>
+    <script src="js/airports.js"></script>
+    <script src="js/flight.js"></script>
+    <script src="js/steps.js"></script>
+    <script src="voice/list.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/scene.js"></script>
+    <script src="js/rear.js"></script>
+    <script src="js/world.js"></script>
+    <script src="js/own.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

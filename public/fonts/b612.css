@@ -1,0 +1,24 @@
+@font-face {
+  font-family: 'B612';
+  font-weight: 400;
+  font-display: swap;
+  src: url(b612-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'B612';
+  font-weight: 700;
+  font-display: swap;
+  src: url(b612-latin-700-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'B612 Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url(b612-mono-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'B612 Mono';
+  font-weight: 700;
+  font-display: swap;
+  src: url(b612-mono-latin-700-normal.woff2) format('woff2');
+}
