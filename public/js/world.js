@@ -335,16 +335,17 @@ function blocks() {
     face = (col, k, a, b, d, e) => {
       c.set(col).multiplyScalar(0.94 + (k - 0.85) * 0.12);
       for (const q of [a, b, d, a, d, e]) {
-        P3.push(q[0] * mx + mc, q[1], q[2]);
+        P3.push(q[0] * mx + mc, q[1], q[2] + mz);
         K.push(c.r, c.g, c.b);
       }
     };
   let mx = 1,
-    mc = 0;
+    mc = 0,
+    mz = 0;
   const o = {
     face: (...a) => face(...a),
-    // 좌우 뒤집기: x' = m*x + c
-    flip: (m, c) => ((mx = m), (mc = c)),
+    // 좌우 뒤집고 옮기기: x' = m*x + c, z' = z + oz
+    flip: (m, c, oz = 0) => ((mx = m), (mc = c), (mz = oz)),
     box: (col, x, y, z, w, h, d) => {
       const [x0, x1, y0, y1, z0, z1] = [x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2];
       face(col, 1.06, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
@@ -353,15 +354,28 @@ function blocks() {
       face(col, 0.78, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
       face(col, 0.88, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
     },
-    // 둥근 통: 축은 x(0) 또는 y(1)
+    // 둥근 통: 축은 x(0), y(1), z(2)
     tube: (col, x, y, z, r0, r1, l, ax = 0, n = 12) => {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 6.2832,
           b = ((i + 1) / n) * 6.2832,
           p = (t, r, e) =>
-            ax ? [x + Math.cos(t) * r, y + e, z + Math.sin(t) * r] : [x + e, y + Math.sin(t) * r, z + Math.cos(t) * r],
-          k = ax ? 0.85 - 0.18 * Math.cos(a) : 0.82 + 0.24 * Math.sin((a + b) / 2);
+            ax === 1
+              ? [x + Math.cos(t) * r, y + e, z + Math.sin(t) * r]
+              : ax === 2
+                ? [x + Math.cos(t) * r, y + Math.sin(t) * r, z + e]
+                : [x + e, y + Math.sin(t) * r, z + Math.cos(t) * r],
+          k = ax === 1 ? 0.85 - 0.18 * Math.cos(a) : 0.82 + 0.24 * Math.sin((a + b) / 2);
         face(col, k, p(a, r0, 0), p(b, r0, 0), p(b, r1, l), p(a, r1, l));
+      }
+    },
+    // 땅에 닿은 바퀴: 반지름 r, 폭 w, 축은 x(0) 또는 z(2). 옆면과 휠까지 막는다
+    wheel: (x, z, r, w, ax = 0, y = 0) => {
+      const at = (e) => (ax === 2 ? [x, y + r, z + e] : [x + e, y + r, z]);
+      o.tube('#17191b', ...at(-w / 2), r, r, w, ax);
+      for (const e of [-w / 2, w / 2]) {
+        o.tube('#222628', ...at(e), r, r * 0.5, 0, ax);
+        o.tube('#a2abb0', ...at(e * 1.04), r * 0.5, 0.01, 0, ax);
       }
     },
     mesh: (m, kind) => {
@@ -1019,50 +1033,78 @@ function hull() {
     },
   };
 }
-/* 비행기 둘레의 지상 장비. x는 기수 끝, d는 기수가 보는 쪽 */
+/* 지상 차량과 장비. 모두 blocks()에 더한다. 짐수레와 끄는 차는 길이가 x 쪽이다 */
+function dolly(b, x, z, col) {
+  b.box('#59636a', x, 0.5, z, 2.8, 0.14, 1.6);
+  b.box('#59636a', x - 1.8, 0.52, z, 0.9, 0.07, 0.1); // 앞 수레와 잇는 막대
+  for (const i of [-0.95, 0.95]) for (const j of [-0.72, 0.72]) b.wheel(x + i, z + j, 0.27, 0.2, 2);
+  // 컨테이너: 위쪽 한 귀퉁이가 깎인 상자와 덮개 천
+  b.box(col, x, 0.64, z, 2.3, 1.15, 1.45);
+  b.box(col, x, 1.79, z, 1.9, 0.22, 1.45);
+  b.box('#c9d0d3', x, 2.01, z, 1.94, 0.05, 1.5);
+  for (const i of [-1.16, 0, 1.16]) b.box('#aeb6ba', x + i, 0.64, z, 0.06, 1.17, 1.49);
+}
+function bagTug(b, x, z) {
+  b.box('#e8ebe9', x, 0.4, z, 2.8, 0.55, 1.5);
+  b.box('#e8ebe9', x - 0.95, 0.95, z, 0.9, 0.3, 1.45);
+  b.box('#27333b', x - 0.38, 1.25, z, 0.08, 0.62, 1.3); // 앞 유리
+  for (const i of [-0.35, 0.95]) for (const j of [-0.66, 0.66]) b.box('#6f7b81', x + i, 0.95, z + j, 0.08, 1.1, 0.08);
+  b.box('#e8ebe9', x + 0.3, 2.05, z, 1.55, 0.09, 1.5);
+  b.box('#33393d', x + 0.75, 0.95, z, 0.5, 0.55, 1.1); // 의자
+  b.box('#f6a821', x + 0.3, 2.14, z, 0.18, 0.16, 0.18);
+  for (const i of [-0.95, 0.95]) for (const j of [-0.72, 0.72]) b.wheel(x + i, z + j, 0.36, 0.28, 2);
+}
+/* 짐칸에 대는 벨트 차. side 쪽에서 짐을 싣고 -side 쪽 끝이 비행기로 올라간다 */
+function beltLoader(b, x, z, side) {
+  b.box('#e3e6e4', x, 0.42, z, 1.8, 0.5, 5);
+  b.box('#e3e6e4', x + 0.6, 0.92, z + side * 1.5, 0.75, 0.7, 1.1);
+  b.box('#27333b', x + 0.6, 1.62, z + side * 1.5, 0.7, 0.55, 1);
+  b.box('#e3e6e4', x + 0.6, 2.17, z + side * 1.5, 0.82, 0.08, 1.15);
+  const strip = (col, x0, x1, y0, y1) =>
+    b.face(
+      col,
+      1,
+      [x0, y0, z + side * 3.2],
+      [x1, y0, z + side * 3.2],
+      [x1, y1, z - side * 2.8],
+      [x0, y1, z - side * 2.8],
+    );
+  strip('#33383c', x - 0.75, x + 0.15, 1.02, 2.6);
+  for (const e of [-0.8, 0.2]) strip('#e0b02c', x + e - 0.05, x + e + 0.05, 1.14, 2.72);
+  b.box('#8b9498', x - 0.3, 0.92, z - side * 1.4, 0.14, 1.05, 0.14);
+  b.box('#8b9498', x - 0.3, 0.92, z + side * 2.4, 0.14, 0.2, 0.14);
+  for (const i of [-0.82, 0.82]) for (const j of [-1.75, 1.75]) b.wheel(x + i, z + j, 0.4, 0.32);
+}
+function trafficCone(b, x, z) {
+  b.box('#d9531e', x, 0, z, 0.42, 0.05, 0.42);
+  b.tube('#e8622a', x, 0.05, z, 0.17, 0.03, 0.65, 1, 8);
+  b.tube('#f2f4f2', x, 0.32, z, 0.12, 0.09, 0.12, 1, 8);
+}
+/* 내 자리의 장비. 기수 앞 오른쪽, 기준점에서 13m 안에 둔다: 비행기는 뒤로 밀려나고 견인차는 16m 앞에서 드나든다 */
+function standGear(b, [x, z]) {
+  bagTug(b, x + 4.8, z + 10.5);
+  ['#7a5b3e', '#3f5d70'].forEach((c, i) => dolly(b, x + 8.4 + i * 3.4, z + 10.5, c));
+  beltLoader(b, x + 8, z + 16.5, 1);
+  for (const [i, j] of [
+    [3.4, 8.6],
+    [3.4, 20],
+    [11, 20],
+  ])
+    trafficCone(b, x + i, z + j);
+}
+/* 비행기 둘레의 지상 장비. x는 기수 끝, z는 동체 가운데, d는 기수가 보는 쪽.
+   화물문과 급유차는 오른쪽(e가 d와 같은 부호)이다. 왼쪽은 탑승교 자리 */
 function service(b, x, z, d, n) {
-  b.flip(-d, x);
-  const wh = (st, e, r = 0.3) => b.box('#17191b', st, 0, e, r * 2, r * 2, 0.22),
-    cart = (st, e, col) => {
-      b.box('#59636a', st, 0.45, e, 2.7, 0.12, 1.5);
-      b.box(col, st, 0.57, e, 2.3, 1.05, 1.35);
-      for (const i of [-1.3, 1.3]) for (const j of [-0.7, 0.7]) b.box('#8a9499', st + i, 0.57, e + j, 0.07, 1.35, 0.07);
-      b.box('#e6e9e8', st, 1.9, e, 2.8, 0.08, 1.6);
-      for (const i of [-0.9, 0.9]) for (const j of [-0.6, 0.6]) wh(st + i, e + j, 0.2);
-    },
-    side = n % 2 ? 1 : -1;
-  // 짐수레와 끄는 차
+  b.flip(-d, x, z);
+  const wh = (st, e, r = 0.3) => b.wheel(st, e, r, 0.24, 2),
+    side = d;
+  // 짐수레와 끄는 차: 엔진 바깥에 세운다
   if (n % 3) {
-    ['#7a5b3e', '#3f5d70', '#56504a'].slice(0, 1 + (n % 3)).forEach((c, i) => cart(9.5 + i * 3.4, side * 6.2, c));
-    b.box('#d8dcda', 5.6, 0.35, side * 6.2, 2.6, 0.6, 1.4);
-    b.box('#d8dcda', 6.3, 0.95, side * 6.2, 1, 0.9, 1.35);
-    b.box('#27333b', 6.25, 1.2, side * 6.2, 1.02, 0.5, 1.2);
-    for (const i of [-0.8, 0.8]) for (const j of [-0.65, 0.65]) wh(5.6 + i, side * 6.2 + j);
+    ['#7a5b3e', '#3f5d70', '#56504a'].slice(0, 1 + (n % 3)).forEach((c, i) => dolly(b, 9.5 + i * 3.4, side * 9.5, c));
+    bagTug(b, 5.9, side * 9.5);
   }
   // 짐칸에 대는 벨트 차
-  if (n % 2) {
-    const e = side * 4.6;
-    b.box('#e3e6e4', 9.4, 0.4, e, 1.7, 0.5, 5.2);
-    b.box('#27333b', 9.9, 0.9, e + side * 1.6, 0.6, 0.8, 0.9);
-    for (const k of [-0.5, 0.5])
-      b.face(
-        '#2a2e31',
-        1,
-        [9.4 + k, 1, e + side * 3.2],
-        [9.4 + k * 0.9, 1, e + side * 3.2],
-        [9.4 + k * 0.9, 2.6, e - side * 2.6],
-        [9.4 + k, 2.6, e - side * 2.6],
-      );
-    b.face(
-      '#33383c',
-      1,
-      [8.9, 1, e + side * 3.2],
-      [9.9, 1, e + side * 3.2],
-      [9.9, 2.5, e - side * 2.6],
-      [8.9, 2.5, e - side * 2.6],
-    );
-    for (const i of [-0.75, 0.75]) for (const j of [-1.8, 1.8]) wh(9.4 + i, e + j, 0.34);
-  }
+  if (n % 2) beltLoader(b, 8.16, side * 4.4, side); // 앞 화물문 자리
   // 급유차
   if (n % 3 === 1) {
     b.box('#e9ecea', 20, 0.7, side * 12.5, 6.2, 0.3, 2.2);
@@ -1070,6 +1112,7 @@ function service(b, x, z, d, n) {
     b.box('#e9ecea', 15.9, 0.7, side * 12.5, 2, 0.95, 2.3);
     b.box('#223038', 15.9, 1.6, side * 12.5, 1.7, 0.8, 2.1);
     b.tube('#eef0ee', 17.3, 2, side * 12.5, 1.1, 1.1, 5.8, 0, 16);
+    for (const e of [17.3, 23.1]) b.tube('#dfe2e0', e, 2, side * 12.5, 1.1, 0.01, 0, 0, 16);
     for (const i of [15.9, 19.5, 21.4]) for (const j of [-1, 1]) wh(i, side * 12.5 + j, 0.46);
   }
   // 지상 전원차와 고깔
@@ -1081,10 +1124,8 @@ function service(b, x, z, d, n) {
     [20, 19],
     [20, -19],
     [39, 0],
-  ]) {
-    b.box('#d9531e', st, 0, e, 0.42, 0.05, 0.42);
-    b.tube('#e8622a', st, 0.05, e, 0.17, 0.03, 0.65, 1, 8);
-  }
+  ])
+    trafficCone(b, st, e);
   b.flip(1, 0);
 }
 function signTex(w, h, fn) {
@@ -1539,6 +1580,7 @@ function airport(k, A, R) {
     service(b, x - d * 5, z, d, spot.length);
   };
   detail(k, A, b, own);
+  standGear(b, own);
   if (ss) {
     for (const [x, z] of A.st) if (x > 500 && x < 556 && z < -740 && z > -1420) park(x - 2, z, 1);
     for (const [x, z] of A.st) if (x > 255 && x < 275 && z < 120 && z > -1450 && R() < 0.45) park(x, z, -1);
@@ -1578,13 +1620,33 @@ function airport(k, A, R) {
   W.lit.push(lm);
   lit.mesh(lm);
   if (!ss) return;
-  // 견인차: 후진할 때만 기수 앞에 붙는다
-  const t = blocks();
-  t.box('#e0b02c', 0, 0.5, -7.5, 2.6, 1, 5);
-  t.box('#2c3338', 0, 1.5, -6.6, 2.2, 0.8, 1.6);
-  t.box('#e0b02c', 0, 2.3, -6.6, 2.3, 0.12, 1.8);
-  t.box('#8b9498', 0, 0.6, -3.6, 0.2, 0.2, 3.2);
-  for (const q of [-1, 1]) for (const z of [-9, -6]) t.box('#15191b', q * 1.2, 0, z, 0.5, 1, 1);
+  // 견인차: 후진할 때만 붙는다. 좌표는 비행기 기준점이 0, 기수가 -z. 앞바퀴는 z 2.8이다
+  const t = blocks(),
+    yl = '#d9a520';
+  t.box('#2c3338', 0, 0.35, -5.2, 2.5, 0.25, 5);
+  t.box(yl, 0, 0.6, -5.2, 2.7, 0.55, 5.2);
+  t.box(yl, 0, 1.15, -7.1, 2.5, 0.32, 1.4); // 기관 덮개
+  t.box('#33393d', 0, 1.2, -7.83, 1.7, 0.2, 0.04);
+  t.box(yl, 0, 1.15, -3.4, 2.6, 0.18, 1.6);
+  // 운전실: 아래 벽, 유리, 기둥, 지붕, 경광등
+  t.box(yl, 0, 1.15, -5.35, 2.3, 0.4, 1.9);
+  t.box('#2b414f', 0, 1.55, -5.35, 2.2, 0.75, 1.8);
+  for (const q of [-1.11, 1.11]) for (const z of [-6.26, -5.35, -4.44]) t.box(yl, q, 1.55, z, 0.09, 0.75, 0.09);
+  t.box(yl, 0, 2.3, -5.35, 2.4, 0.14, 2);
+  t.box('#f6a821', 0, 2.44, -5.35, 0.22, 0.2, 0.22);
+  for (const q of [-0.9, 0.9]) {
+    t.box('#f2f4ee', q, 0.85, -7.82, 0.3, 0.18, 0.04);
+    t.box('#b9362c', q, 0.85, -2.58, 0.3, 0.14, 0.04);
+  }
+  for (let i = 0; i < 9; i++) t.box(i % 2 ? '#17191b' : yl, -1.2 + i * 0.3, 0.6, -2.57, 0.3, 0.2, 0.03);
+  for (const q of [-1.28, 1.28]) for (const z of [-6.8, -3.6]) t.wheel(q, z, 0.58, 0.42);
+  // 견인 막대: 가운데 작은 바퀴와 앞바퀴를 무는 갈래
+  t.box('#8b9498', 0, 0.55, -2.45, 0.3, 0.14, 0.3);
+  t.box('#d8dcda', 0, 0.42, -0.1, 0.17, 0.17, 4.9);
+  for (const q of [-0.3, 0.3]) t.wheel(q, -0.9, 0.18, 0.12);
+  t.box('#8b9498', 0, 0.18, -0.9, 0.5, 0.25, 0.08);
+  t.box('#c23a30', 0, 0.42, 2.38, 0.74, 0.17, 0.16);
+  for (const q of [-0.3, 0.3]) t.box('#c23a30', q, 0.42, 2.66, 0.12, 0.14, 0.44);
   W.tug = t.mesh();
 }
 /* 포장 겉면의 잔무늬를 덧그린다. 좌표 rw = [가운데에서 옆으로, 길이 방향, 종류(활주로는 길이, 유도로 0, 콘크리트 -1)] */
@@ -1650,73 +1712,155 @@ function sign(t, x, z, rot, bg, fg) {
   W.g.add(m);
   return w;
 }
-/* 내 자리에 붙는 탑승교: [회전 기둥], 문에 붙었을 때와 물러났을 때의 끝 */
+/* 내 자리에 붙는 탑승교. root는 회전 기둥, dock은 문에 붙었을 때 머리의 가운데, back은 물러난 자리.
+   dock은 앞문(L1: 기수에서 5.05m, 동체 반폭 1.95m)에 주름막 끝(머리 가운데에서 2.4m)이 닿게 잡았다.
+   바깥 비행기의 문 자리가 바뀌면 함께 고친다 */
+/* 지도 자료에 있는 탑승교 가운데 내 자리 것(첫 점). 이것은 고정으로 그리지 않고 따로 움직인다 */
 const OWNJB = {
   ss: [[579.3, -1035.9]],
   pc: [[467.9, -2200.7]],
 };
 const JBS = {
-  ss: { root: [564.9, -1037], dock: [540.4, -1031.9], back: [556, -1044] },
-  pc: { root: [491.6, -2229.1], dock: [473.4, -2207.9], back: [482, -2222] },
+  ss: { root: [564.9, -1037], dock: [540.25, -1030.4], back: [556, -1044] },
+  pc: { root: [491.6, -2229.1], dock: [473.25, -2206.4], back: [482, -2222] },
 };
+const jbSm = (v) => ((v = Math.max(0, Math.min(1, v))), v * v * (3 - 2 * v));
+/* 머리의 자리. k 0→0.66은 회전 기둥을 중심으로 돌며 늘어나고, 0.66→0.88은 문 앞에서 곧게 다가간다.
+   마지막은 주름막만 내민다. 물러날 때는 거꾸로라서 주름막, 곧게 후진, 돌아 나가기 순서가 된다 */
+function jbPos({ root, dock, back }, k) {
+  const pre = [dock[0], dock[1] - 2.6];
+  if (k >= 0.66) return [dock[0], pre[1] + (dock[1] - pre[1]) * jbSm((k - 0.66) / 0.22)];
+  const e = jbSm(k / 0.66),
+    pol = (p) => [Math.atan2(p[1] - root[1], p[0] - root[0]), Math.hypot(p[0] - root[0], p[1] - root[1])],
+    [a0, l0] = pol(back),
+    [a1, l1] = pol(pre),
+    a = a0 + (((a1 - a0 + 9.4248) % 6.2832) - 3.1416) * e,
+    l = l0 + (l1 - l0) * e;
+  return [root[0] + Math.cos(a) * l, root[1] + Math.sin(a) * l];
+}
 function ownBridge(k) {
   const J = JBS[k],
-    g = new X3.Group(),
-    LEN = 9.6,
-    lit = (h, z, l) => {
-      const m = blocks();
-      for (const s of [-1, 1]) m.box('#ffffff', l / 2, 4.5, s * z, l * 0.94, h, 0.04);
-      const mat = wMat({ vertexColors: true, color: TODS[TOD].lit, side: X3.DoubleSide }, 'GLASS');
-      W.lit.push(mat);
-      return m.mesh(mat);
-    },
-    tunnel = (w, col) => {
-      const t = new X3.Group(),
-        b = blocks();
-      b.box(col, LEN / 2, 3.4, 0, LEN, 3 - (1.75 - w) * 0.6, w * 2);
-      for (let i = 0; i <= 4; i++) b.box('#8b979d', (LEN * i) / 4, 3.35, 0, 0.14, 3.12 - (1.75 - w) * 0.6, w * 2 + 0.1);
-      t.add(b.mesh(), lit(1, w + 0.02, LEN));
-      return t;
-    },
-    root = blocks();
-  // 터미널에서 나오는 고정 통로와 회전 기둥
-  root.tube('#8d999f', 0, 0, 0, 0.7, 0.7, 3.4, 1, 12);
-  root.tube('#b4bec3', 0, 3.3, 0, 2.5, 2.5, 3.3, 1, 18);
-  const rm = new X3.Group();
-  rm.add(root.mesh());
-  rm.position.set(J.root[0], 0, J.root[1]);
-  W.g.add(rm);
+    LEN = 10.4,
+    glass = wMat({ vertexColors: true, color: TODS[TOD].lit, side: X3.DoubleSide }, 'GLASS'),
+    group = (at, ...c) => {
+      const g = new X3.Group();
+      if (c.length) g.add(...c);
+      at.add(g);
+      return g;
+    };
+  W.lit.push(glass);
+  // 늘어나는 통로 한 칸. 안쪽 칸일수록 조금 좁고 낮다
+  const tunnel = (w, col) => {
+    const b = blocks(),
+      g = blocks(),
+      y = (1.75 - w) * 0.45,
+      h = 2.75 - (1.75 - w);
+    b.box('#59646b', LEN / 2, y - 0.26, 0, LEN, 0.26, w * 2 + 0.12);
+    b.box('#d5dbde', LEN / 2, y + h, 0, LEN, 0.14, w * 2 + 0.16);
+    for (const s of [-1, 1]) {
+      b.box(col, LEN / 2, y, s * w, LEN, 0.95, 0.06);
+      b.box(col, LEN / 2, y + 2.05, s * w, LEN, h - 2.05, 0.06);
+      b.box('#7c878e', LEN / 2, y + 0.46, s * (w + 0.035), LEN, 0.05, 0.02);
+      g.box('#ffffff', LEN / 2, y + 0.95, s * w, LEN, 1.1, 0.03);
+      for (let x = 0; x <= 8; x++) b.box('#87929a', (LEN * x) / 8, y + 0.95, s * (w + 0.01), 0.08, 1.1, 0.07);
+      for (const x of [0.11, LEN - 0.11]) b.box('#737e85', x, y - 0.26, s * (w + 0.04), 0.22, h + 0.4, 0.09);
+    }
+    for (const x of [0.11, LEN - 0.11]) b.box('#737e85', x, y + h + 0.08, 0, 0.22, 0.12, w * 2 + 0.18);
+    const t = new X3.Group();
+    t.add(b.mesh(), g.mesh(glass));
+    return t;
+  };
+  // 터미널에서 나오는 고정 통로와 둥근 회전 기둥
+  const r = blocks(),
+    rg = blocks();
+  r.tube('#8d989e', 0, 0, 0, 0.75, 0.6, 3.15, 1, 14);
+  r.tube('#59646b', 0, 3.1, 0, 2.4, 2.4, 0.3, 1, 20);
+  r.tube('#c6ced2', 0, 3.4, 0, 2.25, 2.25, 0.95, 1, 20);
+  rg.tube('#ffffff', 0, 4.35, 0, 2.23, 2.23, 1.1, 1, 20);
+  r.tube('#c6ced2', 0, 5.45, 0, 2.25, 2.25, 0.7, 1, 20);
+  r.tube('#d5dbde', 0, 6.15, 0, 2.45, 2.4, 0.2, 1, 20);
+  r.tube('#a9b2b7', 0, 6.35, 0, 2.4, 0.05, 0.25, 1, 20);
   if (k === 'ss') {
-    const b = blocks();
-    b.box('#a5b1b7', 8, 3.4, 0.6, 16, 3, 3.3);
-    rm.add(b.mesh());
+    r.box('#c6ced2', 9, 3.4, 0.6, 14, 2.75, 3.3);
+    r.box('#d5dbde', 9, 6.15, 0.6, 14, 0.2, 3.5);
+    for (const s of [-1, 1]) {
+      rg.box('#ffffff', 9, 4.35, 0.6 + s * 1.66, 13.6, 1.1, 0.04);
+      for (let x = 3; x <= 15; x += 1.5) r.box('#87929a', x, 4.35, 0.6 + s * 1.68, 0.09, 1.1, 0.04);
+    }
   }
+  const rm = group(W.g, r.mesh(), rg.mesh(glass));
+  rm.position.set(J.root[0], 0, J.root[1]);
+  const g = group(W.g);
   g.position.copy(rm.position);
-  const t = [tunnel(1.75, '#a9b5bb'), tunnel(1.6, '#b9c4c9'), tunnel(1.45, '#c8d1d5')];
-  g.add(...t);
-  // 바퀴 달린 다리
+  const t = [tunnel(1.75, '#b3bec4'), tunnel(1.6, '#c1cbd0'), tunnel(1.45, '#cfd7db')],
+    arm = group(g, ...t);
+  arm.position.y = 3.4;
+  // 바퀴 달린 다리: 두 기둥과 가로대. 아래의 바퀴 대차는 가는 방향으로 돈다
   const w = blocks();
   for (const s of [-1, 1]) {
-    w.box('#5d686e', 0, 0.9, s * 1.25, 0.35, 2.6, 0.35);
-    w.box('#17191b', 0, 0, s * 1.25, 1, 1, 0.45);
+    w.tube('#aeb7bc', 0, 1.15, s * 1.98, 0.23, 0.23, 1.15, 1, 10);
+    w.tube('#6c767c', 0, 2.3, s * 1.98, 0.14, 0.14, 0.75, 1, 10);
   }
-  w.box('#e0b02c', 0, 0.7, 0, 0.7, 0.4, 3.2);
-  const wh = new X3.Group();
-  wh.add(w.mesh());
-  // 문에 대는 머리: 주름막이 비행기(+z) 쪽을 본다
-  const c = blocks();
-  c.box('#b4bec3', 0, 3.35, 0, 3.7, 3.1, 3);
-  c.box('#22303a', 0, 4.6, -1.53, 2.2, 1.1, 0.06);
-  c.box('#33393d', 0, 3.4, 1.75, 3.3, 2.9, 0.5);
-  c.box('#262b2e', 0, 3.45, 2.12, 3.1, 2.75, 0.3);
-  c.box('#e0b02c', 0, 3.3, 1.9, 3.4, 0.14, 0.8);
-  c.box('#8d999f', 2.3, 3.3, -0.6, 1.1, 0.12, 1.4);
-  for (let i = 0; i < 9; i++) c.box('#8d999f', 2.3, 0.35 + i * 0.33, -3.9 + i * 0.32, 0.9, 0.06, 0.34);
-  const cab = new X3.Group();
-  cab.add(c.mesh());
-  g.add(wh, cab);
-  W.g.add(g);
-  W.jb = { g, t, wh, cab, J, LEN, k: 1, at: -1 };
+  w.box('#8b969c', 0, 2.9, 0, 0.5, 0.3, 4.4);
+  w.box('#8b969c', 0, 1.75, 0, 0.2, 0.16, 3.9);
+  w.box('#e0b02c', 0, 1.05, 0, 0.5, 0.35, 4.4);
+  w.tube('#5d686e', 0, 0.75, 0, 0.3, 0.3, 0.35, 1, 10);
+  const wh = group(g, w.mesh()),
+    y = blocks();
+  y.box('#e0b02c', 0, 0.5, 0, 2.2, 0.28, 0.4);
+  for (const x of [-1.05, 1.05]) {
+    y.tube('#17191b', x - 0.25, 0.55, 0, 0.55, 0.55, 0.5, 0, 14);
+    for (const e of [-0.25, 0.25]) {
+      y.tube('#1f2224', x + e, 0.55, 0, 0.55, 0.24, 0, 0, 14);
+      y.tube('#9aa3a8', x + e, 0.55, 0, 0.24, 0.01, 0, 0, 14);
+    }
+  }
+  const bog = group(wh, y.mesh());
+  bog.rotation.y = Math.PI / 2;
+  // 문에 대는 머리(바닥이 y 0, 비행기는 +z 쪽). 오른쪽에 조작실 창, 문, 지상으로 내려가는 계단
+  const c = blocks(),
+    cg = blocks();
+  c.tube('#59646b', 0, -0.34, 0, 1.75, 1.75, 0.34, 1, 18);
+  c.tube('#59646b', 0, -0.34, 0, 1.75, 0.01, 0, 1, 18);
+  c.box('#c1cbd0', 0, 0, -0.05, 3.3, 2.75, 2.7);
+  c.box('#d5dbde', 0, 2.75, -0.05, 3.5, 0.18, 2.9);
+  c.box('#f6a821', 1.2, 2.93, 0.7, 0.2, 0.2, 0.2);
+  c.box('#39444b', 0, 0.02, 1.31, 2.3, 2.35, 0.03);
+  c.box('#39444b', 1.66, 0, -0.6, 0.03, 2.1, 0.85);
+  cg.box('#ffffff', 1.66, 1.15, 0.55, 0.04, 1.05, 1.25);
+  cg.box('#ffffff', -1.66, 1.15, 0.25, 0.04, 1.05, 1.9);
+  cg.box('#ffffff', 0, 1.15, -1.41, 2.6, 1.05, 0.04);
+  for (const z of [-0.08, 0.55, 1.18]) c.box('#737e85', 1.68, 1.15, z, 0.03, 1.05, 0.07);
+  // 계단: 발판, 옆판, 난간
+  c.box('#8d999f', 2.2, -0.1, -0.5, 1.1, 0.1, 1.2);
+  for (let i = 1; i <= 11; i++) c.box('#8d999f', 2.2, -i * 0.276 - 0.05, -1.1 - i * 0.3 + 0.15, 1, 0.05, 0.3);
+  for (const x of [1.68, 2.72]) {
+    const rail = (col, lo, hi) =>
+      c.face(col, 0.85, [x, lo, -1.1], [x, lo - 3.3, -4.6], [x, hi - 3.3, -4.6], [x, hi, -1.1]);
+    rail('#6f7b81', -0.24, 0.02);
+    rail('#e0b02c', 0.98, 1.07);
+    for (let i = 0; i <= 3; i++) c.box('#8d999f', x, -i * 1.1, -1.1 - i * 1.167, 0.06, 1.05, 0.06);
+    c.box('#e0b02c', x, 0.98, -0.5, 0.06, 0.09, 1.2);
+  }
+  // 주름막: 접히는 천 덮개. z 배율로 내밀고 접는다
+  const h = blocks();
+  for (let i = 0; i < 6; i++) {
+    const col = i % 2 ? '#4b545a' : '#6a747b',
+      hw = i % 2 ? 1.42 : 1.5,
+      top = i % 2 ? 2.48 : 2.56,
+      z = i * 0.183 + 0.092;
+    for (const s of [-1, 1]) h.box(col, s * (hw - 0.1), 0, z, 0.2, top, 0.183);
+    h.box(col, 0, top - 0.24, z, hw * 2, 0.24, 0.183);
+  }
+  h.face('#434b51', 0.9, [-1.42, 2.5, 1.1], [1.42, 2.5, 1.1], [1.42, 2.05, 1.5], [-1.42, 2.05, 1.5]);
+  h.box('#8b969c', 0, -0.1, 0.55, 2.7, 0.1, 1.1);
+  h.box('#e0b02c', 0, -0.14, 1.07, 2.7, 0.14, 0.08);
+  const hood = new X3.Group();
+  hood.add(h.mesh());
+  hood.position.z = 1.3;
+  const cab = group(g, c.mesh(), cg.mesh(glass), hood);
+  cab.position.y = 3.3;
+  W.jb = { g, arm, t, wh, bog, cab, hood, J, LEN, k: 1, at: -1 };
 }
 /* 탑승교를 S.fl.jk에 맞춰 놓는다. 자리가 바뀌었으면 true */
 function bridge() {
@@ -1725,19 +1869,31 @@ function bridge() {
   B.k = S.fl.jk === undefined ? jbWant() : S.fl.jk;
   if (B.k === B.at) return false;
   B.at = B.k;
-  // 먼저 옆으로 오고 마지막에 문 쪽으로 다가간다
-  const e = B.k * B.k * (3 - 2 * B.k),
-    { root, dock, back } = B.J,
-    x = back[0] + (dock[0] - back[0]) * e - root[0],
-    z = back[1] + (dock[1] - 2.2 - back[1]) * e + 2.2 * Math.max(0, (B.k - 0.8) / 0.2) - root[1],
+  const { root } = B.J,
+    rel = (k) => {
+      const p = jbPos(B.J, k);
+      return [p[0] - root[0], p[1] - root[1]];
+    },
+    [x, z] = rel(B.k),
     a = Math.atan2(-z, x),
-    l = Math.hypot(x, z);
+    l = Math.hypot(x, z),
+    // 다리가 선 자리. 바퀴가 굴러가는 방향을 앞뒤의 차이로 구한다
+    foot = (k) => {
+      const [u, v] = rel(k),
+        s = 1 - 5 / Math.hypot(u, v);
+      return [u * s, v * s];
+    },
+    p = foot(Math.max(0, B.k - 0.01)),
+    q = foot(Math.min(1, B.k + 0.01));
   B.g.rotation.y = a;
+  B.arm.rotation.z = Math.atan2(-0.1, l);
   B.t[1].position.x = Math.max(0, (l - B.LEN) / 2);
   B.t[2].position.x = Math.max(0, l - B.LEN);
-  B.wh.position.x = l - 3.4;
+  B.wh.position.x = l - 5;
+  if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.02) B.bog.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]) - a;
   B.cab.position.x = l;
   B.cab.rotation.y = -a;
+  B.hood.scale.z = 0.2 + 0.8 * jbSm((B.k - 0.88) / 0.12);
   return true;
 }
 /* 작은 것들: 조명탑, 표지판, 정지선, 계기착륙 안테나, 돌아다니는 차, 유도하는 사람, 새, 다른 비행기 */
@@ -1818,7 +1974,11 @@ function detail(k, A, b, own) {
       c.box('#26323a', 0, 0.45 + h, l * top, 1.85, 0.75, l * 0.5);
       c.box(col, 0, 1.2 + h, l * top, 1.9, 0.1, l * 0.52);
       c.box('#f6a821', 0, 1.3 + h, l * top, 0.5, 0.16, 0.3);
-      for (const x of [-0.9, 0.9]) for (const z of [-0.32, 0.32]) c.box('#15191b', x, 0, z * l, 0.3, 0.7, 0.7);
+      for (const x of [-0.92, 0.92]) for (const z of [-0.32, 0.32]) c.wheel(x, z * l, 0.37, 0.28);
+      for (const x of [-0.65, 0.65]) {
+        c.box('#f2f4ee', x, 0.75, l / 2, 0.35, 0.16, 0.04);
+        c.box('#b9362c', x, 0.75, -l / 2, 0.35, 0.14, 0.04);
+      }
       return c.mesh();
     },
     bus = () => {
@@ -1826,7 +1986,8 @@ function detail(k, A, b, own) {
       c.box('#e8ecec', 0, 0.4, 0, 2.7, 2.7, 12);
       c.box('#22303a', 0, 1.5, 0, 2.74, 1.1, 11.2);
       c.box('#2f6ea5', 0, 0.7, 0, 2.75, 0.35, 12.04);
-      for (const x of [-1.2, 1.2]) for (const z of [-4, 4]) c.box('#15191b', x, 0, z, 0.35, 0.9, 0.9);
+      for (const x of [-1.22, 1.22]) for (const z of [-4, 4]) c.wheel(x, z, 0.5, 0.36);
+      for (let z = -5.6; z <= 5.6; z += 1.4) c.box('#e8ecec', 0, 1.5, z, 2.76, 1.1, 0.14);
       return c.mesh();
     },
     z0 = ss ? -1400 : -2340,
@@ -2305,9 +2466,9 @@ function tugPose(f) {
     [x1, z1] = at(Math.min(1, q + 0.02)),
     [x0, z0] = at(Math.max(0, q - 0.02)),
     h = q > 0.01 ? Math.atan2(-(x1 - x0), -(z1 - z0)) : 0;
-  // 차의 가운데는 기수에서 7.5m 앞이다. 그 점을 중심으로 돈다
-  const px = x + Math.sin(h) * 7.5,
-    pz = z - 7.5 + Math.cos(h) * 7.5;
+  // 차의 가운데는 비행기 기준점에서 5.2m 앞이다. 그 점을 중심으로 돈다
+  const px = x + Math.sin(h) * 5.2,
+    pz = z - 5.2 + Math.cos(h) * 5.2;
   W.tug.position.set(bx + Math.cos(a) * px + Math.sin(a) * pz, 0, bz - Math.sin(a) * px + Math.cos(a) * pz);
   W.tug.rotation.y = a + h;
 }
