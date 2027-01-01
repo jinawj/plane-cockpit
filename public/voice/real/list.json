@@ -1,0 +1,50 @@
+{
+ "AIR|Two thousand five hundred": [
+  "real/2500.aac",
+  1.3
+ ],
+ "AIR|One thousand": [
+  "real/1000.aac",
+  0.8
+ ],
+ "AIR|Five hundred": [
+  "real/500.aac",
+  0.7
+ ],
+ "AIR|Four hundred": [
+  "real/400.aac",
+  0.8
+ ],
+ "AIR|One hundred": [
+  "real/100.aac",
+  0.7
+ ],
+ "AIR|Hundred above": [
+  "real/hundred-above.aac",
+  0.8
+ ],
+ "AIR|Fifty": [
+  "real/50.aac",
+  0.5
+ ],
+ "AIR|Forty": [
+  "real/40.aac",
+  0.6
+ ],
+ "AIR|Thirty": [
+  "real/30.aac",
+  0.5
+ ],
+ "AIR|Twenty": [
+  "real/20.aac",
+  0.6
+ ],
+ "AIR|Retard": [
+  "real/retard.aac",
+  0.9
+ ],
+ "AIR|Minimum": [
+  "real/minimum.aac",
+  0.6
+ ]
+}

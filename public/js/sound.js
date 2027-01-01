@@ -451,7 +451,6 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
   }
   /* 사용자가 준 녹음을 자른 것(voice/real). 권리자가 따로 있어 공개 사이트에는 없고, 개발 서버로 열 때만 있으면 먼저 쓴다 */
   let real = {};
-  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname))
     fetch('voice/real/list.json')
       .then((r) => (r.ok ? r.json() : {}))
       .then((j) => (real = j))
