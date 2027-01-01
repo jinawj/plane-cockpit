@@ -170,12 +170,6 @@ for (const [f, t0, t1, en, ko, use] of CUTS) {
   rows.push([f, en, ko, use]);
 }
 writeFileSync(new URL('list.json', OUT), JSON.stringify(list, null, 1));
-// 공개 사이트에서 '내 비행기 음성 파일 넣기'로 고를 묶음(본인 기기용, 공개하지 않는다)
-const pack = Object.entries(list).map(([k, [f, s]]) => [
-  k,
-  ['data:audio/aac;base64,' + readFileSync(new URL(f.replace('real/', ''), OUT)).toString('base64'), s],
-]);
-writeFileSync(new URL('my-air-voice.json', OUT), JSON.stringify(Object.fromEntries(pack)));
 const row = ([f, en, ko]) =>
   `<tr><td><button data-f="${f}.aac">듣기</button><td><b>${en}</b><td>${ko}<td><small>${f}.aac</small>`;
 writeFileSync(

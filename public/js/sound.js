@@ -386,7 +386,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     if (!clips.has(f))
       clips.set(
         f,
-        fetch(/^data:/.test(f) ? f : 'voice/' + f)
+        fetch('voice/' + f)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
           .then((b) => new Promise((ok, no) => A.decodeAudioData(b, ok, no)))
           .catch(() => (clips.delete(f), null)),
@@ -456,30 +456,9 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       .then((r) => (r.ok ? r.json() : {}))
       .then((j) => (real = j))
       .catch(() => {});
-  /* 사용자가 고른 비행기 음성 묶음(scripts/real-voices.mjs가 만든다). 이 기기의 저장 공간에만 두고 어디로도 보내지 않는다 */
-  let mine = {};
-  try {
-    mine = JSON.parse(localStorage.getItem('a320.vox')) || {};
-  } catch (e) {
-    /* 저장 공간을 쓸 수 없으면 기본 음성 */
-  }
-  SND.mine = () => Object.keys(mine).length;
-  // 글을 넣으면 저장하고, 비우면 지운다. 결과: 들어간 개수. 묶음이 아니면 오류
-  SND.setMine = (txt) => {
-    const o = {};
-    if (txt) {
-      for (const [k, q] of Object.entries(JSON.parse(txt)))
-        if (/^AIR\|/.test(k) && /^data:audio\//.test(q[0]) && q[1] > 0) o[k] = [q[0], +q[1]];
-      if (!Object.keys(o).length) throw new Error('음성 없음');
-      localStorage.setItem('a320.vox', JSON.stringify(o));
-    } else localStorage.removeItem('a320.vox');
-    mine = o;
-    airGot = 0;
-    return SND.mine();
-  };
   const vox = (o, text) => {
     const k = o.who + '|' + text;
-    return mine[k] || real[k] || (typeof VOX !== 'undefined' && VOX[k]);
+    return real[k] || (typeof VOX !== 'undefined' && VOX[k]);
   };
   // 비행이 시작되면 비행기 음성을 모두 받아 둔다(고도 호출은 1초도 안 되는 사이로 이어진다)
   let airGot = 0;
