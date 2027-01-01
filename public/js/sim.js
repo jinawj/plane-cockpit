@@ -149,10 +149,27 @@ const Q = {
     return !!(own || (x && (Q.apuBleed() || (S.eng[o].n2 > 55 && V('bl' + o) && !S.fpb[o]))));
   },
   pack: (n) => !!(V('pk' + n) && V('mode') === 1 && !V('ditch') && !S.fpb[n] && (Q.apuBleed() || S.eng[n].n2 > 55)),
+  // 지상에서 주차 브레이크를 걸고 ENG MASTER 하나만 켜면(첫 엔진 시동) PTU가 막힌다
+  ptuInh: () => !air() && !!V('park') && !V('mst1') !== !V('mst2'),
+  // PTU가 도는가: 두 번째 시동 때의 자체 시험, 또는 엔진 하나만 돌아 초록과 노랑의 압력이 다를 때
+  ptu: () => {
+    if (!V('hptu') || !Q.pwr()) return false;
+    if (S.ptuT > clk()) return true;
+    const a = S.eng[1].n2 > 50,
+      k = a ? 1 : 2;
+    return (
+      a !== S.eng[2].n2 > 50 &&
+      !!V('mst' + k) &&
+      !Q.ptuInh() &&
+      !S.eng[1].sv &&
+      !S.eng[2].sv &&
+      !(k === 1 && V('hye') && Q.ac())
+    );
+  },
   hyd: () => ({
     g:
       (S.eng[1].n2 > 50 && V('hg') && !S.fpb[1]) ||
-      (V('hptu') && S.eng[2].n2 > 50 && V('hy') && S.eng[1].n2 < 1 && V('mode') === 1),
+      (V('hptu') && S.eng[2].n2 > 50 && V('hy') && S.eng[1].n2 < 1 && V('mode') === 1 && !Q.ptuInh()),
     b:
       ((S.eng[1].n2 > 50 || S.eng[2].n2 > 50 || V('bpovrd')) && V('hb') && Q.ac()) ||
       (S.rat && air() && S.fl.ias > 100),
@@ -953,6 +970,10 @@ function step(dt0) {
       a.on = 0;
     }
   } else if (a.avail) a.egt += (380 - a.egt) * Math.min(1, dt * 0.09);
+  // 두 번째 ENG MASTER를 켜는 순간 PTU 자체 시험이 잠깐 돈다(4.5초는 어림)
+  const two = V('mst1') && V('mst2') ? 1 : 0;
+  if (two && S.two === 0 && !air() && S.eng[1].n2 > 50 !== S.eng[2].n2 > 50) S.ptuT = clk() + 4500;
+  S.two = two;
   // 엔진
   for (const n of [1, 2]) {
     const e = S.eng[n],

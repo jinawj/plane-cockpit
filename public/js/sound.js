@@ -307,9 +307,8 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       beep(430, 0.37, 0.35, 0.16, 'square');
       evT = t + 0.76;
     }
-    // 한쪽 유압만 있을 때 PTU가 내는 '개 짖는' 소리
-    const h = gndRun0();
-    if (h && t > pumpT) {
+    // PTU가 내는 '개 짖는' 소리. 언제 도는지는 sim.js의 Q.ptu가 정한다
+    if (Q.ptu() && t > pumpT) {
       set(L.pump.o.frequency, 130, 0.01);
       L.pump.g.gain.setValueAtTime(0.05, t);
       L.pump.g.gain.linearRampToValueAtTime(0, t + 0.28);
@@ -340,8 +339,6 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     g.setTargetAtTime(Math.min(0.11, v), t, 0.03);
     g.setTargetAtTime(0, t + 0.07, 0.06);
   };
-  const gndRun0 = () =>
-    V('hptu') && S.eng[1].n2 > 50 !== S.eng[2].n2 > 50 && Q.pwr() && S.eng[1].sv + S.eng[2].sv === 0;
   /* x: 소리가 나는 쪽(-1 왼쪽, 1 오른쪽). 이어폰에서 어색하지 않게 절반만 나눈다 */
   snd = (n, x = 0) => {
     if (!A || A.state !== 'running' || !ONE[n]) return;
@@ -354,13 +351,15 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     ONE[n]();
     dst = out;
   };
-  /* 활주로 이음매를 밟는 소리. 앞바퀴가 먼저, 12.6m 뒤의 주바퀴가 더 묵직하게. v: 속도(m/s) */
-  SND.joint = (v, main) => {
+  /* 포장 이음매를 밟는 소리. 바로 밑의 앞바퀴는 '툭', 12.6m 뒤의 주바퀴는 멀고 더 낮고 작다.
+     v: 속도(m/s), q: 그 이음매가 튀는 정도(0~1, app.js의 jolt) */
+  SND.joint = (v, main, q = 1) => {
     if (!A || A.state !== 'running') return;
     // 아주 빠르면 낱낱이 들리지 않고 구르는 소리에 묻힌다
-    const k = Math.min(1, v / 14) * (v > 45 ? Math.max(0.25, 1 - (v - 45) / 30) : 1);
-    burst(main ? 75 : 105, 0.9, 0, 0.11, (main ? 3.2 : 2.2) * k, 'lowpass');
-    burst(main ? 260 : 380, 1, 0, 0.05, (main ? 0.7 : 0.5) * k);
+    const k = q * Math.min(1, 0.25 + v / 30) * (v > 45 ? Math.max(0.25, 1 - (v - 45) / 30) : 1),
+      p = 0.88 + Math.random() * 0.24; // 같은 소리가 되풀이되지 않게 높이를 조금씩 바꾼다
+    burst((main ? 62 : 88) * p, 0.8, 0, main ? 0.2 : 0.15, (main ? 1.1 : 1.6) * k, 'lowpass');
+    if (!main) burst(240 * p, 0.8, 0.004, 0.06, 0.22 * k);
   };
   SND.start = start;
   SND.tick = tick;

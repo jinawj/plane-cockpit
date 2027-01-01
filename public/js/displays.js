@@ -850,7 +850,7 @@ const SDP = {
     const h = Q.hyd(),
       e = S.eng,
       X = { g: 84, b: 241, y: 398 },
-      ptu = V('hptu') && ((h.g && e[1].n2 < 50) || (h.y && e[2].n2 < 50 && !V('hye') && h.g)),
+      ptu = Q.ptu(),
       prat = S.rat && air();
     [
       ['g', 'GREEN'],
