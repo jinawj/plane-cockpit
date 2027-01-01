@@ -1846,6 +1846,7 @@
   const tv = v3(0, 0, 0);
   function placeTags() {
     if (view.mode !== 'look') return;
+    const at = [];
     for (const b of $('tags').children) {
       const w = PW[b.dataset.v];
       w ? tv.copy(w.grp.position) : tv.set(...SEATP[b.dataset.v]);
@@ -1854,11 +1855,20 @@
       tv.x = clampv(tv.x, -0.8, 0.8);
       tv.y = clampv(tv.y, -0.6, 0.72);
       b.hidden = !vis;
-      if (vis) {
-        b.style.left = ((tv.x + 1) / 2) * wh[0] + 'px';
-        b.style.top = ((1 - tv.y) / 2) * wh[1] + 'px';
-      }
+      if (vis) at.push({ b, x: ((tv.x + 1) / 2) * wh[0], y: ((1 - tv.y) / 2) * wh[1] });
     }
+    // 폭은 한꺼번에 읽고 나서 자리를 쓴다. 겹치면 위, 아래 순서로 비켜난다
+    for (const t of at) t.w = t.b.offsetWidth;
+    at.forEach((t, i) => {
+      const half = t.w / 2 + 4,
+        x = clampv(t.x, half, Math.max(half, wh[0] - half)),
+        free = (y) => at.slice(0, i).every((o) => Math.abs(o.x - x) >= (o.w + t.w) / 2 + 3 || Math.abs(o.y - y) >= 37);
+      const dy = [0, -37, 37, -74, 74].find((d) => free(t.y + d)) || 0;
+      t.x = x;
+      t.y += dy;
+      t.b.style.left = t.x + 'px';
+      t.b.style.top = t.y + 'px';
+    });
   }
   /* ── 바깥에서 보기 ──
      비행기 둘레를 돌며 본다. 각도는 기수 방향을 따라 돌고, 아래 단추로 움직이는 부분을 바로 조작한다 */
@@ -2716,28 +2726,41 @@
       need = false;
     }
   }
+  /* 로딩 화면. 3D를 못 켜면 설명 카드를 쓸 수 있게 3D 자리로 옮긴다 */
+  function loadFail(m) {
+    $('loadt').textContent = m;
+    $('load').classList.add('inview', 'stop');
+    $('view').append($('load'));
+  }
+  const loadBar = (k) => ($('loadb').style.transform = `scaleX(${k})`);
+  function loadDone() {
+    loadBar(1);
+    $('load').classList.add('out');
+    setTimeout(() => $('load').remove(), 700);
+  }
   async function boot() {
     resetSim();
     Object.assign(SND, { on: mem.on, vol: mem.vol, voice: mem.voice });
     $('snd').textContent = mem.on ? '소리 켜짐' : '소리 꺼짐';
     render();
-    const say = (m) => {
+    const say = (m, k) => {
       $('loadt').textContent = m;
-      return new Promise((r) => setTimeout(r, 30));
+      loadBar(k);
+      return new Promise((r) => setTimeout(r, 60));
     };
     if (!window.THREE) {
-      $('loadt').textContent = '3D 도구를 내려받지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.';
+      loadFail('3D 도구를 내려받지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.');
       return;
     }
     try {
       gl = new X3.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
     } catch (e) {
-      $('loadt').textContent = '이 브라우저에서는 3D 화면을 켤 수 없습니다. 찾기 탭에서 설명은 읽을 수 있습니다.';
+      loadFail('이 브라우저에서는 3D 화면을 켤 수 없습니다. 찾기 탭에서 설명은 읽을 수 있습니다.');
       setTab('find');
       return;
     }
     gl.autoClear = false;
-    await say('글자체를 불러오는 중');
+    await say('글자체를 불러오는 중', 0.25);
     await Promise.race([
       Promise.all(
         ['700 20px B612', '400 20px "B612 Mono"', '700 20px "B612 Mono"']
@@ -2746,9 +2769,9 @@
       ),
       new Promise((r) => setTimeout(r, 4000)),
     ]).catch(() => {});
-    await say(`버튼과 화면 ${Object.keys(C).length}개를 만드는 중`);
+    await say(`버튼과 화면 ${Object.keys(C).length}개를 만드는 중`, 0.62);
     buildScene();
-    await say('공항을 짓는 중');
+    await say('공항을 짓는 중', 0.86);
     buildWorld();
     setTime(mem.tod);
     repaint(true);
@@ -2759,7 +2782,7 @@
     cam3.position.copy(p.pos);
     cam3.quaternion.copy(p.q);
     cam3.fov = p.fov;
-    await say('화질을 맞추는 중');
+    await say('화질을 맞추는 중', 0.96);
     quality();
     domeTip();
     fold(mem.fold);
@@ -2772,7 +2795,7 @@
     requestAnimationFrame((t) => {
       last = t;
       frame(t);
-      $('load').remove();
+      loadDone();
     });
     window.__t = {
       st,
@@ -2804,5 +2827,8 @@
       quality,
     };
   }
-  boot();
+  boot().catch((e) => {
+    console.error(e);
+    loadFail('조종석을 만드는 중에 문제가 생겼습니다. 새로 고쳐 주세요.');
+  });
 }

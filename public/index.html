@@ -110,9 +110,113 @@
           grid-template-columns: minmax(0, 1fr) 72px;
         }
       }
+      /* 로딩 화면: 조종석을 만드는 동안 전체를 덮고, 다 되면 서서히 걷힌다.
+         만드는 동안에는 스크립트가 바쁘므로 움직임은 transform만 쓴다(그래야 멈추지 않는다) */
+      #load {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        padding: 24px;
+        text-align: center;
+        color: #eef2f2;
+        background: radial-gradient(ellipse at 50% 40%, #1e2a32, #0a0f12 75%);
+        transition:
+          opacity 0.6s ease,
+          visibility 0.6s;
+      }
+      #load.out {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      /* 3D를 켤 수 없을 때는 설명 카드를 쓸 수 있게 3D 자리만 덮는다 */
+      #load.inview {
+        position: absolute;
+        z-index: auto;
+      }
+      #load p {
+        margin: 0;
+      }
+      #load .name {
+        font-size: 21px;
+        font-weight: 700;
+      }
+      #loadt {
+        min-height: 1.5em;
+        font-size: 15px;
+        color: #b7c4ca;
+      }
+      #load small {
+        font-size: 13px;
+        color: #7f8e95;
+      }
+      /* 자세계 모양 */
+      .adi {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        margin-bottom: 6px;
+        border-radius: 50%;
+        overflow: hidden;
+        isolation: isolate;
+        box-shadow:
+          0 0 0 3px #39474f,
+          0 8px 28px #0009;
+      }
+      .adi i {
+        position: absolute;
+        inset: -30%;
+        background: linear-gradient(#2f6790 calc(50% - 1px), #dfe7ea 0 calc(50% + 1px), #6a4b30 0);
+        animation: adi 2.8s ease-in-out infinite alternate;
+      }
+      .adi b {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        top: calc(50% - 2px);
+        height: 4px;
+        background: linear-gradient(90deg, #ffd400 32%, #0000 0 44%, #ffd400 0 56%, #0000 0 68%, #ffd400 0);
+      }
+      @keyframes adi {
+        from {
+          transform: rotate(-11deg) translateY(-5px);
+        }
+        to {
+          transform: rotate(11deg) translateY(7px);
+        }
+      }
+      .loadbar {
+        width: min(240px, 70vw);
+        height: 4px;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #ffffff1f;
+      }
+      .loadbar i {
+        display: block;
+        height: 100%;
+        background: #6fb7f2;
+        transform-origin: left;
+        transform: scaleX(0.06);
+        transition: transform 2.5s cubic-bezier(0.15, 0.7, 0.3, 1);
+      }
+      #load.stop :is(.adi, .loadbar) {
+        display: none;
+      }
     </style>
   </head>
   <body>
+    <div id="load" role="status">
+      <div class="adi" aria-hidden="true"><i></i><b></b></div>
+      <p class="name">A320 조종석 둘러보기</p>
+      <div class="loadbar" aria-hidden="true"><i id="loadb"></i></div>
+      <p id="loadt">3D 도구를 내려받는 중</p>
+      <small>비공식 학습용 모형</small>
+    </div>
     <div id="app">
       <style>
         #view {
@@ -141,9 +245,11 @@
           gap: 10px;
           align-items: center;
           justify-content: space-between;
-          padding: 10px 12px;
+          padding: 10px 12px 24px;
           pointer-events: none;
           color: #fff;
+          /* 밝은 오버헤드 패널 위에서도 제목이 읽히게 */
+          background: linear-gradient(#070b0ecc, #070b0e00);
         }
         #top h1 {
           margin: 0;
@@ -190,9 +296,23 @@
           font-size: 14px;
           text-align: left;
         }
-        #scr button[aria-pressed='true'] {
-          background: #fff;
-          color: #12181b;
+        /* 켜고 끄는 항목은 오른쪽에 작은 스위치 모양 */
+        #scr button[aria-pressed] {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        #scr button[aria-pressed]::after {
+          content: '';
+          flex: none;
+          width: 32px;
+          height: 18px;
+          border-radius: 99px;
+          background: radial-gradient(circle at 9px 9px, #fff 6px, #0000 7px) #ffffff38;
+        }
+        #scr button[aria-pressed='true']::after {
+          background: radial-gradient(circle at 23px 9px, #fff 6px, #0000 7px) #2787d8;
         }
         /* 몰입 모드: 화면을 건드린 뒤 잠깐(.peek)만 버튼이 나온다. .oneline이면 할 일 한 줄과 장치 이름표는 남긴다 */
         .imm:not(.peek) :is(#top, #views, #env, #xb, #tags, #dome),
@@ -391,22 +511,21 @@
             font-size: 15px;
           }
         }
-        #load {
-          position: absolute;
-          inset: 0;
-          display: grid;
-          place-content: center;
-          text-align: center;
-          color: #fff;
-          gap: 6px;
-          padding: 24px;
-          background: #2b353b;
+        /* 목록과 알림은 살짝 떠오르며 나타난다 */
+        #scr,
+        #vl,
+        #envl,
+        #toast {
+          animation: pop 0.16s ease-out;
         }
-        #load b {
-          font-size: 20px;
+        @keyframes pop {
+          from {
+            opacity: 0;
+            translate: 0 6px;
+          }
         }
-        #load p {
-          margin: 0;
+        #view button:active {
+          filter: brightness(1.35);
         }
         #toast {
           position: absolute;
@@ -533,10 +652,6 @@
           <button id="envb" aria-expanded="false" aria-controls="envl"></button>
         </div>
         <div id="views" role="group" aria-label="시점"></div>
-        <div id="load">
-          <b>조종석을 준비하고 있습니다</b>
-          <p id="loadt">3D 도구를 내려받는 중</p>
-        </div>
       </section>
       <style>
         #card {
