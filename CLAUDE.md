@@ -74,7 +74,7 @@
 - 밤에는 패널 캔버스의 밝은 글자와 선이 주황으로 빛난다. 빛나면 안 되는 부분(종이, 금속)은 어둡게 칠한다.
 - 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다.
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
-- **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다(덜컹임과 같은 박자). 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다.
+- **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다.
 - 시간은 `performance.now()`와 `setTimeout` 대신 `clk()`와 `later()`를 쓴다. 그래야 일시정지가 통한다.
 - 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.
 - 탑승교(`S.fl.jk`)와 견인차(`S.fl.tk`)의 자리는 `flight.js`의 `gate()`가 정하고 `world.js`가 그린다.

@@ -2512,7 +2512,17 @@
     cam3.quaternion.copy(shk.q);
     shk.on = 0;
   }
-  /* 구른 거리와 이음매 소리. 흔들림을 꺼도 소리는 난다. 앞바퀴 박자는 shake의 덜컹임과 같다 */
+  /* 이음매(7.5m)마다 얼마나 튀는가(0~1). 대부분은 매끈하고, 다섯 칸(37.5m)에 하나만 자리와 세기를 바꿔 가며 튄다.
+     소리와 덜컹임이 같은 값을 쓴다 */
+  const rnd1 = (n) => {
+    const x = Math.sin(n * 127.1 + 3.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const jolt = (n) => {
+    const g = Math.floor(n / 5);
+    return n - g * 5 === Math.floor(rnd1(g) * 4) ? 0.4 + 0.6 * rnd1(g + 0.5) : 0;
+  };
+  /* 구른 거리와 이음매 소리. 흔들림을 꺼도 소리는 난다 */
   function roll(dt) {
     const f = S.fl,
       gs = f.gs || 0;
@@ -2520,8 +2530,11 @@
     const a = shk.d,
       b = (shk.d += gs * dt);
     if (sim.ff || away() || gs < 1.5) return;
-    if (Math.floor(b / 7.5) !== Math.floor(a / 7.5)) SND.joint(gs, 0);
-    if (Math.floor((b - 12.6) / 7.5) !== Math.floor((a - 12.6) / 7.5)) SND.joint(gs, 1);
+    // 앞바퀴, 그리고 12.6m 뒤의 주바퀴
+    [0, 12.6].forEach((o, main) => {
+      const n = Math.floor((b - o) / 7.5);
+      if (n !== Math.floor((a - o) / 7.5) && jolt(n)) SND.joint(gs, main, jolt(n));
+    });
   }
   function shake(dt) {
     const f = S.fl,
@@ -2544,7 +2557,7 @@
       const v = Math.min(1, gs / 65),
         on = gnd ? Math.min(1, gs / 4) : 0,
         sm = ((k.d / 7.5) % 1) * 7.5,
-        jt = Math.exp(-sm * 1.3) * Math.sin(sm * 3.2) * (1 - v) * 0.0011,
+        jt = Math.exp(-sm * 1.3) * Math.sin(sm * 3.2) * (1 - v) * 0.0011 * Math.max(0.2, jolt(Math.floor(k.d / 7.5))),
         t = clk() / 1000,
         nz = (Math.sin(t * 61) + Math.sin(t * 43.7 + 1) + Math.sin(t * 27.1 + 2)) / 3,
         ht = k.hit < 1.5 ? Math.exp(-k.hit * 4.5) * Math.sin(k.hit * 17) * k.amp : 0;
