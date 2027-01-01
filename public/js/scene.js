@@ -2729,10 +2729,21 @@ const LS = {
   pedF: [0, 1.5, -0.25, 1.35, '#ffe2b8', [0, -1, -0.12], 0.9], // 페데스탈을 비추는 천장 조명
   bncL: [-0.5, 1.05, 0.1, 1.5, '#e9f2fa'], // 낮에 바닥과 옆벽에서 되비치는 빛
   bncR: [0.5, 1.05, 0.1, 1.5, '#e9f2fa'],
-  domL: [-0.42, 1.74, 0.5, 2.6, '#fff1da'],
-  domR: [0.42, 1.74, 0.5, 2.6, '#fff1da'],
+  domL: [-0.6, 1.58, 0.43, 2.6, '#fff1da'], // 천장의 네모난 등 두 개
+  domR: [0.6, 1.58, 0.43, 2.6, '#fff1da'],
+  emL: [-0.022, 0.645, -0.322, 0.09, '#ff9a2e'], // ENG MASTER 밑동
+  emR: [0.022, 0.645, -0.322, 0.09, '#ff9a2e'],
   rdL: [-0.3, 1.86, 0.62, 2.2, '#ffe9c4', [-0.16, -0.9, -0.74], 0.93],
   rdR: [0.3, 1.86, 0.62, 2.2, '#ffe9c4', [0.16, -0.9, -0.74], 0.93],
+};
+/* 밤에 바뀌는 색. 낮에는 위 표의 색 그대로이고 해질녘에는 그 사이다 */
+const LSN = {
+  fldL: '#ff6a24',
+  fldC: '#ff6a24',
+  fldR: '#ff6a24',
+  pedF: '#cfe4ee',
+  domL: '#ff9650',
+  domR: '#ff9650',
 };
 const LK = Object.keys(LS),
   SH = {
@@ -2750,6 +2761,7 @@ const LK = Object.keys(LS),
   };
 const lsSet = (k, v) => {
   const c = new X3.Color(LS[k][4]);
+  if (LSN[k]) c.lerp(new X3.Color(LSN[k]), NL.nt.value);
   SH.uLc.value[LK.indexOf(k)].set(c.r * v, c.g * v, c.b * v);
 };
 /* 밤 조명: 패널 바탕은 어둡고 새긴 글자(호박색)와 켜진 표시등만 빛난다.
@@ -2763,8 +2775,9 @@ function backlit(m, id, pal) {
     o.uniforms.uAnn = NL.an;
     o.uniforms.uNt = NL.nt;
     o.uniforms.uPal = { value: pal };
+    o.uniforms.uInk = { value: new X3.Vector3(1, ...(/^(ovhd|aft|glare)/.test(id) ? [0.6, 0.15] : [0.52, 0.08])) };
     o.fragmentShader = o.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uInt, uAnn, uNt, uPal; vec3 blt=vec3(0.);')
+      .replace('#include <common>', '#include <common>\nuniform float uInt, uAnn, uNt, uPal; uniform vec3 uInk; vec3 blt=vec3(0.);')
       .replace(
         '#include <emissivemap_fragment>',
         `vec3 em=texture2D(emissiveMap,vUv).rgb;
@@ -2777,7 +2790,7 @@ function backlit(m, id, pal) {
         float hm=min(hz.r,min(hz.g,hz.b)), ow=${/^(ovhd|aft)$/.test(id) ? '1.-smoothstep(.5,.62,min(wd.r,min(wd.g,wd.b)))' : '1.'}, ha=clamp((hm-.34)*1.5,0.,.5)*ow;
         wt*=ow;
         float cl=clamp((mx-mn-.24)/.3,0.,1.)*smoothstep(.64,.82,mx);
-        blt=on*(vec3(1.,.62,.13)*(min(1.,wt*2.2)*(1.-wh)*mix(.1,1.55,uNt)+ha*uNt*.9)*uInt+em*(cl+wh)*uAnn*mix(.35,1.,uNt));`,
+        blt=on*(uInk*(min(1.,wt*2.2)*(1.-wh)*mix(.1,1.55,uNt)+ha*uNt*.9)*uInt+em*(cl+wh)*uAnn*mix(.35,1.,uNt));`,
       )
       .replace(
         'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
@@ -4005,10 +4018,12 @@ function setLight(d) {
   SH.uDay.value = d > 0.1 ? 1 : 0;
   SH.uSky.value.set(d > 0.9 ? '#eef6ff' : '#ffdcc4');
   sunK = '';
+  lamps.lamp.color.set('#fff2df').lerp(new X3.Color('#ffb066'), nt);
   lamps.lamp.intensity = 0.03 * d + [0, 0.1, 0.25][dm] * (0.35 + 0.65 * nt);
   setLamps(nt, pw, dm);
   _mg && _mg.color.set('#d99a3c').multiplyScalar(pw ? 1 : 0.35 + 0.65 * d);
-  const amb = 0.035 + 0.965 * d + [0, 0.16, 0.4][dm] * nt;
+  // 밤의 DOME은 물체를 스스로 빛나게 하기보다 천장등의 빛으로 밝힌다. 그래야 푸른 잿빛이 돌지 않는다
+  const amb = 0.035 + 0.965 * d + [0, 0.04, 0.1][dm] * nt;
   for (const m of glow) m.emissiveIntensity = m.userData.e0 * Math.min(1, amb);
   for (const k in PW) {
     const e = PW[k].mat;
@@ -4022,8 +4037,8 @@ function setLamps(nt, pw, dm) {
     k = 0.12 + 0.88 * nt,
     br = (id) => (ac ? (V(id) ?? 5) / 5 : 0) * 0.16 * k,
     fl = pw ? (V('fldmain') / 10) * (0.3 + 0.7 * nt) : 0;
-  for (const q of ['fldL', 'fldC', 'fldR']) lsSet(q, fl * 0.85);
-  lsSet('pedF', (pw ? (V('fldped') / 10) * (0.3 + 0.7 * nt) : 0) * 1.3);
+  for (const q of ['fldL', 'fldC', 'fldR']) lsSet(q, fl * (0.85 + 1.7 * nt));
+  lsSet('pedF', (pw ? (V('fldped') / 10) * (0.3 + 0.7 * nt) : 0) * (1.3 + 1.6 * nt));
   // CONSOLE/FLOOR: 콘솔 옆과 페달 위, 두 곳에서 바닥을 비춘다
   for (const s of ['L', 'R']) {
     const c = pw ? [0, 0.34, 1][V('cf' + s) || 0] * (0.5 + 0.5 * nt) : 0;
@@ -4040,11 +4055,16 @@ function setLamps(nt, pw, dm) {
   for (const q of ['fcu', 'ped']) lsSet(q, NL.mn.value * 0.07 * nt);
   for (const q of ['ovA', 'ovB']) lsSet(q, NL.ov.value * 0.06 * nt);
   for (const q of ['domL', 'domR']) lsSet(q, [0, 0.35, 1][dm] * (0.35 + 0.65 * nt) * 1.1);
+  for (const q of ['emL', 'emR']) lsSet(q, NL.mn.value * 0.22 * nt);
   for (const q of ['bncL', 'bncR']) lsSet(q, (1 - nt) * 0.62);
   lsSet('rdL', pw ? (V('readL') / 10) * 2.6 : 0);
   lsSet('rdR', pw ? (V('readR') / 10) * 2.6 : 0);
   lamps.dm && (lamps.dm.emissiveIntensity = 0.05 + 0.3 * SH.uDay.value + [0, 0.5, 1.3][dm]);
-  lamps.fl && (lamps.fl.emissiveIntensity = 0.04 + fl * 1.1);
+  if (lamps.fl) {
+    lamps.fl.emissiveIntensity = 0.04 + fl * 1.1 * nt;
+    lamps.fl.emissive.set('#dbe9ff').lerp(new X3.Color('#ff9a45'), nt);
+  }
+  lamps.ceil && (lamps.ceil.emissiveIntensity = 0.03 + [0, 0.4, 1][dm] * (0.4 + 0.6 * nt));
 }
 /* 햇빛 방향을 비행기 안 기준으로 바꾼다. 방향이 바뀌었을 때만 그림자를 다시 그린다 */
 let sunK = '';
@@ -4951,6 +4971,31 @@ function shell() {
     strip(q, lin);
     liner(q, 0.06, 0.94, 0.12, 0.92, lin, gapm);
   }
+  // 오버헤드 양옆의 네모난 천장등. DOME 스위치를 따라 켜진다
+  const ceil = (lamps.ceil = Mt('#d9d6cc', 0.5, 0, 0.03));
+  ceil.emissive.set('#ffd9a0');
+  ceil.side = X3.DoubleSide;
+  glow.pop();
+  for (const i of [0, 5]) {
+    const q = [hi[i], hi[i + 1], top[i + 1], top[i]],
+      flip = i > 0,
+      n = new X3.Vector3()
+        .crossVectors(v3(...q[2]).sub(v3(...q[0])), v3(...q[3]).sub(v3(...q[1])))
+        .normalize();
+    if (n.y > 0) n.negate();
+    const at = (u, v, h) =>
+        [0, 1, 2].map((k) => {
+          const a = flip ? 1 - u : u;
+          return (
+            (q[0][k] * (1 - a) + q[1][k] * a) * (1 - v) +
+            (q[3][k] * (1 - a) + q[2][k] * a) * v +
+            n.getComponent(k) * h
+          );
+        }),
+      rect = (u0, u1, v0, v1, h) => [at(u0, v0, h), at(u1, v0, h), at(u1, v1, h), at(u0, v1, h)];
+    strip(rect(0.24, 0.8, 0.33, 0.67, 0.0135), dark);
+    strip(rect(0.27, 0.77, 0.37, 0.63, 0.015), ceil);
+  }
   strip(
     [
       [-0.34, 1.93, 0.55],
@@ -5016,6 +5061,7 @@ function shell() {
   // 글레어실드 밑에 박힌 조명 띠
   const flm = (lamps.fl = Mt('#dfe9f5', 0.4, 0, 0.04));
   flm.emissive.set('#dbe9ff');
+  glow.splice(glow.findIndex((m) => m.uuid === flm.uuid), 1);
   for (const q of [-1, 1]) {
     const x = q * 0.55,
       zf = -0.752;
