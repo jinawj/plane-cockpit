@@ -1203,33 +1203,6 @@ function buildWorld() {
   W.stars.renderOrder = -18;
   W.stars.frustumCulled = false;
   wscene.add(W.stars);
-  // 들판
-  const ft = signTex(1024, 1024, (g) => {
-    g.fillStyle = '#7d9668';
-    g.fillRect(0, 0, 1024, 1024);
-    const cs = ['#8aa06b', '#6f8b5c', '#9aa873', '#b0a878', '#5f7f58', '#87a06e', '#748f5f', '#a5ad7c'];
-    for (let y = 0; y < 1024; y += 64)
-      for (let x = 0; x < 1024;) {
-        const w = 32 + ((R() * 4) | 0) * 32;
-        g.fillStyle = cs[(R() * cs.length) | 0];
-        g.fillRect(x, y, w - 2, 62);
-        if (R() < 0.18) {
-          g.fillStyle = '#4b6a49';
-          for (let i = 0; i < 26; i++) g.fillRect(x + R() * w, y + R() * 60, 6, 5);
-        }
-        x += w;
-      }
-    g.strokeStyle = '#b9bdb2';
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.moveTo(0, 319);
-    g.lineTo(1024, 319);
-    g.moveTo(641, 0);
-    g.lineTo(641, 1024);
-    g.stroke();
-  });
-  ft.wrapS = ft.wrapT = X3.RepeatWrapping;
-  W.field = ft;
   W.pt = new X3.ShaderMaterial({
     uniforms: { k: { value: 1 }, px: { value: 1 }, far: { value: 0 }, hl: { value: 1 } },
     vertexShader: `attribute vec3 color; attribute float sz; uniform float k,px,far,hl; varying vec3 c; varying float a;
@@ -1269,6 +1242,7 @@ function useAP(k) {
     scenery(k, A, R, tw);
     lightsW(k, A, R, tw);
     W.set[k] = { g: W.g, pts: W.pts, papi: W.papi, jb: W.jb, mv: W.mv, mar: W.mar };
+    worldQuality(QLT[QN]); // 새로 만든 공항에도 화질 단계를 맞춘다
   }
   setTime(TOD); // 해의 방향이 공항마다 다르다
   need = true;
@@ -1286,6 +1260,116 @@ const tris = (p) => {
     v = q.map((a) => new X3.Vector2(a[0], a[1]));
   return X3.ShapeUtils.triangulateShape(v, []).map((t) => t.map((i) => q[i]));
 };
+/* 들판 무늬: 한 장이 3km. 김포는 논과 비닐하우스, 제주는 돌담 두른 밭과 귤밭. 실제 필지를 옮긴 것은 아니다 */
+function fieldTex(ss) {
+  const R = rng(ss ? 5 : 6),
+    pick = (a) => a[(R() * a.length) | 0];
+  const dots = (g, cols, n, x, y, w, h, r) => {
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = pick(cols);
+      g.beginPath();
+      g.arc(x + r + R() * (w - 2 * r), y + r + R() * (h - 2 * r), r * (0.6 + R() * 0.6), 0, 6.29);
+      g.fill();
+    }
+  };
+  const t = signTex(1024, 1024, (g) => {
+    g.fillStyle = ss ? '#7b8f63' : '#6f8457';
+    g.fillRect(0, 0, 1024, 1024);
+    if (ss) {
+      const rice = ['#7f9460', '#8d9c66', '#6f8958', '#99a06a', '#a8a274', '#748c5c', '#86975f'],
+        dry = ['#9a8a62', '#8c7a58', '#7c8c58', '#a39a70', '#6d8050'];
+      for (let by = 0; by < 1024; by += 128)
+        for (let bx = 0; bx < 1024; bx += 128) {
+          const kind = R(),
+            across = R() < 0.5;
+          g.save();
+          g.translate(bx + 64, by + 64);
+          if (across) g.rotate(Math.PI / 2);
+          g.translate(-64, -64);
+          if (kind < 0.7 || kind >= 0.74) {
+            // 논(좁고 긴 배미)과 밭
+            const cols = kind < 0.7 ? rice : dry;
+            for (let y = 0; y < 128; y += 11)
+              for (let x = 0; x < 128;) {
+                const w = Math.min(128 - x, pick([32, 42, 64]));
+                g.fillStyle = pick(cols);
+                g.fillRect(x, y, w - 1, 10);
+                x += w;
+              }
+          }
+          if (kind >= 0.7 && kind < 0.74) {
+            // 비닐하우스
+            g.fillStyle = '#8a8466';
+            g.fillRect(0, 0, 128, 128);
+            g.fillStyle = '#b3bab2';
+            for (let x = 6; x < 120; x += 8) for (const y of [8, 68]) if (R() < 0.85) g.fillRect(x, y, 4, 50);
+          } else if (kind >= 0.88 && kind < 0.95) {
+            g.fillStyle = '#6a835a';
+            g.fillRect(10, 14, 108, 100);
+            dots(g, ['#557048', '#5f7a4e', '#4e6842'], 110, 0, 0, 128, 128, 5);
+          }
+          g.restore();
+        }
+      // 수로와 농로
+      for (let v = 0; v <= 1024; v += 128) {
+        g.fillStyle = v % 256 ? '#5d7158' : '#a9a690';
+        const w = v % 256 ? 2 : 3;
+        g.fillRect(v - 1, 0, w, 1024);
+        g.fillRect(0, v - 1, 1024, w);
+      }
+      return;
+    }
+    // 제주: 비뚤비뚤한 밭을 검은 돌담이 두른다. 가장자리가 이어지게 꼭짓점을 되풀이한다
+    const N = 32,
+      J = Array.from({ length: N * N }, () => [(R() - 0.5) * 20, (R() - 0.5) * 20]),
+      C = Array.from({ length: N * N }, () => [R(), R(), R()]),
+      at = (i, j) => ((j + N) % N) * N + ((i + N) % N),
+      v = (i, j) => [i * 32 + J[at(i, j)][0], j * 32 + J[at(i, j)][1]];
+    for (let j = -1; j <= N; j++)
+      for (let i = -1; i <= N; i++) {
+        const [k, q, p] = C[at(i, j)],
+          pts = [v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j + 1)],
+          path = () => {
+            g.beginPath();
+            pts.forEach((a, n) => (n ? g.lineTo(...a) : g.moveTo(...a)));
+            g.closePath();
+          };
+        path();
+        g.fillStyle =
+          k < 0.46
+            ? ['#718a52', '#7f9459', '#668049', '#8a9a62'][(q * 4) | 0]
+            : k < 0.6
+              ? ['#8c7355', '#7e6a50'][(q * 2) | 0]
+              : k < 0.7
+                ? '#a09771'
+                : k < 0.91
+                  ? '#647a4b'
+                  : '#4f6a41';
+        g.fill();
+        if (k >= 0.7) {
+          // 귤밭은 줄 맞춘 나무, 곶자왈은 빽빽한 수풀
+          g.save();
+          g.clip();
+          g.fillStyle = k < 0.91 ? '#3b5a36' : '#3d5836';
+          const [x0, y0] = [i * 32 - 10, j * 32 - 10],
+            step = k < 0.91 ? 7 : 5;
+          for (let y = 0; y < 52; y += step)
+            for (let x = 0; x < 52; x += step) {
+              g.beginPath();
+              g.arc(x0 + x + (k < 0.91 ? 0 : ((x * 7 + y * 3) % 5) - 2), y0 + y, k < 0.91 ? 2.2 : 3.2, 0, 6.29);
+              g.fill();
+            }
+          g.restore();
+        }
+        path();
+        g.strokeStyle = p < 0.85 ? '#585a50' : '#75785f';
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
+  });
+  t.wrapS = t.wrapT = X3.RepeatWrapping;
+  return t;
+}
 function ground(k, A) {
   const plane = (m, ord) => {
     const q = new X3.Mesh(new X3.PlaneGeometry(150000, 150000), m);
@@ -1295,8 +1379,7 @@ function ground(k, A) {
   };
   const mat = (o, kind) => wMat({ depthTest: false, depthWrite: false, side: X3.DoubleSide, ...o }, kind);
   if (k === 'ss') {
-    const t = W.field.clone();
-    t.needsUpdate = true;
+    const t = fieldTex(true);
     t.repeat.set(50, 50);
     plane(wMat({ map: t, depthTest: false, depthWrite: false, side: X3.DoubleSide }, 'FLAT'), -10);
     for (const [c, w, o, kind] of [
@@ -1315,7 +1398,19 @@ function ground(k, A) {
   plane(mat({ color: '#2c6480' }, 'WATER'), -11);
   W.land = A.coast.concat(A.south);
   const near = flat();
-  near.line('#4d8c9c', A.coast, 500);
+  for (const [c, w] of [
+    ['#3b7890', 760],
+    ['#4d8c9c', 420],
+  ]) {
+    near.line(c, A.coast, w);
+    // 꺾이는 곳의 틈을 둥글게 메운다
+    for (let n = 1; n < A.coast.length - 1; n++) {
+      const [a, p, b] = [A.coast[n - 1], A.coast[n], A.coast[n + 1]],
+        t = Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0]);
+      if (Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > 0.2)
+        for (let i = 0; i < 10; i++) near.tri(c, p, disc(p, w / 2, i), disc(p, w / 2, i + 1));
+    }
+  }
   near.mesh(-10.5, 'WATER');
   const T = tris(W.land),
     g = new X3.BufferGeometry(),
@@ -1328,7 +1423,7 @@ function ground(k, A) {
     }
   g.setAttribute('position', new X3.Float32BufferAttribute(P3, 3));
   g.setAttribute('uv', new X3.Float32BufferAttribute(U, 2));
-  const m = new X3.Mesh(g, mat({ map: W.field }, 'FLAT'));
+  const m = new X3.Mesh(g, mat({ map: fieldTex(false) }, 'FLAT'));
   m.renderOrder = -10;
   m.frustumCulled = false;
   W.g.add(m);
@@ -2125,34 +2220,37 @@ function scenery(k, A, R, tw) {
     b = blocks(),
     ct = blocks();
   // 산: 자리와 높이는 실제, 모양은 어림
-  const HP = [],
+  const vl = blocks(), // 시골 마을 집. 화질 '낮음'에서는 감춘다
+    HP = [],
     HK = [],
     HI = [],
     hc = new X3.Color(),
     cone = (x, z, prof, col, n = 24, m = 9) => {
       const o = HP.length / 3,
         F = Array.from({ length: 5 }, (_, i) => [2 + i * 3 + ((R() * 2) | 0), R() * 6.283, 0.06 / (1 + i * 0.45)]),
-        H = prof[0][0];
+        H = prof[0][0],
+        // 중심에서 r, 각도 a인 자리의 (골짜기로 흔들린 반지름, 높이)
+        wob = (a, r) => F.reduce((s, [k, p, g]) => s + g * Math.sin(a * k + p + (r / H) * 2.2), 0),
+        high = (a, r, e) => {
+          const i = Math.max(
+              1,
+              prof.findIndex((q) => q[0] <= r),
+            ),
+            [r0, y0] = prof[i - 1],
+            [r1, y1] = prof[i],
+            y = y0 + ((y1 - y0) * (r0 - r)) / (r0 - r1 || 1),
+            b = Math.sin(a * 11 + F[0][1] * 3) * Math.sin(a * 5 + F[1][1]) * 0.1;
+          return Math.max(0, y * (1 + (b + wob(a, r) * 0.5) * Math.min(1, e / 2) * (r / H)));
+        };
       for (let e = 0; e <= m; e++) {
         // 높이 단면을 잘게 나누고, 골짜기가 아래로 갈수록 깊어지게 한다
-        const r = H * (1 - e / m),
-          i = Math.max(
-            1,
-            prof.findIndex((q) => q[0] <= r),
-          ),
-          [r0, y0] = prof[i - 1],
-          [r1, y1] = prof[i],
-          y = y0 + ((y1 - y0) * (r0 - r)) / (r0 - r1 || 1);
+        const r = H * (1 - e / m);
         for (let q = 0; q < n; q++) {
           const a = (q / n) * 6.2832,
-            w = F.reduce((s, [k, p, g]) => s + g * Math.sin(a * k + p + (r / H) * 2.2), 0),
-            b = Math.sin(a * 11 + F[0][1] * 3) * Math.sin(a * 5 + F[1][1]) * 0.1;
-          HP.push(
-            x + Math.cos(a) * r * (1 + w),
-            Math.max(0, y * (1 + (b + w * 0.5) * Math.min(1, e / 2) * (r / H))),
-            z + Math.sin(a) * r * (1 + w),
-          );
-          hc.set(col).multiplyScalar(0.92 + R() * 0.16);
+            w = wob(a, r),
+            y = high(a, r, e);
+          HP.push(x + Math.cos(a) * r * (1 + w), y, z + Math.sin(a) * r * (1 + w));
+          (typeof col === 'function' ? col(y, hc) : hc.set(col)).multiplyScalar(0.92 + R() * 0.16);
           HK.push(hc.r, hc.g, hc.b);
           if (e < m) {
             const A0 = o + e * n,
@@ -2161,25 +2259,54 @@ function scenery(k, A, R, tw) {
           }
         }
       }
+      // 땅 위 한 점의 산 높이(건물과 길을 비탈에 얹을 때 쓴다)
+      return (px, pz) => {
+        const a = (Math.atan2(pz - z, px - x) + 6.2832) % 6.2832,
+          d = Math.hypot(px - x, pz - z),
+          r = d / (1 + wob(a, d));
+        return r >= H ? 0 : high(a, r, m * (1 - r / H));
+      };
     };
+  // 한라산은 높이에 따라 밭, 숲, 바위 색
+  const HC = [
+      [0, '#6f8457'],
+      [180, '#647c4c'],
+      [450, '#47653f'],
+      [1300, '#3d5a3d'],
+      [1650, '#5d6a4a'],
+      [1900, '#85806e'],
+    ].map(([y, c]) => [y, new X3.Color(c)]),
+    halla = (y, c) => {
+      const i = Math.max(
+        1,
+        HC.findIndex((q) => q[0] >= y),
+      );
+      const [y0, c0] = HC[i - 1],
+        [y1, c1] = HC[i];
+      c.copy(c0).lerp(c1, Math.max(0, Math.min(1, (y - y0) / (y1 - y0))));
+      // 비탈의 숲과 풀밭 얼룩
+      return c.multiplyScalar(y > 40 && y < 1500 && R() < 0.3 ? 0.74 + R() * 0.12 : 1);
+    };
+  let hy = () => 0;
   A.pk.forEach(([x, z, h], i) => {
     if (!ss && i === 0)
-      return cone(
+      return (hy = cone(
         x,
         z,
         [
           [14500, 0],
-          [9500, 420],
+          [12500, 90],
+          [9500, 320],
           [5600, 900],
           [2700, 1420],
           [900, 1850],
           [420, 1925],
           [0, 1890],
         ],
-        '#4f7350',
+        halla,
         96,
-        26,
-      );
+        40,
+      ));
     if (!ss && Math.hypot(x - A.pk[0][0], z - A.pk[0][1]) < 6500) return;
     const r = ss ? h * 2.1 + 500 : 420 + h * 0.5;
     cone(
@@ -2195,42 +2322,260 @@ function scenery(k, A, R, tw) {
       26,
     );
   });
-  // 도시: 건물 하나하나는 지어낸 것
-  const cs = ['#c9cdca', '#b8c0c4', '#d6cfc0', '#a8b2b8', '#c2b3a2', '#dfe2e0'],
+  // 도시와 시골: 산, 강, 해안선, 공항 말고는 지어낸 것
+  const bins = new Map();
+  if (!ss)
+    W.land.forEach((p, i) => {
+      const q = W.land[(i || W.land.length) - 1];
+      for (let n = Math.floor(Math.min(p[1], q[1]) / 300); n <= Math.floor(Math.max(p[1], q[1]) / 300); n++) {
+        if (!bins.has(n)) bins.set(n, []);
+        bins.get(n).push([p, q]);
+      }
+    });
+  const inLand = (x, z) => {
+    let c = false;
+    for (const [p, q] of bins.get(Math.floor(z / 300)) || [])
+      if (p[1] > z !== q[1] > z && x < ((q[0] - p[0]) * (z - p[1])) / (q[1] - p[1]) + p[0]) c = !c;
+    return c;
+  };
+  const pick = (a) => a[(R() * a.length) | 0],
+    cs = ['#c9cdca', '#bfc4c4', '#d6cfc0', '#b4bbbd', '#c2b3a2', '#dcdbd4'],
+    roofs = ['#7d5248', '#56626b', '#6b6d66', '#8a8e8c', '#51685f', '#8f6f58'],
+    inAp = (x, z) => (ss ? x > -700 && x < 900 && z > -4600 && z < 700 : x > -260 && x < 850 && z > -3900 && z < 900),
     wet = (x, z) =>
       ss
         ? A.river.some((l) => l.some((p, i) => i && sd(p, l[i - 1], x, z) < 640))
-        : !inPoly(W.land, x - 60, z) || !inPoly(W.land, x + 60, z),
-    off = (x, z) =>
-      (ss ? x > -700 && x < 900 && z > -4600 && z < 700 : x > -260 && x < 850 && z > -3900 && z < 900) || wet(x, z);
-  const town = (cx, cz, r, n, hm) => {
+        : !inLand(x - 60, z) || !inLand(x + 60, z),
+    off = (x, z) => inAp(x, z) || wet(x, z),
+    // 이륙과 착륙 길 아래는 활주로 끝에서 멀어지는 만큼만 높아질 수 있다(2%)
+    cap = (x, z, h) => (Math.abs(x) < 700 ? Math.min(h, 5 + Math.max(z, -A.len - z, 0) * 0.02) : h);
+  // 돌려 놓은 상자. ang: 긴 쪽(w)이 +x에서 +z로 돈 각
+  const local = (x, y, z, ang) => {
+    const c = Math.cos(ang),
+      n = Math.sin(ang);
+    return (u, h, v) => [x + u * c - v * n, y + h, z + u * n + v * c];
+  };
+  const rbox = (col, x, y, z, w, h, d, ang, side = col) => {
+    const P = local(x, y, z, ang),
+      [u, v] = [w / 2, d / 2];
+    ct.face(col, 1.06, P(-u, h, v), P(u, h, v), P(u, h, -v), P(-u, h, -v));
+    ct.face(side, 0.98, P(-u, 0, -v), P(-u, 0, v), P(-u, h, v), P(-u, h, -v));
+    ct.face(side, 0.66, P(u, 0, v), P(u, 0, -v), P(u, h, -v), P(u, h, v));
+    ct.face(side, 0.78, P(-u, 0, v), P(u, 0, v), P(u, h, v), P(-u, h, v));
+    ct.face(side, 0.88, P(u, 0, -v), P(-u, 0, -v), P(-u, h, -v), P(u, h, -v));
+  };
+  // 박공지붕 집
+  const house = (x, y, z, w, h, d, ang) => {
+    const P = local(x, y, z, ang),
+      [u, v, t] = [w / 2, d / 2, h + d * 0.28],
+      wall = pick(cs),
+      roof = pick(roofs);
+    vl.face(wall, 0.98, P(-u, 0, -v), P(-u, 0, v), P(-u, h, v), P(-u, h, -v));
+    vl.face(wall, 0.66, P(u, 0, v), P(u, 0, -v), P(u, h, -v), P(u, h, v));
+    vl.face(wall, 0.78, P(-u, 0, v), P(u, 0, v), P(u, h, v), P(-u, h, v));
+    vl.face(wall, 0.88, P(u, 0, -v), P(-u, 0, -v), P(-u, h, -v), P(u, h, -v));
+    vl.face(roof, 1.06, P(-u, h, v), P(u, h, v), P(u, t, 0), P(-u, t, 0));
+    vl.face(roof, 0.88, P(-u, t, 0), P(u, t, 0), P(u, h, -v), P(-u, h, -v));
+    vl.face(wall, 0.66, P(u, h, v), P(u, h, -v), P(u, t, 0), P(u, t, 0));
+    vl.face(wall, 0.98, P(-u, h, -v), P(-u, h, v), P(-u, t, 0), P(-u, t, 0));
+  };
+  // 땅에 그리는 길과 터. 비탈에 걸치면 조금 띄워 얹는다
+  const rd = flat();
+  const road = (col, a, b, w) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      n = Math.max(1, Math.round(len / 160)),
+      nx = (((b[1] - a[1]) / (len || 1)) * w) / 2,
+      nz = ((-(b[0] - a[0]) / (len || 1)) * w) / 2;
     for (let i = 0; i < n; i++) {
-      const a = R() * 6.283,
-        d = Math.sqrt(R()) * r,
-        x = cx + Math.cos(a) * d,
-        z = cz + Math.sin(a) * d;
-      if (off(x, z)) continue;
-      const h = 8 + hm * (1 - d / r) * R() * R() + R() * 14;
-      ct.box(cs[(R() * 6) | 0], x, 0, z, 16 + R() * 34, h, 16 + R() * 34);
-      if (i % 2) tw.push([x, h * R(), z]);
-      tw.push([x + R() * 300 - 150, 4, z + R() * 300 - 150]);
+      const p = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n],
+        q = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n],
+        m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (inAp(...m) || (!ss && !inLand(...m))) continue;
+      const c = [
+          [p[0] + nx, p[1] + nz],
+          [q[0] + nx, q[1] + nz],
+          [q[0] - nx, q[1] - nz],
+          [p[0] - nx, p[1] - nz],
+        ],
+        y = c.map((o) => hy(...o));
+      if (Math.max(...y) < 0.5) rd.quad(col, ...c);
+      else ct.face(col, 1.06, ...c.map((o, j) => [o[0], y[j] + 4, o[1]]));
     }
   };
-  if (ss) {
-    town(2600, -1200, 1700, 420, 70);
-    town(1800, 2600, 2300, 460, 80);
-    town(-2600, 1400, 2000, 420, 90);
-    town(6500, 7500, 3600, 420, 190);
-    town(-5200, -2600, 1900, 200, 90);
-    town(4200, -7200, 2400, 320, 90);
-    town(-5000, -12000, 2200, 260, 90);
-  } else {
-    town(900, -4900, 1900, 560, 50);
-    town(1900, -2400, 1300, 300, 60);
-    town(800, 1900, 1200, 90, 12);
-    town(1500, -9000, 2000, 200, 25);
-    town(700, 7000, 2200, 110, 12);
+  // 시가지: [x, z, 반지름, 아파트 단지 수, 낮은 건물이 찬 정도, 블록 간격]
+  const towns = ss
+    ? [
+        [2600, -1200, 1700, 7, 0.5, 62],
+        [1800, 2600, 2300, 11, 0.45, 70],
+        [-2600, 1400, 2000, 8, 0.4, 70],
+        [6500, 7500, 3600, 26, 0.55, 95],
+        [-5200, -2600, 1900, 9, 0.25, 80],
+        [4200, -7200, 2400, 12, 0.35, 85],
+        [-5000, -12000, 2200, 8, 0.25, 90],
+      ]
+    : [
+        [900, -4900, 1900, 2, 0.75, 52],
+        [1900, -2400, 1300, 1, 0.7, 48],
+        [3300, -4600, 1600, 3, 0.6, 58],
+        [1500, 700, 1300, 1, 0.5, 55],
+        [800, 1900, 1200, 0, 0.25, 70],
+        [1500, -9000, 2000, 1, 0.3, 75],
+        [700, 7000, 2200, 0, 0.15, 85],
+      ];
+  // 남쪽: 김포는 활주로 방향에서 135도, 제주는 31.5도 오른쪽. 아파트는 남향이 많다
+  const east = ss ? Math.PI / 4 : -1.02;
+  for (const [cx, cz, r, apt, fill, gap] of towns) {
+    const ang = R() * 1.57,
+      c = Math.cos(ang),
+      n = Math.sin(ang),
+      N = Math.ceil(r / gap),
+      grid = (i, j) => [cx + (i * c - j * n) * gap, cz + (i * n + j * c) * gap],
+      used = [];
+    for (let a = 0; a < apt; a++) {
+      const t = R() * 6.283,
+        d = Math.sqrt(R()) * r * 0.85,
+        x = cx + Math.cos(t) * d,
+        z = cz + Math.sin(t) * d,
+        cols = 2 + ((R() * 3) | 0),
+        H = ss ? 34 + R() * 30 : 30 + R() * 14,
+        P = local(x, 0, z, east + (R() - 0.5) * 0.25),
+        col = pick(['#d9d6cc', '#cdd0cd', '#d6cbb8', '#c3c9cc']);
+      if (off(x - 120, z - 120) || off(x + 120, z + 120) || used.some((u) => Math.hypot(u[0] - x, u[1] - z) < 240))
+        continue;
+      used.push([x, z]);
+      for (let i = 0; i < cols; i++)
+        for (let j = -1; j <= 1; j++) {
+          const [px, , pz] = P((i - (cols - 1) / 2) * 62, 0, j * 55),
+            h = cap(px, pz, H);
+          rbox('#8d908c', px, 0, pz, 46, h, 12, east, col);
+          if (j && i % 2) tw.push([px, h * R(), pz]);
+        }
+    }
+    // 낮은 건물: 바둑판 길을 따라
+    for (let i = -N; i <= N; i++)
+      for (let j = -N; j <= N; j++) {
+        const [x, z] = grid(i + 0.5, j + 0.5),
+          d = Math.hypot(x - cx, z - cz) / r;
+        if (d > 1 || R() > fill * (1.25 - d * d) || off(x, z) || used.some((u) => Math.hypot(u[0] - x, u[1] - z) < 150))
+          continue;
+        const y = hy(x, z),
+          P = local(x, 0, z, ang),
+          e = gap * 0.47;
+        // 블록 바닥(포장과 마당). 비탈에서는 건물만 세운다
+        if (y < 0.5) rd.quad(pick(['#989a8e', '#a09e94', '#8f9488']), ...[[-e, -e], [e, -e], [e, e], [-e, e]].map(([u, v]) => P(u, 0, v).filter((_, k) => k !== 1)));
+        for (const side of [-1, 1]) {
+          const [px, , pz] = P(0, 0, side * gap * 0.22),
+            h = cap(px, pz, 6 + R() * (ss ? 9 : 6) + (R() < 0.03 ? 10 + R() * (ss ? 40 : 18) : 0)),
+            w = gap * (0.35 + R() * 0.42),
+            dp = gap * (0.18 + R() * 0.17),
+            lid = R();
+          rbox(lid < 0.3 ? '#5f8270' : lid < 0.4 ? '#8a6156' : '#a3a59f', px, hy(px, pz), pz, w, h, dp, ang, pick(cs));
+        }
+        if (R() < 0.35) tw.push([x, y + 5 + R() * 6, z]);
+        if (R() < 0.18) tw.push([x + R() * 40 - 20, y + 4, z + R() * 40 - 20]);
+      }
+    for (let i = -N; i <= N; i += 2)
+      for (const flip of [0, 1]) {
+        const half = Math.sqrt(Math.max(0, N * N - i * i)),
+          w = i % 4 ? 6 : 12;
+        for (let j = -half; j < half; j += 3) {
+          const j1 = Math.min(half, j + 3),
+            a = flip ? grid(j, i) : grid(i, j),
+            b = flip ? grid(j1, i) : grid(i, j1);
+          if (!wet(...a) && !wet(...b)) road('#8f928d', a, b, w);
+        }
+      }
   }
+  // 낮은 언덕과 오름. 이륙과 착륙 길 아래, 강, 시가지는 비운다
+  const hills = A.pk.map(([x, z, h], i) => [x, z, ss ? h * 2.1 + 500 : i ? 420 + h * 0.5 : 0]),
+    free = (x, z, m) =>
+      !towns.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + m) && !hills.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + m);
+  for (let i = 0, made = 0; i < 400 && made < (ss ? 22 : 14); i++) {
+    let x = (R() - 0.5) * 30000,
+      z = (R() - 0.5) * 30000;
+    if (!ss) x = Math.abs(x) * 0.8 + 1500;
+    if (Math.abs(x) < 2600 || inAp(x, z) || !free(x, z, 500) || wet(x, z) || (ss && wet(x + 900, z + 900))) continue;
+    if (!ss && (hy(x, z) > 60 || !inLand(x - 700, z - 700) || !inLand(x + 700, z + 700))) continue;
+    made++;
+    const dir = R() * 3.14;
+    for (let n = ss ? 2 + ((R() * 4) | 0) : 1, j = 0; j < n; j++) {
+      const h = 35 + R() * (ss ? 110 : 80),
+        r = h * (ss ? 4.5 : 3.6) + 120,
+        px = x + Math.cos(dir) * j * 420 + (R() - 0.5) * 200,
+        pz = z + Math.sin(dir) * j * 420 + (R() - 0.5) * 200;
+      if (Math.abs(px) < 2000 || wet(px, pz)) continue;
+      const foot = new X3.Color(ss ? '#7b9062' : '#6f8457'),
+        wood = new X3.Color(ss ? '#53704a' : '#5a7745');
+      cone(px, pz, [[r, 0], [r * 0.62, h * 0.42], [r * 0.28, h * 0.86], [0, h]], (y, c) => c.copy(foot).lerp(wood, Math.min(1, y / (h * 0.4))), 22, 7);
+      hills.push([px, pz, r * 0.85]);
+    }
+  }
+  // 마을과 들길
+  const S9 = ss ? 1900 : 1700,
+    nodes = new Map();
+  for (let i = -8; i <= 8; i++)
+    for (let j = -8; j <= 8; j++) {
+      const x = i * S9 + (R() - 0.5) * S9 * 0.7,
+        z = j * S9 + (R() - 0.5) * S9 * 0.7;
+      if (R() < 0.18 || (!ss && (x < -1500 || !inLand(x, z) || hy(x, z) > 330))) continue;
+      if (!inAp(x, z) && !wet(x, z) && free(x, z, 100)) nodes.set(i + ',' + j, [x, z]);
+    }
+  for (const [key, [x, z]] of nodes) {
+    const [i, j] = key.split(',').map(Number);
+    for (const o of [nodes.get(i + 1 + ',' + j), nodes.get(i + ',' + (j + 1))]) {
+      if (!o || R() < 0.2) continue;
+      let p = [x, z];
+      for (let n = 1; n <= 4; n++) {
+        const bend = n < 4 ? (R() - 0.5) * 320 : 0,
+          q = [x + ((o[0] - x) * n) / 4 + bend, z + ((o[1] - z) * n) / 4 - bend];
+        road('#a3a398', p, q, 8);
+        p = q;
+      }
+    }
+    const ang = R() * 3.14,
+      c = Math.cos(ang),
+      n = Math.sin(ang),
+      many = 18 + R() * 34;
+    for (let k = 0; k < many; k++) {
+      const u = (R() - 0.5) * 420,
+        v = (R() - 0.5) * 170,
+        px = x + u * c - v * n,
+        pz = z + u * n + v * c;
+      if (off(px, pz)) continue;
+      const y = hy(px, pz);
+      // 마당: 위에서 볼 때 마을이 들판과 구별되게
+      if (y < 0.5)
+        rd.quad(pick(['#aca791', '#9d9b8c', '#a99a7c']), ...[[-13, -10], [13, -10], [13, 10], [-13, 10]].map(([a, e]) => [px + a * c - e * n, pz + a * n + e * c]));
+      house(px, y, pz, 12 + R() * 11, cap(px, pz, 3.5 + R() * 3), 8 + R() * 5, ang + (R() < 0.2 ? 1.57 : 0) + (R() - 0.5) * 0.3);
+      if (k % 7 === 0) tw.push([px, y + 4, pz]);
+    }
+    // 마을 나무
+    for (let k = 0; k < 6; k++) {
+      const px = x + (R() - 0.5) * 500,
+        pz = z + (R() - 0.5) * 300,
+        h = 7 + R() * 7;
+      if (!off(px, pz)) b.tube(pick(['#4a6d45', '#557a4a', '#3f6142']), px, hy(px, pz), pz, h * 0.5, 0.2, h, 1, 6);
+    }
+    // 김포 들판의 비닐하우스
+    if (ss && R() < 0.35) {
+      const [gx, gz] = [x + 380, z + 260];
+      if (!off(gx, gz) && !off(gx + 120, gz + 60) && free(gx, gz, 0))
+        for (let k = 0; k < 9; k++) rbox('#c6ccc7', gx + k * 13 * -n, 0, gz + k * 13 * c, 70 + R() * 20, 3, 8, ang, '#aeb5b0');
+    }
+  }
+  // 김포: 한강 양쪽 둑길
+  if (ss)
+    for (const l of A.river)
+      for (const side of [-640, 640]) {
+        const q = l.map((p, i) => {
+          const a = l[Math.max(0, i - 1)],
+            e = l[Math.min(l.length - 1, i + 1)],
+            d = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1;
+          return [p[0] + ((e[1] - a[1]) / d) * side, p[1] - ((e[0] - a[0]) / d) * side];
+        });
+        for (let i = 1; i < q.length; i++) road('#8b8e8a', q[i - 1], q[i], 20);
+      }
+  rd.mesh(-9.7);
   // 나무
   const tr = ['#4a6d45', '#557a4a', '#3f6142'];
   for (let i = 0; i < 700; i++) {
@@ -2246,6 +2591,7 @@ function scenery(k, A, R, tw) {
   }
   b.mesh(null, 'TREE');
   ct.mesh(null, 'CITY');
+  vl.mesh(null, 'CITY').userData.fill = 1;
   const g = new X3.BufferGeometry();
   g.setAttribute('position', new X3.Float32BufferAttribute(HP, 3));
   g.setAttribute('color', new X3.Float32BufferAttribute(HK, 3));
@@ -2384,6 +2730,7 @@ function worldQuality(q) {
   W.shK = '';
   W.cg.children.forEach((s, i) => (s.visible = i < W.cg.children.length * q.cloud));
   wscene.traverse((m) => {
+    if (m.userData.fill) m.visible = q.tree >= 1;
     if (!m.isMesh || !m.material.defines || !m.material.defines.K_TREE) return;
     const g = m.geometry,
       n = (g.index || g.attributes.position).count;
