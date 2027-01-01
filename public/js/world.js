@@ -2085,6 +2085,22 @@ function clouds(R) {
     W.cg.add(s);
   }
 }
+/* 화질 단계(scene.js의 QLT)를 바깥 풍경에 맞춘다 */
+function worldQuality(q) {
+  const sz = q.wsh || (matchMedia('(max-width: 760px)').matches ? 1024 : 2048);
+  if (W.sh.width !== sz) {
+    W.sh.setSize(sz, sz);
+    LU.uShP.value = 1 / sz;
+  }
+  W.shK = '';
+  W.cg.children.forEach((s, i) => (s.visible = i < W.cg.children.length * q.cloud));
+  wscene.traverse((m) => {
+    if (!m.isMesh || !m.material.defines || !m.material.defines.K_TREE) return;
+    const g = m.geometry,
+      n = (g.index || g.attributes.position).count;
+    g.setDrawRange(0, q.tree < 1 ? Math.floor((n * q.tree) / 3) * 3 : Infinity);
+  });
+}
 function setTime(t) {
   TOD = TODS[t] ? t : 'day';
   const T = TODS[TOD];

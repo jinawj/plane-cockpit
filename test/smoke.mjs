@@ -446,10 +446,87 @@ const jobs = [
       ),
     );
   },
+  async (p) => {
+    // 밤의 천장등 안내, 화질 단계, 몸으로 느끼는 움직임
+    const ev = (x) => p.evaluate(x),
+      wait = (ms) => p.waitForTimeout(ms),
+      tod = async (t) => {
+        await p.click('#envb');
+        await p.click(`[data-tod=${t}]`);
+        if (await p.locator('[data-tod=day]').isVisible()) await p.click('#envb');
+      };
+    await ev("__t.hot(); __t.setTab('free'); __t.sit(1)");
+    ok('낮에는 천장등 안내가 없음', !(await p.locator('#dome').isVisible()));
+    await tod('night');
+    ok('밤을 고르면 천장등 안내가 나옴', await p.locator('#dome').isVisible());
+    await p.click('#domego');
+    await wait(1600);
+    const q = await ev(
+      "(() => { const r = document.getElementById('gl').getBoundingClientRect(), c = C.dome, q = P[c.p], v = PW[c.p].grp.localToWorld(new X3.Vector3((c.x - q.w / 2) / 1000, (q.h / 2 - c.y) / 1000, 0)).project(cam3); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; })()",
+    );
+    await p.screenshot({ path: `${shots}dome.png` });
+    await p.mouse.click(...q);
+    await wait(500);
+    ok('안내가 데려간 자리에서 DOME이 켜짐', await ev("V('dome') > 0 && document.getElementById('toast').hidden"));
+    await ev("operate('dome', 0)");
+    await tod('day');
+    await tod('night');
+    ok('천장등 안내는 한 번만 나옴', !(await p.locator('#dome').isVisible()));
+    await tod('day');
+    await ev("__t.st.panel = null; __t.setTab('free')");
+    for (const k of ['low', 'high']) {
+      await p.click(`[data-ql=${k}]`);
+      ok(
+        `화질 ${k} 단계를 고르면 바뀌고 저장됨`,
+        await ev(`QN === '${k}' && JSON.parse(localStorage['a320.v1']).q === '${k}'`),
+      );
+    }
+    await p.click('[data-ql=auto]');
+    ok('자동 화질은 단계 하나를 고름', await ev('!!QLT[QN] && __t.mem.q === "auto"'));
+    // 정해 준 속도와 높이로 몇 장을 그리게 하고 흔들림의 크기를 잰다
+    const go = (gs, alt, n = 40) =>
+      ev(`(async () => {
+        let m = 0;
+        for (let i = 0; i < ${n}; i++) {
+          S.fl.gs = ${gs}; S.fl.alt = ${alt};
+          await new Promise((r) => requestAnimationFrame(r));
+          if (__t.shk.on) m = Math.max(m, Math.abs(__t.shk.y) + Math.abs(__t.shk.p));
+        }
+        return m;
+      })()`);
+    await ev('__t.sit(1)');
+    await wait(1400);
+    const v0 = await ev('JSON.stringify(__t.view)');
+    const still = await go(0, 0),
+      roll = await go(60, 0);
+    await go(60, 20);
+    const hit = await go(60, 0, 15);
+    ok(
+      '활주할 때 떨리고 접지할 때 더 크게 흔들림',
+      still < 1e-3 && roll > 2e-4 && hit > roll,
+      [still, roll, hit].join(' → '),
+    );
+    ok('흔들려도 저장된 시점은 그대로', v0 === (await ev('JSON.stringify(__t.view)')));
+    await ev('__t.pause(true)');
+    const z = "[__t.shk.y, __t.shk.p, __t.shk.r, __t.shk.z] + ''",
+      z0 = await ev(z);
+    await go(60, 0, 10);
+    ok('일시정지하면 흔들림도 멈춤', z0 === (await ev(z)));
+    await ev('__t.pause(false)');
+    await p.click('[data-go=mv]');
+    ok('흔들림을 끌 수 있음', (await go(60, 0)) === 0);
+    await p.click('[data-go=mv]');
+    await p.click('#vt');
+    await p.click('#vl [data-v=ext]');
+    await wait(300);
+    ok('바깥 시점에서는 흔들리지 않음', (await go(60, 0, 10)) === 0);
+    await ev('__t.sit(1)');
+  },
 ];
 try {
   await Promise.all(
     jobs.map(async (job, i) => {
+      if (process.env.ONLY && +process.env.ONLY !== i + 1) return; // ONLY=11이면 그 묶음만
       const page = await open();
       try {
         await job(page);

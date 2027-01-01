@@ -412,6 +412,36 @@
           color: #d5dfe3;
           font-size: 14px;
         }
+        #dome {
+          pointer-events: auto;
+          max-width: 420px;
+          background: #ffcf4d;
+          color: #1d1500;
+          border-radius: 10px;
+          padding: 10px 12px;
+          font-size: 15px;
+          line-height: 1.45;
+          box-shadow: 0 2px 14px #000a;
+        }
+        #dome div {
+          display: flex;
+          gap: 8px;
+          margin-top: 8px;
+        }
+        #dome button {
+          border: 1px solid #1d1500;
+          background: none;
+          color: inherit;
+          border-radius: 8px;
+          min-height: 44px;
+          padding: 0 14px;
+          font-weight: 700;
+        }
+        #dome #domego {
+          flex: 1;
+          background: #1d1500;
+          color: #fff;
+        }
         #hold {
           background: #ffcf4d;
           color: #1d1500;
@@ -438,6 +468,10 @@
           <div id="mini" hidden></div>
           <div id="paus" role="status" hidden>일시정지. 둘러보고 설명을 읽을 수 있습니다</div>
           <div id="hold" role="status" hidden></div>
+          <div id="dome" role="status" hidden>
+            <span id="domet"></span>
+            <div><button id="domego">스위치 보기</button><button id="domex">닫기</button></div>
+          </div>
           <div id="sub" aria-live="polite" hidden></div>
         </div>
         <div id="toast" role="status" hidden></div>

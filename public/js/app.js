@@ -12,7 +12,19 @@
     rad = Math.PI / 180;
   /* ── 이 기기에 남기는 것: 끝낸 절차, 하던 자리, 소리와 시간대 ── */
   const KEY = 'a320.v1';
-  const mem = { done: {}, run: null, on: true, vol: 0.6, voice: true, tod: 'day', seat: 1, how: 'seatz', fold: false };
+  const mem = {
+    done: {},
+    run: null,
+    on: true,
+    vol: 0.6,
+    voice: true,
+    tod: 'day',
+    seat: 1,
+    how: 'seatz',
+    fold: false,
+    q: 'auto',
+    mv: !calm,
+  };
   try {
     Object.assign(mem, JSON.parse(localStorage.getItem(KEY) || '{}'));
   } catch (e) {
@@ -80,6 +92,7 @@
     };
   }
   function startFly(ms) {
+    unshake();
     const to = pose(view);
     // 많이 돌수록 오래 걸린다
     ms = ms || clampv(480 + cam3.quaternion.angleTo(to.q) * 420 + cam3.position.distanceTo(to.pos) * 320, 520, 1250);
@@ -94,6 +107,7 @@
   /* 움직이는 도중에 손을 대면 그 자리에서 이어받는다(끝 자리로 튀지 않게) */
   function catchFly() {
     if (!fly) return;
+    unshake();
     fly = null;
     const a = new X3.Euler().setFromQuaternion(cam3.quaternion, 'YXZ');
     Object.assign(view, {
@@ -453,7 +467,8 @@
           ring(id, (d ? V(id) === d[1] : done(s) || (s.pressAll && S.tested && S.tested[id[2]])) ? 'd' : 't', all);
         }
     }
-    if (st.sel && !(s0 && targets(s0).includes(st.sel))) ring(st.sel, 's');
+    if (domeOn && !V('dome') && !(s0 && targets(s0).includes('dome'))) ring('dome', 't');
+    else if (st.sel && !(s0 && targets(s0).includes(st.sel))) ring(st.sel, 's');
     need = true;
   }
   /* ── 상태 변경과 다시 그리기 ── */
@@ -505,6 +520,7 @@
       }
     }
     for (const k in movers) movers[k]();
+    domeDone();
     duLight();
     movedK = 1;
     const lk = [
@@ -541,6 +557,45 @@
     }
     need = true;
   }
+  /* ── 밤의 천장등 안내 ──
+     밤을 처음 골랐을 때 한 번, DOME 스위치가 어디 있는지 알려 준다. 스위치를 켜거나 닫으면 다시 나오지 않는다 */
+  let domeOn = 0; // 1이면 스위치에 강조 테두리를 두른다
+  function domeTip() {
+    const on = mem.tod === 'night' && !mem.dome && !V('dome');
+    $('dome').hidden = !on;
+    if (mem.tod !== 'night' && domeOn) {
+      domeOn = 0;
+      paintRings();
+    }
+    if (!on) return;
+    $('domet').textContent = Q.pwr()
+      ? '밤에는 조종실이 어둡습니다. 머리 위 패널의 DOME 스위치로 천장등을 켤 수 있어요.'
+      : '밤에는 조종실이 어둡습니다. 천장등은 머리 위 패널의 DOME 스위치입니다. 지금은 전원이 꺼져 있어 BAT 1·2를 켠 뒤에 불이 들어옵니다.';
+  }
+  function domeEnd() {
+    const r = domeOn;
+    domeOn = 0;
+    mem.dome = 1;
+    keep();
+    $('dome').hidden = true;
+    if (r) {
+      $('toast').hidden = true;
+      paintRings();
+    }
+  }
+  function domeDone() {
+    if (V('dome') && (domeOn || !$('dome').hidden)) domeEnd();
+  }
+  $('domex').onclick = domeEnd;
+  $('domego').onclick = () => {
+    domeEnd();
+    domeOn = 1;
+    st.panel = 'ovhd';
+    view.mine = st.step;
+    goCtl(['dome'], 1);
+    paintRings();
+    toast('노란 테두리가 DOME 스위치입니다. 눌러 보세요. DIM은 어둡게, BRT는 밝게 켜집니다.');
+  };
   let toastT;
   function toast(m) {
     const t = $('toast');
@@ -1172,7 +1227,7 @@
           )
           .join('')}</div>`;
       } else
-        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}">`;
+        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}"><h3>화질</h3><div class="row">${[['auto', mem.q === 'auto' ? `자동(지금 ${QLT[QN].n})` : '자동'], ...Object.entries(QLT).map(([k, q]) => [k, q.n])].map(([k, n]) => `<button class="chip" data-ql="${k}" aria-pressed="${mem.q === k}">${n}</button>`).join('')}</div><p class="cap">느리거나 기기가 뜨거우면 낮음을 고르세요.</p><h3>움직임</h3><div class="row"><button class="chip" data-go="mv" aria-pressed="${!!mem.mv}">활주·접지 흔들림 ${mem.mv ? '켜짐' : '꺼짐'}</button></div>`;
     } else {
       if (!$('q')) {
         B.innerHTML = `<label class="cap" for="q">이름, 약어, 기능으로 찾기</label><input id="q" type="search" autocomplete="off" placeholder="예: APU, 연료, 방빙, MASTER"><div id="rs"></div>`;
@@ -1403,6 +1458,16 @@
       SND.voice = mem.voice = !SND.voice;
       keep();
       render();
+    } else if (D.go === 'mv') {
+      mem.mv = !mem.mv;
+      keep();
+      need = true;
+      render();
+    } else if (D.ql) {
+      mem.q = D.ql;
+      keep();
+      quality();
+      render();
     } else if (D.rud !== undefined) rudCmd(+D.rud);
     else if (D.fctl) {
       S.sd = 'F/CTL';
@@ -1600,6 +1665,7 @@
     keep();
     setTime(t);
     envUI();
+    domeTip();
   };
   if (!TODN[mem.tod]) mem.tod = 'day';
   envUI();
@@ -2250,7 +2316,124 @@
     rt = 0,
     live = false,
     slow = 0.02,
+    slowN = 0,
+    upN = 0;
+  /* ── 화질 ── 고른 단계를 그대로 쓰고, 자동이면 몇 장을 그려 걸린 시간으로 고른다 */
+  function quality() {
+    slowN = upN = 0;
+    slow = 0.02;
+    if (mem.q !== 'auto' && QLT[mem.q]) {
+      setQuality(mem.q);
+      return size();
+    }
+    setQuality('mid');
+    size();
+    const g = gl.getContext(),
+      px = new Uint8Array(4),
+      T = [];
+    cam3.updateProjectionMatrix();
+    cam3.updateMatrixWorld();
+    for (let i = 0; i < 8; i++) {
+      const t = performance.now();
+      renderWorld();
+      cabinSun();
+      gl.render(scene, cam3);
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); // 그리기가 끝날 때까지 기다린다
+      if (i > 2) T.push(performance.now() - t);
+    }
+    const ms = T.sort((a, b) => a - b)[2];
+    if (ms < 5) setQuality('high');
+    else if (ms > 24) setQuality('low');
+    size();
+  }
+  /* 자동에서 그리는 동안 느리면 화질 단계를 내리고, 가장 낮은 단계에서도 느리면 해상도를 낮춘다.
+     오래 매끄러우면 해상도를 한 번만 되올린다 */
+  function pace(dt) {
+    if (mem.q !== 'auto' && QN !== 'low') return;
+    slow = slow * 0.96 + Math.min(0.1, dt) * 0.04;
+    slowN++;
+    const r = gl.getPixelRatio();
+    if (slowN > 60 && slow > 0.03) {
+      if (mem.q === 'auto' && QN !== 'low') {
+        setQuality(QN === 'high' ? 'mid' : 'low');
+        st.tab === 'free' && render();
+      } else if (r > 0.9) gl.setPixelRatio(Math.max(0.85, r * 0.8));
+      else return;
+    } else if (slowN > 900 && slow < 0.019 && !upN && r < Math.min(devicePixelRatio || 1, QLT[QN].pr) - 0.01) {
+      upN = 1;
+      gl.setPixelRatio(Math.min(devicePixelRatio || 1, QLT[QN].pr, r * 1.25));
+    } else return;
+    size();
     slowN = 0;
+    slow = 0.02;
+  }
+  /* ── 몸으로 느끼는 움직임 ──
+     그리기 직전에 카메라에만 더하고 저장된 시점(view)은 그대로 둔다. y 위아래, z 앞뒤(m), p 끄덕임, r 기울임(라디안) */
+  const shk = {
+    on: 0,
+    y: 0,
+    z: 0,
+    p: 0,
+    r: 0,
+    g: 0,
+    a: 0,
+    d: 0,
+    alt: 0,
+    hit: 9,
+    amp: 0,
+    pos: v3(0, 0, 0),
+    q: new X3.Quaternion(),
+  };
+  const shE = new X3.Euler(),
+    shQ = new X3.Quaternion(),
+    shV = v3(0, 0, 0);
+  function unshake() {
+    if (!shk.on) return;
+    cam3.position.copy(shk.pos);
+    cam3.quaternion.copy(shk.q);
+    shk.on = 0;
+  }
+  function shake(dt) {
+    const f = S.fl,
+      k = shk;
+    k.on = 0;
+    if (!mem.mv || away() || sim.ff) return ((k.g = f.gs || 0), (k.alt = f.alt || 0), (k.a = 0), (k.hit = 9));
+    const gs = f.gs || 0,
+      gnd = !(f.alt > 0);
+    if (!sim.pause && dt > 0) {
+      // 쏠림: 속도가 변하는 만큼. 자리가 갑자기 바뀐 것(절차 시작)은 거른다
+      let a = (gs - k.g) / dt;
+      if (Math.abs(a) > 40) a = 0;
+      a = clampv(a, -4, 4) * (gnd ? 1 : 0.4);
+      k.a += (a - k.a) * Math.min(1, dt * 2.5);
+      if (k.alt > 0 && gnd && gs > 30) ((k.hit = 0), (k.amp = clampv((f.td || 150) / 200, 0.5, 1.4)));
+      k.hit += dt;
+      k.g = gs;
+      k.alt = f.alt || 0;
+      k.d += gs * dt;
+      // 이음매(7.5m)를 밟을 때의 덜컹임은 느릴 때, 빨라지면 잔떨림으로 바뀐다
+      const v = Math.min(1, gs / 65),
+        on = gnd ? Math.min(1, gs / 4) : 0,
+        sm = ((k.d / 7.5) % 1) * 7.5,
+        jt = Math.exp(-sm * 1.3) * Math.sin(sm * 3.2) * (1 - v) * 0.0011,
+        t = clk() / 1000,
+        nz = (Math.sin(t * 61) + Math.sin(t * 43.7 + 1) + Math.sin(t * 27.1 + 2)) / 3,
+        ht = k.hit < 1.5 ? Math.exp(-k.hit * 4.5) * Math.sin(k.hit * 17) * k.amp : 0;
+      k.y = on * (jt + nz * v * 0.0011) - ht * 0.011;
+      k.r = on * v * Math.sin(t * 19.3) * 0.0007;
+      k.p = k.a * 0.0022 + on * nz * v * 0.0005 - ht * 0.009;
+      k.z = k.a * 0.0035;
+    }
+    // 패널에 바짝 붙었을 때는 글자를 읽고 누를 수 있게 줄인다
+    const s = view.mode === 'panel' ? 0.3 : 1;
+    if (Math.abs(k.y) + Math.abs(k.z) + Math.abs(k.p) + Math.abs(k.r) < 2e-5) return;
+    k.pos.copy(cam3.position);
+    k.q.copy(cam3.quaternion);
+    k.on = 1;
+    cam3.position.add(shV.set(0, k.y * s, k.z * s));
+    cam3.quaternion.premultiply(shQ.setFromEuler(shE.set(k.p * s, 0, k.r * s)));
+    if (!sim.pause) need = true;
+  }
   let ambT = 0;
   function frame(t) {
     requestAnimationFrame(frame);
@@ -2335,16 +2518,8 @@
       ringT.value = t / 1000;
       need = true;
     }
-    // 계속 그리는 동안 느리면 해상도를 한 단계씩 낮춘다
-    if (need && !document.hidden) {
-      slow = slow * 0.96 + Math.min(0.1, dt) * 0.04;
-      if (++slowN > 60 && slow > 0.03 && gl.getPixelRatio() > 0.9) {
-        gl.setPixelRatio(Math.max(0.85, gl.getPixelRatio() * 0.8));
-        size();
-        slowN = 0;
-        slow = 0.02;
-      }
-    }
+    shake(dt);
+    if (need && !document.hidden) pace(dt);
     if (need) {
       cam3.updateProjectionMatrix();
       cam3.updateMatrixWorld();
@@ -2380,7 +2555,6 @@
       setTab('find');
       return;
     }
-    gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     gl.autoClear = false;
     await say('글자체를 불러오는 중');
     await Promise.race([
@@ -2403,6 +2577,10 @@
     const p = pose(view);
     cam3.position.copy(p.pos);
     cam3.quaternion.copy(p.q);
+    cam3.fov = p.fov;
+    await say('화질을 맞추는 중');
+    quality();
+    domeTip();
     fold(mem.fold);
     goLook();
     fly = null;
@@ -2438,6 +2616,8 @@
       skip,
       procTick,
       mem,
+      shk,
+      quality,
     };
   }
   boot();

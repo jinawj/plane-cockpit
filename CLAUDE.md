@@ -6,7 +6,7 @@
 
 - `npm run dev`: 개발 서버(http://localhost:5173, 휴대폰 접속 주소도 출력)
 - `npm run check`: 패널 정의 검사(중복 id, 겹침, 구역 이탈, 절차가 가리키는 장치). 1초 안에 끝난다
-- `npm test`: check + 여덟 절차 완주 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여덟 개로 동시에 돌려 1분쯤. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
+- `npm test`: check + 여덟 절차 완주 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여러 개로 동시에 돌려 2분쯤. `ONLY=11 node test/smoke.mjs`처럼 묶음 하나만 돌릴 수도 있다. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
 - `node scripts/airports.mjs`: `data/`의 지도 자료로 `public/js/airports.js` 다시 만들기
 - `npm run unverified`: `docs/UNVERIFIED.md` 다시 만들기
 - `npm run format`
@@ -49,6 +49,9 @@
 - 노브, 토글, 레버는 `buildMover`가 만든 별도 모양이고 `movers[id]()`가 위치를 맞춘다. 추력레버·트림·플랩 둘레의 볼록한 면은 높이 함수(`hump`, `humpT`, `humpF`)를 레버와 함께 쓴다. 추력레버는 1도가 2mm(`SLIDE.thr`)이고 `pedADeco`의 눈금도 같은 비율이라 함께 고친다.
 - 패널 바탕(판, 선, 글자, 나사)은 `scene.js`의 `DECO[패널 id]`가 그린다. 페데스탈은 `pedKit`, `pedFDeco`, `pedADeco`, 외곽은 `PEDR`과 `rectsPlate`, 메인 패널은 `mainDeco`와 `mainPlate`다. 장치를 옮기면 바탕의 글자와 선도 함께 옮긴다.
 - 조종석의 작은 광원은 `LS` 표에 있고 `lsSet(이름, 세기)`로 켠다. 세기는 `setLamps`가 밝기 노브와 전원을 보고 정한다. 밤에만 색이 바뀌는 광원은 `LSN` 표에 밤 색을 적는다(낮 화면은 그대로). `Mt`로 만든 재질은 `setLight`가 밝기를 덮어쓰므로, 스위치를 따라 빛나야 하면 `glow`에서 뺀다.
+- **화질 단계**는 `scene.js`의 `QLT` 표 하나로 정한다(해상도 상한, 그림자 크기, 반사, 바깥 밀도). `setQuality(단계)`가 적용하고 `app.js`의 `quality()`가 설정(`mem.q`)이나 첫 몇 장의 시간으로 고른다. 재질 효과는 셰이더의 `SH.uFx`(0 낮음, 1 보통, 2 높음)로 켜고 끈다. 무거운 효과를 더할 때는 낮음에서 빠지게 한다. 노브 밑 그림자는 `contacts`.
+- **몸으로 느끼는 움직임**은 `app.js`의 `shake()`가 그리기 직전에 `cam3`에만 더한다. `view`에는 넣지 않는다. 설정은 `mem.mv`.
+- 밤을 고르면 `domeTip()`이 DOME 스위치를 한 번만 알려 준다(`mem.dome`).
 - 밤에는 패널 캔버스의 밝은 글자와 선이 주황으로 빛난다. 빛나면 안 되는 부분(종이, 금속)은 어둡게 칠한다.
 - 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다.
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.

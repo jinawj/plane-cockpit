@@ -2748,6 +2748,7 @@ const LSN = {
 const LK = Object.keys(LS),
   SH = {
     uDay: { value: 1 },
+    uFx: { value: 1 }, // 재질 단계(QLT의 fx): 0 그대로, 1 창 반사, 2 광원의 반짝임과 칠 알갱이까지
     uSky: { value: new X3.Color('#ffffff') },
     uNk: { value: new X3.Vector3() }, // 밤에 창으로 들어오는 옅은 빛
     uLp: { value: LK.map((k) => new X3.Vector4(...LS[k].slice(0, 4))) },
@@ -2777,7 +2778,10 @@ function backlit(m, id, pal) {
     o.uniforms.uPal = { value: pal };
     o.uniforms.uInk = { value: new X3.Vector3(1, ...(/^(ovhd|aft|glare)/.test(id) ? [0.6, 0.15] : [0.52, 0.08])) };
     o.fragmentShader = o.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uInt, uAnn, uNt, uPal; uniform vec3 uInk; vec3 blt=vec3(0.);')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uInt, uAnn, uNt, uPal; uniform vec3 uInk; vec3 blt=vec3(0.);',
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `vec3 em=texture2D(emissiveMap,vUv).rgb;
@@ -2813,7 +2817,8 @@ function shade(m, k = 1) {
       .replace(
         '#include <common>',
         `#include <common>
-varying vec2 vLt; uniform float uDay; uniform vec3 uSky, uNk; varying vec3 vWp, vWn;
+varying vec2 vLt; uniform float uDay, uFx; uniform vec3 uSky, uNk;
+float gh(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); } varying vec3 vWp, vWn;
 uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}];`,
       )
       .replace(
@@ -2822,7 +2827,8 @@ uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}
         vec3 bk=mix(vec3(.45+.65*ao), vec3(.3,.3,.32)+.34*ao+uSky*.85*wl, uDay);
         bk=mix(vec3(1.),bk,${k.toFixed(2)}*step(.0001,vLt.x+vLt.y));
         reflectedLight.indirectDiffuse*=bk; totalEmissiveRadiance*=bk;
-        vec3 wn=normalize(vWn)*(gl_FrontFacing?1.:-1.), sm=vec3(0.);
+        vec3 wn=normalize(vWn)*(gl_FrontFacing?1.:-1.), sm=vec3(0.), sp=vec3(0.);
+        vec3 ve=normalize(cameraPosition-vWp); float rg=roughnessFactor, ex=mix(140.,10.,rg);
         for(int i=0;i<${LK.length};i++){
           vec3 L=uLp[i].xyz-vWp; float d2=dot(L,L), q=1.-d2/(uLp[i].w*uLp[i].w);
           if(q<=0.) continue;
@@ -2830,6 +2836,7 @@ uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}
           float a=q*q/(.35+d2*6.)*max(0.,dot(wn,L)*.85+.15);
           if(uLd[i].w>-1.) a*=smoothstep(uLd[i].w,uLd[i].w+.06,dot(-L,uLd[i].xyz));
           sm+=uLc[i]*a;
+          if(uFx>1.5) sp+=uLc[i]*a*pow(max(0.,dot(wn,normalize(L+ve))),ex)*(ex+8.)*.05;
         }
         // 밤의 윤곽: 앞창과 옆창 쪽을 향한 면만 옅게 받는다
         if(uDay<.5){
@@ -2837,7 +2844,24 @@ uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}
           float a2=dot(A,A), b2=dot(B,B);
           sm+=uNk*wl*wl*(max(0.,dot(wn,A*inversesqrt(a2+1e-4)))/(.5+a2*2.2)+.6*max(0.,dot(wn,B*inversesqrt(b2+1e-4)))/(.5+b2*3.));
         }
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*sm*(1.-.6*vLt.y);`,
+        float gr=1.;
+        if(uFx>.5){
+          // 반사: 되비친 시선이 옆 창이나 앞창 자리에 닿으면 하늘빛, 아니면 어두운 실내. 거칠수록 창 모양이 번진다
+          vec3 F0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor), rr=reflect(-ve,wn);
+          vec3 F=F0+(max(vec3(1.-rg),F0)-F0)*pow(1.-clamp(dot(wn,ve),0.,1.),5.);
+          float bl=.06+rg*.55, sx=rr.x<0.?-1.:1., t1=(sx*1.05-vWp.x)/(abs(rr.x)<.001?.001*sx:rr.x), t2=(-1.05-vWp.z)/min(rr.z,-.001);
+          vec3 h1=vWp+rr*t1, h2=vWp+rr*t2;
+          float w1=smoothstep(1.15-bl,1.15+bl,h1.y)*(1.-smoothstep(1.55-bl,1.55+bl,h1.y))*smoothstep(-.95-bl,-.95+bl,h1.z)*(1.-smoothstep(.45-bl,.45+bl,h1.z));
+          float w2=step(rr.z,-.001)*smoothstep(1.24-bl,1.24+bl,h2.y)*(1.-smoothstep(1.62-bl,1.62+bl,h2.y))*(1.-smoothstep(.95-bl,.95+bl,abs(h2.x)));
+          float oc=(1.-.8*vLt.y)*(1.-.55*vLt.x);
+          reflectedLight.indirectSpecular+=F*oc*(uSky*uDay*(max(w1,w2)*1.5+.14+.1*rr.y)+sp);
+          if(uFx>1.5){ // 가까이 보면 칠의 고운 알갱이가 보인다
+            vec3 gp=vWp*1400.; float gf=1.-smoothstep(.35,1.,max(fwidth(gp.x),max(fwidth(gp.y),fwidth(gp.z))));
+            if(gf>0.) gr+=(gh(floor(gp))-.5)*.09*gf;
+          }
+        }
+        reflectedLight.indirectDiffuse*=gr;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*sm*(1.-.6*vLt.y)*gr;`,
       );
   };
   m.customProgramCacheKey = () => 'ck' + k;
@@ -3102,7 +3126,69 @@ const mesh = (g, m, x = 0, y = 0, z = 0) => {
   a.position.set(x, y, z);
   return a;
 };
-const Bx = (w, h, d, m, x, y, z) => mesh(new X3.BoxGeometry(w, h, d), m, x, y, z),
+/* 모서리를 살짝 깎은 상자. 깎인 면이 빛을 받아 각진 물체가 장난감처럼 보이지 않는다 */
+function chamfer(w, h, d) {
+  const k = Math.min(0.0012, Math.min(w, h, d) * 0.14);
+  if (k < 0.0003) return new X3.BoxGeometry(w, h, d);
+  const H = [w / 2, h / 2, d / 2],
+    pos = [],
+    nor = [],
+    uv = [],
+    sg = [-1, 1],
+    // 꼭짓점 (부호 셋)에서 f축 면에 놓인 점
+    at = (s, f) => s.map((e, i) => e * (H[i] - (i === f ? 0 : k))),
+    put = (L, n) => {
+      const l = Math.hypot(...n),
+        [a, b, c] = L,
+        u = b.map((e, i) => e - a[i]),
+        v = c.map((e, i) => e - a[i]),
+        cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) L = [...L].reverse();
+      for (let i = 1; i < L.length - 1; i++)
+        for (const p of [L[0], L[i], L[i + 1]]) {
+          pos.push(...p);
+          nor.push(n[0] / l, n[1] / l, n[2] / l);
+          uv.push(p[0] / w + 0.5, p[1] / h + 0.5);
+        }
+    },
+    mk = (o) => [0, 1, 2].map((i) => o[i] || 0);
+  for (let f = 0; f < 3; f++) {
+    const a = (f + 1) % 3,
+      b = (f + 2) % 3;
+    for (const s of sg) {
+      put(
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([p, q]) => at(mk({ [f]: s, [a]: p, [b]: q }), f)),
+        mk({ [f]: s }),
+      );
+      // f축과 a축 면 사이의 모서리
+      for (const t of sg) {
+        const e = [-1, 1].map((q) => mk({ [f]: s, [a]: t, [b]: q }));
+        put([at(e[0], f), at(e[1], f), at(e[1], a), at(e[0], a)], mk({ [f]: s, [a]: t }));
+      }
+    }
+  }
+  for (const x of sg)
+    for (const y of sg)
+      for (const z of sg)
+        put(
+          [0, 1, 2].map((f) => at([x, y, z], f)),
+          [x, y, z],
+        );
+  const g = new X3.BufferGeometry();
+  for (const [n, q, c] of [
+    ['position', pos, 3],
+    ['normal', nor, 3],
+    ['uv', uv, 2],
+  ])
+    g.setAttribute(n, new X3.Float32BufferAttribute(q, c));
+  return g;
+}
+const Bx = (w, h, d, m, x, y, z) => mesh(chamfer(w, h, d), m, x, y, z),
   Cy = (r1, r2, h, m, x, y, z, n = 20) => mesh(new X3.CylinderGeometry(r1, r2, h, n), m, x, y, z);
 /* 글자를 새긴 작은 판 */
 function plate(w, h, lines, bg, fg, z = 1) {
@@ -4064,6 +4150,7 @@ function setLamps(nt, pw, dm) {
     lamps.fl.emissiveIntensity = 0.04 + fl * 1.1 * nt;
     lamps.fl.emissive.set('#dbe9ff').lerp(new X3.Color('#ff9a45'), nt);
   }
+  if (contact.m) contact.m.opacity = 0.5 - 0.35 * nt; // 밤에는 글자 둘레의 불빛을 가리지 않게 옅게
   lamps.ceil && (lamps.ceil.emissiveIntensity = 0.03 + [0, 0.4, 1][dm] * (0.4 + 0.6 * nt));
 }
 /* 햇빛 방향을 비행기 안 기준으로 바꾼다. 방향이 바뀌었을 때만 그림자를 다시 그린다 */
@@ -4077,7 +4164,7 @@ function cabinSun() {
     SH.uNk.value.set(0.62 - 0.5 * h, 0.58 - 0.4 * h, 0.58 - 0.27 * h);
   }
   sunV.copy(LU.uSun.value).applyQuaternion(sunQ.setFromRotationMatrix(acM).invert());
-  const k = [sunV.x, sunV.y, sunV.z].map((q) => q.toFixed(2)).join() + lamps.sun.intensity;
+  const k = [sunV.x, sunV.y, sunV.z].map((q) => Math.round(q * QLT[QN].sq)).join() + lamps.sun.intensity;
   if (k === sunK && !movedK) return;
   sunK = k;
   movedK = 0;
@@ -4219,6 +4306,7 @@ function buildScene() {
         });
         grp.add(q);
       }
+    contacts(p, grp);
     if (p.id === 'pedA') pedExtra(p, grp, mat, fh);
     for (const c of p.cs) {
       if (c.t === 'knob' || c.t === 'tog' || c.t === 'lev') buildMover(p, c, grp);
@@ -4250,6 +4338,81 @@ function buildScene() {
   shell();
   readLamps();
   bakeLight();
+}
+/* 노브와 스위치 밑동의 접촉 그림자. 패널마다 판 위에 얹은 얇은 얼룩을 한 장으로 합쳐 그린다 */
+const contact = { m: null, L: [] };
+function contacts(p, grp) {
+  if (/^(con|rud)/.test(p.id)) return;
+  if (!contact.m) {
+    const t = pattern(64, 64, (c) => {
+      const r = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, 'rgba(0,0,0,1)');
+      r.addColorStop(0.62, 'rgba(0,0,0,.85)');
+      r.addColorStop(0.8, 'rgba(0,0,0,.3)');
+      r.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = r;
+      c.fillRect(0, 0, 64, 64);
+    });
+    contact.m = new X3.MeshBasicMaterial({
+      map: t,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+  }
+  const pos = [],
+    uv = [];
+  for (const c of p.cs) {
+    if (!/^(knob|tog)$/.test(c.t) || c.w > 60) continue;
+    const r = ((c.t === 'tog' ? Math.min(c.w, c.h) * 0.45 : Math.min(c.w, c.h) / 2) * 1.42) / 1000,
+      x = (c.x - p.w / 2) / 1000,
+      y = (p.h / 2 - c.y) / 1000 - r * 0.08;
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      pos.push(x + a * r, y + b * r, 0.0003);
+      uv.push((a + 1) / 2, (b + 1) / 2);
+    }
+  }
+  if (!pos.length) return;
+  const g = new X3.BufferGeometry();
+  g.setAttribute('position', new X3.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new X3.Float32BufferAttribute(uv, 2));
+  const o = mesh(g, contact.m);
+  grp.add(o);
+  contact.L.push(o);
+}
+/* ── 화질 단계 ──
+   pr 해상도 상한, fx 재질 단계(SH.uFx), sh 조종석 그림자, wsh 바깥 그림자, sq 햇빛이 이만큼 움직이면 그림자를 다시 그림,
+   tree 나무, cloud 구름의 비율. 0은 기기 크기에 맞춘 원래 값 */
+const QLT = {
+  low: { n: '낮음', pr: 1.25, fx: 0, sh: 1024, wsh: 1024, sq: 25, tree: 0.4, cloud: 0.4 },
+  mid: { n: '보통', pr: 2, fx: 1, sh: 0, wsh: 0, sq: 100, tree: 1, cloud: 1 },
+  high: { n: '높음', pr: 2.5, fx: 2, sh: 4096, wsh: 2048, sq: 100, tree: 1, cloud: 1 },
+};
+let QN = 'mid';
+function setQuality(k) {
+  QN = QLT[k] ? k : 'mid';
+  const q = QLT[QN],
+    sz = Math.min(q.sh || (Math.min(innerWidth, innerHeight) < 600 ? 1024 : 2048), gl.capabilities.maxTextureSize),
+    s = lamps.sun.shadow;
+  SH.uFx.value = q.fx;
+  contact.L.forEach((o) => (o.visible = q.fx > 0));
+  if (s.mapSize.x !== sz) {
+    s.mapSize.set(sz, sz);
+    if (s.map) (s.map.dispose(), (s.map = null));
+  }
+  sunK = '';
+  worldQuality(q);
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr));
+  need = true;
 }
 /* 계기 화면 재질. 그림은 유리보다 3mm 안쪽에 있어 보는 각도에 따라 살짝 밀리고,
    밝은 획은 둘레로 번지며, 유리 겉면에는 옆 창의 하늘이 흐리게 비친다 */
@@ -5087,7 +5250,10 @@ function shell() {
   // 글레어실드 밑에 박힌 조명 띠
   const flm = (lamps.fl = Mt('#dfe9f5', 0.4, 0, 0.04));
   flm.emissive.set('#dbe9ff');
-  glow.splice(glow.findIndex((m) => m.uuid === flm.uuid), 1);
+  glow.splice(
+    glow.findIndex((m) => m.uuid === flm.uuid),
+    1,
+  );
   for (const q of [-1, 1]) {
     const x = q * 0.55,
       zf = -0.752;
