@@ -372,6 +372,11 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
   }
   const vox = (o, text) => typeof VOX !== 'undefined' && VOX[o.who + '|' + text];
   // 곧 나올 문구를 미리 받아 둔다
+  // 처음으로 돌아갈 때: 하던 말을 끊는다
+  SND.hush = () => {
+    hush();
+    window.speechSynthesis && speechSynthesis.cancel();
+  };
   SND.pre = (who, text) => {
     const q = vox({ who }, text);
     A && SND.on && SND.voice && q && clip(q[0]);

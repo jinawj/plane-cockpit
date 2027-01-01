@@ -24,6 +24,9 @@
     fold: false,
     q: 'auto',
     mv: !calm,
+    tags: true,
+    imm: false,
+    line: true,
   };
   try {
     Object.assign(mem, JSON.parse(localStorage.getItem(KEY) || '{}'));
@@ -806,7 +809,7 @@
                 : '';
     return t ? `<p class="cap how">${t}</p>` : '';
   };
-  const TAG = (v) => `<span class="tag ${v ? '' : 'n'}">${v ? '공개 문서 확인' : '일반 지식, 미검증'}</span>`;
+  const TAG = (v) => (v ? '<span class="tag">공개 문서 확인</span>' : '');
   /* ── 무전과 자막 ── */
   let subT;
   function sub(who, en, ko, ms = 9000) {
@@ -1129,10 +1132,7 @@
     return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${HOW(c)}${b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
   }
   /* 지금 놓은 위치가 무슨 기능인지 */
-  const posHTML = (c, i) =>
-    POSD[c.id]
-      ? `<p><b>${esc(c.pos[i])}</b> ${esc(POSD[c.id][i])}</p><p class="cap how">위치별 설명은 일반 지식, 미검증입니다.</p>`
-      : '';
+  const posHTML = (c, i) => (POSD[c.id] ? `<p><b>${esc(c.pos[i])}</b> ${esc(POSD[c.id][i])}</p>` : '');
   /* 절차 중에 방금 만진 장치: 놓은 위치의 뜻과 절차가 바라는 위치 */
   function lastHTML(s) {
     if (!st.last) return '';
@@ -1184,7 +1184,7 @@
           tx =
             `<p>${esc(s.d)}</p>` +
             (s.radio && s.out
-              ? `<p class="cap how">무전 문구는 예시입니다(미검증).${s.vt ? ' 설명한 원칙은 공개 자료에서 확인했습니다.' : ''}</p>`
+              ? `<p class="cap how">무전 문구는 예시입니다.${s.vt ? ' 설명한 원칙은 공개 자료에서 확인했습니다.' : ''}</p>`
               : TAG(s.v));
         if (s.radio) h += radioHTML(s);
         if (T0.includes('stickL')) h += PAD;
@@ -1320,13 +1320,14 @@
   function mini() {
     const m = $('mini');
     let h = '';
-    if (mem.fold) {
+    // 몰입 모드에서는 카드가 없으므로 이 한 줄이 절차의 유일한 안내다
+    if (mem.imm ? mem.line : mem.fold) {
       const s = cur(),
         c = st.sel && C[st.sel],
         b = $('foot').querySelector('.p');
-      if (c) h = `<span><b>${esc(c.n)}</b>${c.pos && !c.cont ? ' ' + esc(c.pos[V(c.id)]) : ''}</span>`;
+      if (c && !mem.imm) h = `<span><b>${esc(c.n)}</b>${c.pos && !c.cont ? ' ' + esc(c.pos[V(c.id)]) : ''}</span>`;
       else if (s) h = `<span><b>${esc(s.t)}</b> ${esc(s.a)}</span>${b ? b.outerHTML : ''}`;
-      if (h) h += '<button class="b" id="unfold">설명</button>';
+      if (h && !mem.imm) h += '<button class="b" id="unfold">설명</button>';
     }
     m.hidden = !h;
     if (m.dataset.h !== h) {
@@ -1590,6 +1591,107 @@
     $('dlg').scrollTop = 0;
   };
   $('dlgx').onclick = () => $('dlg').close();
+  /* ── 화면 설정: 이름표, 몰입 모드, 전체 화면, 처음으로 ── */
+  const scrMenu = (on) => {
+    $('scr').hidden = !on;
+    $('scrb').setAttribute('aria-expanded', on);
+  };
+  $('scrb').onclick = () => scrMenu($('scr').hidden);
+  let peekT;
+  // 몰입 모드에서 버튼을 4초 동안 보여 준다. 목록을 열어 둔 동안에는 감추지 않는다
+  function peek() {
+    clearTimeout(peekT);
+    if (!mem.imm) return;
+    $('app').classList.add('peek');
+    peekT = setTimeout(() => {
+      if (['scr', 'vl', 'envl'].some((i) => !$(i).hidden)) return peek();
+      $('app').classList.remove('peek');
+    }, 4000);
+  }
+  function screenUI() {
+    const a = $('app');
+    a.classList.toggle('imm', mem.imm);
+    a.classList.toggle('oneline', mem.line);
+    if (!mem.imm) a.classList.remove('peek');
+    $('immx').hidden = !mem.imm;
+    for (const [id, on, n] of [
+      ['tagb', mem.tags, '이름표'],
+      ['immb', mem.imm, '몰입 모드'],
+      ['lineb', mem.line, '몰입 중 할 일 한 줄'],
+    ]) {
+      $(id).textContent = `${n} ${on ? '켜짐' : '꺼짐'}`;
+      $(id).setAttribute('aria-pressed', on);
+    }
+    // 아이폰 사파리처럼 전체 화면을 못 쓰는 곳에서는 단추를 감춘다
+    $('fullb').hidden = !document.fullscreenEnabled;
+    $('fullb').textContent = document.fullscreenElement ? '전체 화면 끝내기' : '전체 화면';
+    tagsVis();
+    mini();
+    need = true;
+  }
+  function immerse(on) {
+    mem.imm = on;
+    keep();
+    scrMenu(false);
+    screenUI();
+    peek();
+    if (on) toast('화면을 건드리면 버튼이 잠깐 나옵니다.');
+  }
+  $('immb').onclick = () => immerse(!mem.imm);
+  $('immx').onclick = () => immerse(false);
+  for (const [id, k] of [
+    ['tagb', 'tags'],
+    ['lineb', 'line'],
+  ])
+    $(id).onclick = () => {
+      mem[k] = !mem[k];
+      keep();
+      screenUI();
+    };
+  $('fullb').onclick = () => {
+    scrMenu(false);
+    const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    p.catch(() => toast('이 브라우저에서는 전체 화면을 켤 수 없습니다.'));
+  };
+  document.addEventListener('fullscreenchange', screenUI);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!$('scr').hidden && !$('scr').contains(e.target) && e.target.id !== 'scrb') scrMenu(false);
+      if ($('view').contains(e.target)) peek();
+    },
+    true,
+  );
+  document.addEventListener('keydown', (e) => e.key === 'Tab' && peek());
+  $('info').addEventListener('click', () => scrMenu(false));
+  $('home').onclick = () => {
+    scrMenu(false);
+    $('ask').showModal();
+  };
+  $('askno').onclick = () => $('ask').close();
+  /* 처음 연 때와 같은 출발 전 상태로. 끝낸 기록과 설정은 남긴다 */
+  function restart() {
+    $('ask').close();
+    pause(false);
+    if (sim.ff) skip(false);
+    laters.clear();
+    SND.hush?.();
+    mem.run = null;
+    keep();
+    setProc(FULL[0]);
+    reset();
+    lastATC = '';
+    Object.assign(st, { tab: 'proc', menu: 1, step: 0, full: false, sel: null, panel: null, shown: null, last: null });
+    view.mine = undefined;
+    if (away()) view.mode = 'look';
+    useAP(S.fl.ap);
+    bridge();
+    for (const id of ['sub', 'toast', 'hold']) $(id).hidden = true;
+    setTab('proc');
+    goLook();
+    after();
+  }
+  $('askyes').onclick = restart;
   /* ── 시점 버튼과 이름표 ── */
   const VW = [
     ['look', '전체'],
@@ -1686,7 +1788,7 @@
     }
   };
   function tagsVis() {
-    $('tags').hidden = view.mode !== 'look' || !!cur();
+    $('tags').hidden = !mem.tags || view.mode !== 'look' || !!cur();
   }
   const tv = v3(0, 0, 0);
   function placeTags() {
@@ -1928,8 +2030,7 @@
           pull(c.id, 1);
           flush();
           after();
-        } else if (c.id === 'gravity')
-          toast('뽑혔습니다. 비상시에 시계 방향으로 세 바퀴 돌려 바퀴를 떨어뜨립니다(미검증).');
+        } else if (c.id === 'gravity') toast('뽑혔습니다. 비상시에 시계 방향으로 세 바퀴 돌려 바퀴를 떨어뜨립니다.');
         movers[c.id]();
         need = true;
       }, 330);
@@ -2153,7 +2254,9 @@
   );
   // Esc: 어디를 보고 있든 앉아 있던 좌석으로 돌아간다. 창이 떠 있으면 그 창만 닫힌다
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || $('dlg').open || hold || e.isComposing) return;
+    if (e.key !== 'Escape' || $('dlg').open || $('ask').open || hold || e.isComposing) return;
+    if (!$('scr').hidden) return scrMenu(false);
+    if (mem.imm) return immerse(false);
     if (!$('vl').hidden) {
       vMenu(false);
       $('vt').focus();
@@ -2582,6 +2685,9 @@
     quality();
     domeTip();
     fold(mem.fold);
+    screenUI();
+    peek();
+    if (mem.imm) toast('몰입 모드입니다. 화면을 건드리면 ‘몰입 끝내기’가 나옵니다.');
     goLook();
     fly = null;
     paintRings();
