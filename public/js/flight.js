@@ -104,9 +104,18 @@ const ROUTE = {
 };
 const VS = { v1: 135, vr: 138, v2: 142, F: 155, S: 190, app: 137 };
 const thrHi = (k) => V('thr1') >= k && V('thr2') >= k;
+const sayCall = (en, who) => {
+  if (typeof SND !== 'undefined' && !sim.skip) SND.say(en, { who, now: 1, rate: 1, pitch: 0.8 });
+};
+// 동료 조종사가 불러 주는 말
 const callout = (en, ko) => {
-  S.fl.call = { en, ko, t: 3.5 };
-  if (typeof SND !== 'undefined' && !sim.skip) SND.say(en, { who: 'CALL', now: 1, rate: 1, pitch: 0.8 });
+  S.fl.call = { en, ko, by: '동료 조종사', t: 3.5 };
+  sayCall(en, 'CALL');
+};
+// 비행기가 스스로 읽어 주는 말(고도, Minimum, Retard)
+const auto = (en, ko) => {
+  S.fl.call = { en, ko, by: '비행기 음성', t: 3.5 };
+  sayCall(en, 'AIR');
 };
 /* 비행 상황 놓기. 계통 상태(스위치)는 app.js의 hot()이 먼저 맞춘다 */
 function flSet(on, ph, o) {
@@ -460,14 +469,17 @@ const FPH = {
     fly(f, dt, 0);
     f.x = 0;
     for (const [a, t, k] of [
+      [2500, 'Two thousand five hundred', '지상 2,500 ft. 전파고도계가 땅까지의 높이를 재기 시작합니다'],
       [1000, 'One thousand', '지상 1,000 ft. 이때까지 속도와 자세가 안정되어 있어야 합니다'],
       [500, 'Five hundred', '지상 500 ft'],
+      [400, 'Four hundred', '지상 400 ft'],
+      [300, 'Hundred above', '결심고도까지 100 ft 남았습니다. 밖에서 활주로를 찾습니다'],
       [200, 'Minimum', '활주로가 보이면 계속 내려갑니다. 안 보이면 다시 올라갑니다'],
       [100, 'One hundred', '지상 100 ft'],
       [50, 'Fifty', '활주로 시작점을 지납니다'],
-      [30, 'Thirty', '이제 기수를 살짝 듭니다'],
+      [40, 'Forty', '지상 40 ft'],
     ])
-      if (f.alt < a) once(f, t, () => callout(t, k));
+      if (f.alt < a) once(f, t, () => auto(t, k));
     if (f.alt < 32) {
       f.ph = 'flare';
       f.ft = 0;
@@ -478,7 +490,18 @@ const FPH = {
     f.ft += dt;
     const pull = S.stk[1] > 0.15 || V('stickL') === 2 || V('stickR') === 2;
     if (pull) f.pulled = 1;
-    if (f.alt < 20) once(f, 'rt', () => callout('Retard, retard', '추력 레버를 IDLE로 당기라는 말입니다'));
+    if (f.alt < 30) once(f, '30', () => auto('Thirty', '이제 기수를 살짝 듭니다'));
+    if (f.alt < 23) once(f, '20', () => auto('Twenty', '지상 20 ft'));
+    // 레버를 IDLE로 당길 때까지 되풀이한다. 오래 두면 사이를 벌린다
+    if (f.alt < 17) {
+      const t = clk();
+      if (!f.rtN) ((f.rtN = 1), (f.rtT = t + 1000), auto('Retard', '추력 레버를 IDLE로 당기라는 말입니다'));
+      else if (t > f.rtT && (V('thr1') > 1 || V('thr2') > 1)) {
+        f.rtN++;
+        f.rtT = t + (f.rtN < 8 ? 1000 : 3000);
+        sayCall('Retard', 'AIR');
+      }
+    }
     if (
       f.alt < 14 &&
       hold(!thrHi(2) && V('thr1') <= 1 && V('thr2') <= 1, '“RETARD” 소리가 납니다. 추력 레버를 IDLE로 당기세요')

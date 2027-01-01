@@ -1,5 +1,6 @@
 // 의존성 없는 개발 서버. npm run dev -- 4000 처럼 포트를 바꿀 수 있다
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
@@ -21,6 +22,8 @@ export function serve(port = 5173, host = '0.0.0.0') {
   const server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      // 내 컴퓨터에만 있는 녹음 목록. 없으면 빈 목록으로 답해 오류가 뜨지 않게 한다
+      if (path === '/voice/real/list.json' && !existsSync(join(ROOT, path))) return res.end('{}');
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
       if (!file.startsWith(ROOT + sep)) throw new Error('outside');
       const body = await readFile(file);

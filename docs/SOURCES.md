@@ -39,10 +39,13 @@
 
 ## 경고음과 음성
 
-- 빨간 경고는 되풀이되는 차임, 노란 주의는 한 번 울리는 차임: [FlyByWire 경고등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/glareshield/warning/). 음높이와 빠르기(980 Hz, 초당 4번)는 어림이다.
-- 안전띠 표시등: 켜면 낮은 한 음이 객실에 울리고, 문을 닫은 조종석에서는 거의 안 들린다: [FlyByWire 표시등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/signs/). [다른 글](https://airhostess.es/significado-dings-chimes-avion/)은 높은 한 음이라고 해서 음높이는 미검증이다.
-- 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다.
-
+- 빨간 경고는 되풀이되는 차임, 노란 주의는 한 번 울리는 차임: [FlyByWire 경고등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/glareshield/warning/). 음높이(1000 Hz와 3000·5000 Hz 배음)와 간격(0.24초)은 사용자가 준 [유튜브 녹음](https://www.youtube.com/watch?v=mJB_WkTVPwA)에서 잰 값이다. 공식 수치로 확인한 것은 아니다.
+- 안전띠 표시등: 켜면 낮은 한 음이 객실에 울리고, 문을 닫은 조종석에서는 거의 안 들린다: [FlyByWire 표시등 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/ovhd/signs/). [다른 글](https://airhostess.es/significado-dings-chimes-avion/)은 높은 한 음이라고 해서 음높이는 미검증이다. 지금 높이(486 Hz)는 사용자 영상에서 쟀다.
+- 비행기가 고도를 읽어 준다(1000, 500, 100, 50, 그 아래 10 ft마다)와 Retard: [FlyByWire 자동착륙 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-advanced-guides/flight-guidance/autoland/). 실제로 부르는 고도는 항공사가 고른다고 하며(검색 결과에서만 봤고 원문은 열지 않았다), 2500, 400, Hundred above와 Retard를 20 ft 근처에서 시작하는 것은 미검증이다.
+- V1은 동료 조종사가 부르게 했다. A320에 자동 V1 호출이 없다는 말은 포럼 글에서만 봐서 미검증이다.
+- 자동조종 해제음(830 Hz 떨림 세 번)은 녹음에서 쟀지만 그 소리가 해제음이라는 것은 추정이다.
+- 스위치와 레버 소리의 높이와 길이는 사용자 영상에서 쟀다. 음원은 넣지 않았다.
+- 무전과 호출 음성: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)(Apache 2.0)으로 만들었다. 실제 녹음이 아니다. 비행기 음성은 높이를 사용자 녹음(약 115 Hz)에 맞추고 스피커처럼 가공했다.
 - 엔진 화재 때 되풀이 차임이 울리고 MASTER WARN이나 화재 버튼으로 끈다: [NASA 자료](https://hsi.arc.nasa.gov/flightcognition/download/appendix/A320/4_A320%20EngineFailureFire%20.pdf). 음높이와 간격은 없다. 화장실 연기 경고음(392 Hz)은 다른 소리다: [BEA 부록](https://bea.aero/fileadmin/documents/etudes/feucockpitEN/8.Appendix_Lavatory.pdf).
 
 ## 화면과 조명
@@ -55,7 +58,7 @@
 
 ## 찾지 못한 것
 
-- 화재 경고음의 음높이와 간격, 조명 노브를 돌릴 때의 소리
+- 화재 경고음의 공식 음높이와 간격, 조명 노브를 돌릴 때의 소리
 
 - 좌석벨트·금연 표시등 객실 신호음의 정확한 음높이
 - 자동조종 중에 스틱이 중립에 머무는 것과 페달의 움직임: 검색 결과에서 발췌만 봤고 원문은 열지 않았다

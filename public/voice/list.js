@@ -144,10 +144,6 @@ const VOX = {
     "08b9a089ed.aac",
     1
   ],
-  "CALL|Retard, retard": [
-    "4696169a4f.aac",
-    1.2
-  ],
   "CALL|Spoilers, reverse green, decel": [
     "ef5571e3c1.aac",
     1.6
@@ -156,28 +152,52 @@ const VOX = {
     "4bcc4c3f14.aac",
     0.9
   ],
-  "CALL|One thousand": [
-    "158a3386c7.aac",
+  "AIR|Twenty": [
+    "e5d9b80615.aac",
+    0.6
+  ],
+  "AIR|Retard": [
+    "fbb03d0952.aac",
+    0.8
+  ],
+  "AIR|Two thousand five hundred": [
+    "82b3144ad6.aac",
+    1.4
+  ],
+  "AIR|One thousand": [
+    "96181c01e4.aac",
     0.9
   ],
-  "CALL|Five hundred": [
-    "791536cede.aac",
-    0.8
+  "AIR|Five hundred": [
+    "51c0736bd1.aac",
+    0.9
   ],
-  "CALL|Minimum": [
-    "8b08068eca.aac",
-    0.7
+  "AIR|Four hundred": [
+    "8c513c15ea.aac",
+    0.9
   ],
-  "CALL|One hundred": [
-    "55ed0bf9ff.aac",
-    0.8
+  "AIR|Hundred above": [
+    "71eecec18d.aac",
+    0.9
   ],
-  "CALL|Fifty": [
-    "116eb7cb43.aac",
+  "AIR|Minimum": [
+    "76dc3ffc8d.aac",
     0.6
   ],
-  "CALL|Thirty": [
-    "aac6954f29.aac",
+  "AIR|One hundred": [
+    "b79d57ae28.aac",
+    0.8
+  ],
+  "AIR|Fifty": [
+    "d33e0d8dd9.aac",
+    0.5
+  ],
+  "AIR|Forty": [
+    "87b8c42908.aac",
     0.6
+  ],
+  "AIR|Thirty": [
+    "d7069fda01.aac",
+    0.5
   ]
 };

@@ -10,8 +10,9 @@ export function voiceLines() {
     }
   const f = readFileSync(new URL('../public/js/flight.js', import.meta.url), 'utf8');
   for (const m of f.matchAll(/callout\('([^']+)'/g)) add('CALL', m[1]);
+  for (const m of f.matchAll(/auto\('([^']+)'/g)) add('AIR', m[1]);
   // 고도 호출 목록: [[높이, '영어', '뜻'], …]
-  for (const m of f.matchAll(/\[\d+, '([A-Z][^']*)', '[^']*[가-힣]/g)) add('CALL', m[1]);
+  for (const m of f.matchAll(/\[\d+, '([A-Z][^']*)', '[^']*[가-힣]/g)) add('AIR', m[1]);
   return [...out.values()];
 }
 if (process.argv[1]?.endsWith('voice-lines.mjs')) console.log(JSON.stringify(voiceLines(), null, 1));

@@ -2,10 +2,11 @@
    빈 폴더에서 `npm i kokoro-js`를 한 뒤: node scripts/voices.mjs <그 폴더>
    크롬(환경 변수 CHROME)으로 AAC로 줄여 public/voice에 넣고 목록 list.js를 만든다. 이미 있는 문구는 건너뛴다 */
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { aac, secs } from './aac.mjs';
 import { voiceLines } from './voice-lines.mjs';
 
 const dir = process.argv[2];
@@ -24,7 +25,44 @@ const WHO = {
   '출발 관제': ['af_sarah', 1.12],
   '접근 관제': ['bm_fable', 1.12],
   CALL: ['am_puck', 1.1],
+  // 비행기 음성: 높낮이가 가장 고른 목소리를 고르고, 아래 TUNE과 tin()으로 더 또렷하고 기계답게 만든다
+  AIR: ['am_onyx', 1.08],
 };
+// 빨리 틀어 목소리 높이를 올린다. 사용자 녹음에서 잰 목소리(약 115Hz)에 맞춘 값
+const TUNE = { AIR: 1.17 };
+// 비행기 스피커처럼: 낮은 소리를 덜고, 3kHz 둘레를 세우고, 크기를 고르게 눌러 잔떨림을 없앤다
+function tin(x, sr) {
+  const bq = (type, f, q, db = 0) => {
+    const w = (2 * Math.PI * f) / sr,
+      c = Math.cos(w),
+      al = Math.sin(w) / (2 * q),
+      A = 10 ** (db / 40);
+    const [b0, b1, b2, a0, a1, a2] = {
+      hp: [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al],
+      lp: [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al],
+      pk: [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A],
+    }[type];
+    let x1 = 0,
+      x2 = 0,
+      y1 = 0,
+      y2 = 0;
+    x = x.map((v) => {
+      const y = (b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+      ((x2 = x1), (x1 = v), (y2 = y1), (y1 = y));
+      return y;
+    });
+  };
+  bq('hp', 180, 0.7);
+  bq('pk', 2700, 0.9, 7);
+  bq('lp', 5200, 0.7);
+  const mx = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  let e = 0;
+  return x.map((v) => {
+    const a = Math.abs(v) / mx;
+    e += (a - e) * (a > e ? 0.02 : 0.0012);
+    return (v / mx) * Math.max(e, 0.06) ** -0.45;
+  });
+}
 // 화면 글을 소리 나는 대로
 const speak = (t) =>
   t
@@ -34,7 +72,7 @@ const speak = (t) =>
     .replace(/\bILS\b/g, 'I L S')
     .replace(/^V 1$/, 'V one!')
     .replace(/decel/, 'dee-sell')
-    .replace(/^Retard, retard$/, 'Ree-tard. Ree-tard.')
+    .replace(/^Retard$/, 'Ree-tard.')
     .replace(/([a-z])$/, '$1.');
 const lines = voiceLines().map(([who, en]) => {
   const [v, sp] = WHO[who],
@@ -68,6 +106,16 @@ if (todo.length) {
     while (s < e && Math.abs(x[s]) < 0.012) s++;
     while (e > s && Math.abs(x[e]) < 0.012) e--;
     x = x.slice(Math.max(0, s - 700), Math.min(x.length, e + 2400));
+    const up = TUNE[l.who];
+    if (up) {
+      const z = new Float32Array(Math.floor((x.length - 1) / up));
+      for (let j = 0; j < z.length; j++) {
+        const t = j * up,
+          q = Math.floor(t);
+        z[j] = x[q] + (x[q + 1] - x[q]) * (t - q);
+      }
+      x = tin(z, a.sampling_rate);
+    }
     const rms = Math.sqrt(x.reduce((q, y) => q + y * y, 0) / x.length),
       k = 0.13 / rms;
     x = x.map((y) => Math.tanh(y * k * 1.1));
@@ -78,61 +126,24 @@ if (todo.length) {
       y[j * 2] = x[j];
       y[j * 2 + 1] = (x[j] + (x[j + 1] ?? 0)) / 2;
     }
-    const out = await p.evaluate(
-      async ([s64, sr]) => {
-        const f = new Float32Array(Uint8Array.from(atob(s64), (c) => c.charCodeAt(0)).buffer),
-          parts = [];
-        const E = new AudioEncoder({
-          output: (c) => {
-            const u = new Uint8Array(c.byteLength);
-            c.copyTo(u);
-            parts.push(...u);
-          },
-          error: (e) => console.error(e),
-        });
-        E.configure({
-          codec: 'mp4a.40.2',
-          sampleRate: sr,
-          numberOfChannels: 1,
-          bitrate: 96000,
-          aac: { format: 'adts' },
-        });
-        E.encode(
-          new AudioData({
-            format: 'f32',
-            sampleRate: sr,
-            numberOfFrames: f.length,
-            numberOfChannels: 1,
-            timestamp: 0,
-            data: f,
-          }),
-        );
-        await E.flush();
-        return parts;
-      },
-      [Buffer.from(y.buffer).toString('base64'), sr],
-    );
-    if (out.length < 500) throw new Error('줄이기 실패: ' + l.en);
-    writeFileSync(new URL(l.f, OUT), Buffer.from(out));
+    const out = await aac(p, y, sr);
+    writeFileSync(new URL(l.f, OUT), out);
     console.log(
       `${i + 1}/${todo.length} ${(x.length / a.sampling_rate).toFixed(1)}초 ${(out.length / 1024) | 0}KB ${l.v} ${l.say}`,
     );
   }
   await b.close();
 }
-// 길이(초): AAC 조각 하나가 1024표본
-const secs = (f) => {
-  const b = readFileSync(new URL(f, OUT));
-  let n = 0;
-  for (let i = 0; i + 7 < b.length; n++) i += ((b[i + 3] & 3) << 11) | (b[i + 4] << 3) | (b[i + 5] >> 5);
-  return +((n * 1024) / 48000).toFixed(1);
-};
 const keep = new Set(lines.map((l) => l.f));
 for (const f of readdirSync(OUT)) if (f.endsWith('.aac') && !keep.has(f)) rmSync(new URL(f, OUT));
 writeFileSync(
   new URL('list.js', OUT),
   '/* scripts/voices.mjs가 만든 목록: 말하는 쪽|문구 → [파일, 길이(초)] */\nconst VOX = ' +
-    JSON.stringify(Object.fromEntries(lines.map((l) => [l.who + '|' + l.en, [l.f, secs(l.f)]])), null, 2) +
+    JSON.stringify(
+      Object.fromEntries(lines.map((l) => [l.who + '|' + l.en, [l.f, secs(new URL(l.f, OUT))]])),
+      null,
+      2,
+    ) +
     ';\n',
 );
 console.log('끝', lines.length);

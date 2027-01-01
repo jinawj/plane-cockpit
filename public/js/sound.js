@@ -1,9 +1,10 @@
-/* 소리: 녹음 파일 없이 웹 오디오로 흉내 낸다. 브라우저 규칙 때문에 화면을 한 번 건드린 뒤부터 난다 */
+/* 소리: 음성 말고는 녹음 파일 없이 웹 오디오로 흉내 낸다. 브라우저 규칙 때문에 화면을 한 번 건드린 뒤부터 난다 */
 'use strict';
 const SND = { on: true, vol: 0.6, voice: true, ctx: null };
 {
   let A,
     out,
+    dst, // 지금 내는 짧은 소리가 나갈 곳. 평소에는 out, 장치를 누를 때는 그 장치가 있는 쪽
     noiseBuf,
     L = {};
   const now = () => A.currentTime;
@@ -44,7 +45,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     g.gain.linearRampToValueAtTime(v, t0 + 0.008);
     g.gain.setValueAtTime(v, t0 + d * 0.6);
     g.gain.exponentialRampToValueAtTime(0.0008, t0 + d);
-    o.connect(g).connect(out);
+    o.connect(g).connect(dst);
     o.start(t0);
     o.stop(t0 + d + 0.02);
   };
@@ -59,7 +60,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     b.Q.value = q;
     g.gain.setValueAtTime(v, t0);
     g.gain.exponentialRampToValueAtTime(0.0008, t0 + d);
-    s.connect(b).connect(g).connect(out);
+    s.connect(b).connect(g).connect(dst);
     s.start(t0, Math.random(), d + 0.05);
   };
   // 종을 친 듯한 차임: 치는 순간이 가장 크고 바로 사그라든다
@@ -71,7 +72,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(v, t0 + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0006, t0 + d);
-    o.connect(g).connect(out);
+    o.connect(g).connect(dst);
     o.start(t0);
     o.stop(t0 + d + 0.02);
   };
@@ -81,24 +82,68 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     bell(f * 2.76, t, d * 0.4, v * 0.2),
     bell(f * 5.4, t, d * 0.15, v * 0.1)
   );
+  // 여러 겹을 한꺼번에: [높이, 좁기, 늦게, 길이, 크기, 종류]
+  const hit = (...a) => a.forEach((x) => burst(...x));
+  /* 반복 경고 차임: 사용자 녹음에서 잰 값. 1000Hz와 홀수 배음(3000은 -10dB, 5000은 -21dB), 0.24초마다 다시 치고 그사이 5dB만 준다 */
+  const chime = (t, d, v, drop = 5) =>
+    [
+      [1000, 1],
+      [3000, 0.32],
+      [5000, 0.09],
+    ].forEach(([f, k]) => {
+      const o = A.createOscillator(),
+        g = A.createGain(),
+        t0 = now() + t;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(v * k, t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(v * k * 10 ** (-drop / 20), t0 + d - 0.008);
+      g.gain.linearRampToValueAtTime(0, t0 + d);
+      o.connect(g).connect(dst);
+      o.start(t0);
+      o.stop(t0 + d + 0.02);
+    });
+  /* 스위치 소리(press, tog, knob, relay, mast, flap, spd, park)의 높이와 길이는 사용자 영상(7지시)에서
+     장치마다 재서 맞췄다. 음원을 자른 것이 아니라 잰 값으로 만든 소리다 */
   const ONE = {
     click: () => burst(2600, 1.2, 0, 0.035, 0.5),
-    press: () => (burst(1700, 1, 0, 0.04, 0.5), burst(2500, 1.4, 0.05, 0.025, 0.25)),
-    tog: () => (burst(1500, 1.6, 0, 0.05, 0.8), beep(210, 0, 0.04, 0.1, 'square')),
-    knob: () => burst(2100, 3, 0, 0.03, 0.55),
+    // 들어가는 '틱'과 나오는 '틱'. 아주 짧고 높다
+    press: () => hit([7000, 1.1, 0, 0.026, 0.85], [320, 1, 0, 0.03, 0.22], [7400, 1.1, 0.11, 0.022, 0.6]),
+    tog: () => hit([3400, 2.2, 0, 0.05, 1.1], [6300, 1.2, 0, 0.028, 0.5], [900, 1.2, 0.002, 0.045, 0.45]),
+    knob: () => hit([6600, 0.8, 0, 0.03, 0.5], [2000, 0.9, 0, 0.04, 0.5], [500, 1, 0, 0.035, 0.3]),
     // 칸이 없는 노브: 딸깍 소리 없이 옅은 마찰음만
     pot: () => burst(620, 0.8, 0, 0.07, 0.07, 'lowpass'),
     lift: () => burst(900, 1.5, 0, 0.07, 0.5),
     lever: () => (burst(480, 1, 0, 0.12, 1), burst(1300, 1.5, 0.05, 0.05, 0.5)),
     det: () => (burst(700, 0.8, 0, 0.035, 0.35), burst(240, 0.9, 0.004, 0.06, 0.5, 'lowpass')),
-    relay: () => (burst(420, 0.9, 0, 0.045, 0.5), burst(900, 1, 0.03, 0.03, 0.2)),
+    // 전원이 이어질 때 접촉기가 붙는 '턱'
+    relay: () => (
+      beep(250, 0, 0.06, 0.3),
+      beep(250, 0, 0.22, 0.09),
+      burst(300, 1.2, 0, 0.15, 1.4),
+      burst(2500, 1.2, 0, 0.03, 0.3),
+      beep(250, 0.17, 0.07, 0.13)
+    ),
+    // ENG MASTER: 들었다가 '딱' 놓고, 곧 낮게 '탁' 걸린다
+    mast: () =>
+      hit(
+        [2700, 1.2, 0, 0.04, 1.1],
+        [6000, 1, 0, 0.022, 0.4],
+        [480, 1.2, 0.15, 0.05, 1.3],
+        [1900, 1, 0.15, 0.03, 0.35],
+      ),
+    flap: () => hit([260, 1, 0, 0.09, 1.9], [620, 1, 0.08, 0.11, 1.5], [1500, 1, 0.08, 0.05, 0.45]),
+    spd: () =>
+      hit([3900, 1, 0, 0.13, 0.55], [800, 1, 0, 0.12, 0.5], [1000, 1.4, 0.11, 0.06, 1.1], [3600, 1, 0.11, 0.05, 0.4]),
+    park: () =>
+      hit([2100, 1, 0, 0.03, 0.9], [1000, 1.2, 0.17, 0.05, 1.5], [450, 1, 0.17, 0.06, 0.8], [1500, 1, 0.51, 0.08, 0.9]),
     guard: () => burst(3000, 1.2, 0, 0.05, 0.45),
     cbout: () => (burst(2200, 2, 0, 0.04, 0.9), beep(330, 0, 0.03, 0.12, 'square')),
     cbin: () => (burst(1300, 2, 0, 0.05, 0.9), beep(240, 0, 0.03, 0.12, 'square')),
     fire: () => (burst(700, 1, 0, 0.14, 1.2), burst(1800, 1, 0.06, 0.05, 0.6)),
     agent: () => (beep(70, 0, 0.3, 0.5), burst(1800, 0.5, 0.02, 1.4, 0.7, 'highpass')),
     spray: () => (burst(3800, 0.7, 0, 0.5, 0.35, 'highpass'), burst(900, 1, 0, 0.06, 0.4)),
-    sc: () => ding(980, 0, 1.1, 0.34),
+    sc: () => chime(0.01, 0.38, 0.3, 4),
     // 객실 표시등 차임: 전자 차임이라 배음이 적고, 조종실에서는 문 너머로 작고 먹먹하게 들린다
     dong: () => {
       const g = A.createGain(),
@@ -118,7 +163,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       [1, 2, 3].forEach((n) => {
         const o = A.createOscillator(),
           h = A.createGain();
-        o.frequency.value = 494 * n;
+        o.frequency.value = 486 * n; // 사용자 영상에서 SEAT BELTS를 켤 때 잰 높이
         h.gain.value = [1, 0.16, 0.06][n - 1];
         o.connect(h).connect(g);
         o.start(t);
@@ -130,7 +175,12 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     call: () => (ding(740, 0, 0.9, 0.2), ding(590, 0.5, 1.2, 0.2)),
     call3: () => [1.4, 2, 2.6].forEach((t) => ding(880, t, 0.5, 0.2)),
     tone: () => beep(600, 0, 1.3, 0.13),
-    cavalry: () => [880, 660, 880, 660, 880, 660].forEach((f, i) => beep(f, i * 0.13, 0.12, 0.15, 'triangle')),
+    // 자동조종이 꺼질 때: 830Hz가 빠르게 떠는 소리 세 번(사용자 녹음에서 잰 값. 이 소리가 맞는지는 추정)
+    cavalry: () =>
+      [0, 0.41, 0.82].forEach((t) => {
+        for (let i = 0; i < 6; i++)
+          (beep(830, t + i * 0.04, 0.042, i % 2 ? 0.12 : 0.17), beep(2490, t + i * 0.04, 0.042, 0.06));
+      }),
     sq: () => burst(1900, 0.7, 0, 0.12, 0.16),
     touch: () => (beep(55, 0, 0.4, 0.7), burst(900, 0.6, 0.02, 0.55, 0.9), burst(160, 1, 0, 0.5, 1.4, 'lowpass')),
     ok: () => (ding(784, 0, 0.35, 0.14), ding(1047, 0.12, 0.6, 0.14)),
@@ -144,6 +194,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     const c = A.createDynamicsCompressor();
     out = A.createGain();
     out.gain.value = SND.vol;
+    dst = out;
     out.connect(c).connect(A.destination);
     noiseBuf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -178,6 +229,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
   let pw,
     gr0 = null,
     crcT = 0,
+    crcN = 0,
     evT = 0,
     pumpT = 0;
   /* 화면과 같은 상태값(S)을 보고 계속 나는 소리의 크기와 높이를 맞춘다 */
@@ -187,6 +239,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       ac = Q.ac();
     if (pw !== undefined && Q.pwr() !== pw) snd('relay');
     pw = Q.pwr();
+    if (f.on) preAir();
     const gsp = (V('gasp1') || 0) + (V('gasp2') || 0);
     set(
       L.fan.g.gain,
@@ -195,7 +248,9 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     );
     set(L.fanT.g.gain, ac ? 0.006 : 0, 0.5);
     set(L.trim.g.gain, S.rtm ? 0.05 : 0, 0.03);
-    set(L.pack.g.gain, (Q.pack(1) ? 0.035 : 0) + (Q.pack(2) ? 0.035 : 0), 0.8);
+    // 공중에서는 바람이 덮으므로 환기 소리를 낮춘다
+    const pk = 0.036 - 0.014 * Math.min(1, f.ias / 200);
+    set(L.pack.g.gain, (Q.pack(1) ? pk : 0) + (Q.pack(2) ? pk : 0), 0.8);
     const a = S.apu.n / 100;
     set(L.apuN.g.gain, a * 0.05);
     set(L.apuN.b.frequency, 300 + a * 900);
@@ -214,8 +269,11 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
       set(L['s' + n].g.gain, e.sv ? 0.03 : x > 0.7 ? 0.02 : 0);
     });
     const v = f.ias / 250;
-    set(L.wind.g.gain, v * v * 0.5);
-    set(L.wind.b.frequency, 250 + v * 900);
+    // 바람: 속도가 으뜸이고, 플랩과 스포일러가 나와 있으면 더 거칠어진다
+    const fp = Math.min(4, V('flap') || 0) / 4,
+      dirt = (0.05 * fp + 0.07 * (S.splr || 0)) * Math.min(1, v * 1.8);
+    set(L.wind.g.gain, v ** 1.8 * 0.46 + dirt, 0.4);
+    set(L.wind.b.frequency, 260 + v * 820 + dirt * 1800, 0.4);
     set(L.rum.g.gain, !air() && (f.gs || f.ias) > 2 ? 0.15 + Math.min(1, f.ias / 120) * 0.7 : 0);
     /* 랜딩기어: 잠금이 풀리는 철컥, 움직이는 동안 유압 모터 웅 소리와 문으로 드는 바람, 잠기는 쿵.
        객실은 바퀴 바로 위라 훨씬 크게 들린다 */
@@ -236,8 +294,11 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     const k = ringing(),
       t = now();
     if (k === 'crc' && t > crcT) {
-      for (let i = 0; i < 4; i++) ding(980, 0.02 + i * 0.25, 0.42, 0.32);
-      crcT = t + 1;
+      // tick은 0.25초마다 온다. 다음 묶음이 끊기지 않게 조금 먼저 건다
+      const t0 = Math.max(t + 0.02, crcN);
+      for (let i = 0; i < 4; i++) chime(t0 - t + i * 0.24, 0.24, 0.26);
+      crcN = t0 + 0.96;
+      crcT = crcN - 0.4;
     }
     if (k === 'evac' && t > evT) {
       beep(520, 0.01, 0.35, 0.16, 'square');
@@ -279,8 +340,25 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
   };
   const gndRun0 = () =>
     V('hptu') && S.eng[1].n2 > 50 !== S.eng[2].n2 > 50 && Q.pwr() && S.eng[1].sv + S.eng[2].sv === 0;
-  snd = (n) => {
-    if (A && A.state === 'running' && ONE[n]) ONE[n]();
+  /* x: 소리가 나는 쪽(-1 왼쪽, 1 오른쪽). 이어폰에서 어색하지 않게 절반만 나눈다 */
+  snd = (n, x = 0) => {
+    if (!A || A.state !== 'running' || !ONE[n]) return;
+    if (Math.abs(x) > 0.05 && A.createStereoPanner) {
+      const p = A.createStereoPanner();
+      p.pan.value = Math.max(-0.5, Math.min(0.5, x * 0.5));
+      p.connect(out);
+      dst = p;
+    }
+    ONE[n]();
+    dst = out;
+  };
+  /* 활주로 이음매를 밟는 소리. 앞바퀴가 먼저, 12.6m 뒤의 주바퀴가 더 묵직하게. v: 속도(m/s) */
+  SND.joint = (v, main) => {
+    if (!A || A.state !== 'running') return;
+    // 아주 빠르면 낱낱이 들리지 않고 구르는 소리에 묻힌다
+    const k = Math.min(1, v / 14) * (v > 45 ? Math.max(0.25, 1 - (v - 45) / 30) : 1);
+    burst(main ? 75 : 105, 0.9, 0, 0.11, (main ? 3.2 : 2.2) * k, 'lowpass');
+    burst(main ? 260 : 380, 1, 0, 0.05, (main ? 0.7 : 0.5) * k);
   };
   SND.start = start;
   SND.tick = tick;
@@ -370,7 +448,24 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     talk.src.push(n);
     q.start(t + 0.06);
   }
-  const vox = (o, text) => typeof VOX !== 'undefined' && VOX[o.who + '|' + text];
+  /* 사용자가 준 녹음을 자른 것(voice/real). 권리자가 따로 있어 공개 사이트에는 없고, 개발 서버로 열 때만 있으면 먼저 쓴다 */
+  let real = {};
+  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname))
+    fetch('voice/real/list.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((j) => (real = j))
+      .catch(() => {});
+  const vox = (o, text) => {
+    const k = o.who + '|' + text;
+    return real[k] || (typeof VOX !== 'undefined' && VOX[k]);
+  };
+  // 비행이 시작되면 비행기 음성을 모두 받아 둔다(고도 호출은 1초도 안 되는 사이로 이어진다)
+  let airGot = 0;
+  const preAir = () => {
+    if (airGot || !SND.voice || typeof VOX === 'undefined') return;
+    airGot = 1;
+    for (const k in VOX) /^(AIR|CALL)\|/.test(k) && SND.pre(...k.split('|'));
+  };
   // 곧 나올 문구를 미리 받아 둔다
   // 처음으로 돌아갈 때: 하던 말을 끊는다
   SND.hush = () => {

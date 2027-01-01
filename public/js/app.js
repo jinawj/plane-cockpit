@@ -613,20 +613,29 @@
       sim.msg = null;
     }
   }
+  const LEVS = { mst1: 'mast', mst2: 'mast', flap: 'flap', spd: 'spd', park: 'park' };
+  // 장치가 조종석의 왼쪽(-1)과 오른쪽(1) 사이 어디에 있는가. 옆 콘솔쯤이 끝이다
+  const sideOf = (c) => {
+    const p = P[c.p];
+    if (!p || !PW[c.p]) return 0;
+    return clampv(PW[c.p].grp.localToWorld(v3((c.x - p.w / 2) / 1000, 0, 0)).x / 0.8, -1, 1);
+  };
   const SNDOF = (c) =>
-    /^tbl/.test(c.id)
-      ? 'lever'
-      : c.t === 'tog'
-        ? 'tog'
-        : c.t === 'knob'
-          ? c.cont
-            ? 'pot' // 밝기·온도·음량처럼 칸 없이 도는 노브
-            : 'knob'
-          : c.t === 'lev'
-            ? 'lever'
-            : c.t === 'cb'
-              ? ''
-              : 'press';
+    LEVS[c.id]
+      ? LEVS[c.id]
+      : /^tbl/.test(c.id)
+        ? 'lever'
+        : c.t === 'tog'
+          ? 'tog'
+          : c.t === 'knob'
+            ? c.cont
+              ? 'pot' // 밝기·온도·음량처럼 칸 없이 도는 노브
+              : 'knob'
+            : c.t === 'lev'
+              ? 'lever'
+              : c.t === 'cb'
+                ? ''
+                : 'press';
   // 추력 레버: 두 개를 함께 밀어도 걸쇠 소리는 한 번, 걸쇠가 없는 중간 자리에서는 나지 않는다
   let detT = 0;
   function detent(n) {
@@ -637,14 +646,14 @@
   }
   const openG = (id) => {
     S.gd[id] = 1;
-    snd('guard');
+    snd('guard', sideOf(C[id]));
   };
   function setV(id, val) {
     const c = C[id];
     st.last = [id, val, st.step];
     if (c.g && !S.gd[id]) openG(id);
     if (/^thr/.test(id)) V(id) !== val && detent(val);
-    else if (V(id) !== val) snd(SNDOF(c));
+    else if (V(id) !== val) snd(SNDOF(c), sideOf(c));
     if (c.t === 'pb') pressAnim(id);
     if (c.tgl && !c.gnd) S.v[id] = val;
     else if (operate(id, val) === false && c.t === 'lev') need = true;
@@ -677,7 +686,7 @@
     const c = C[id];
     st.last = [id, null, st.step];
     if (c.g && !S.gd[id]) openG(id);
-    snd('press');
+    snd('press', sideOf(c));
     pressAnim(id);
     if (c.tgl) {
       if (c.gnd) operate(id, 1);
@@ -848,7 +857,7 @@
   function procTick() {
     const f = S.fl,
       s = cur();
-    if (f.call && f.call !== callWas) sub('비행기 · 동료', f.call.en, f.call.ko, 4200);
+    if (f.call && f.call !== callWas) sub(f.call.by, f.call.en, f.call.ko, 4200);
     callWas = f.call;
     f.stop = s && f.ph === 'app' && s.radio && s.out && !heard(s) ? 1 : 0;
     const w = f.stop ? '무전을 마칠 때까지 비행기를 멈춰 두었습니다' : f.wait || '';
@@ -2031,7 +2040,7 @@
         if (!hold || mv > 7) return;
         hold.up = 1;
         LIFT[c.id] = 1;
-        snd('lift');
+        snd('lift', sideOf(c));
         navigator.vibrate && navigator.vibrate(18);
         if (FCUK[c.id]) {
           pull(c.id, 1);
@@ -2503,6 +2512,17 @@
     cam3.quaternion.copy(shk.q);
     shk.on = 0;
   }
+  /* 구른 거리와 이음매 소리. 흔들림을 꺼도 소리는 난다. 앞바퀴 박자는 shake의 덜컹임과 같다 */
+  function roll(dt) {
+    const f = S.fl,
+      gs = f.gs || 0;
+    if (sim.pause || f.stop || f.wait || !(dt > 0) || f.alt > 0) return;
+    const a = shk.d,
+      b = (shk.d += gs * dt);
+    if (sim.ff || away() || gs < 1.5) return;
+    if (Math.floor(b / 7.5) !== Math.floor(a / 7.5)) SND.joint(gs, 0);
+    if (Math.floor((b - 12.6) / 7.5) !== Math.floor((a - 12.6) / 7.5)) SND.joint(gs, 1);
+  }
   function shake(dt) {
     const f = S.fl,
       k = shk;
@@ -2520,7 +2540,6 @@
       k.hit += dt;
       k.g = gs;
       k.alt = f.alt || 0;
-      k.d += gs * dt;
       // 이음매(7.5m)를 밟을 때의 덜컹임은 느릴 때, 빨라지면 잔떨림으로 바뀐다
       const v = Math.min(1, gs / 65),
         on = gnd ? Math.min(1, gs / 4) : 0,
@@ -2628,6 +2647,7 @@
       ringT.value = t / 1000;
       need = true;
     }
+    roll(dt);
     shake(dt);
     if (need && !document.hidden) pace(dt);
     if (need) {
