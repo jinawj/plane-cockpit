@@ -592,7 +592,35 @@ const jobs = [
     ok('바깥 시점에서는 흔들리지 않음', (await go(60, 0, 10)) === 0);
     await ev('__t.sit(1)');
   },
-  async (p) => (await run(p, 'park', 'dusk'), await run(p, 'off', 'night')),
+  async (p) => {
+    await run(p, 'park', 'dusk');
+    await run(p, 'off', 'night');
+    // 밤의 시동은 불부터 켠다
+    const ev = (x) => p.evaluate(x),
+      head = 'STEPS.slice(0, 6).map((s) => s.t).join()',
+      tod = (t) => ev(`document.querySelector('[data-tod=${t}]').click()`);
+    await tod('day');
+    await ev("__t.setTab('proc'); __t.startProc('start')");
+    const day = await ev(head);
+    await tod('night');
+    ok('시동 중 밤으로 바꾸면 BAT부터', (await ev('STEPS[__t.st.step].t')) === 'BAT 1 + 2', await ev(head));
+    await ev("__t.startProc('start')");
+    for (const n of [1, 2]) {
+      await p.click('.b.p[data-go="do"]');
+      await p.waitForFunction(`__t.st.step === ${n}`, null, { timeout: 9000 });
+    }
+    ok('밤에는 BAT 다음에 DOME이 켜짐', await ev("Q.pwr() && V('dome') === 2 && STEPS[1].t === 'DOME'"));
+    await p.screenshot({ path: `${shots}night-start.png` });
+    await tod('day');
+    ok('낮으로 되돌리면 원래 순서', day === (await ev(head)) && (await ev('__t.st.step')) === 0);
+    await tod('night');
+    ok('다시 밤이면 남은 확인부터', (await ev('__t.st.step')) === 2);
+    await ev("__t.startProc('taxi', null, 1)");
+    ok('다음 구간에서도 천장등이 켜져 있음', await ev("V('dome') === 2"));
+    await ev("operate('dome', 0); __t.startProc('to', null, 1)");
+    ok('꺼 두었으면 꺼진 채 이어짐', await ev("V('dome') === 0"));
+    await tod('day');
+  },
   async (p) => {
     // 둘 다 켜고 활주(기본이 아닌 쪽): 시동에서 고른 것이 지상 활주까지 이어진다
     await run(p, 'start', 'day', 'late = 0; STEPS = mk(); __t.gotoStep(0)');

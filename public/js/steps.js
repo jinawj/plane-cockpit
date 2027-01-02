@@ -49,7 +49,39 @@ const engStep = (n, first, ph = 3) => ({
     ];
   },
 });
-const mk = () => {
+/* 밤에는 불부터 켠다(사용자가 2027-01-03에 정함): 배터리와 DOME을 전원 넣기 전 확인 세 단계보다 앞에 둔다.
+   이 파일은 world.js보다 먼저 읽히므로 처음에는 TOD가 없다 */
+const isNight = () => typeof TOD !== 'undefined' && TOD === 'night';
+const nightFirst = (L) => {
+  if (!isNight()) return L;
+  const i = L.findIndex((s) => s.t === 'BAT 1 + 2'),
+    [eng, thr, radar] = L.slice(0, i);
+  return [
+    {
+      ...L[i],
+      d: '밤이라 불부터 켜려고 배터리를 먼저 올립니다. 원래는 엔진 마스터, 추력 레버, 레이더가 꺼져 있는지 확인한 뒤에 켭니다. 여기서는 그 확인을 불을 켠 다음에 합니다.',
+    },
+    {
+      ph: 0,
+      t: 'DOME',
+      a: 'BRT',
+      do: [['dome', 2]],
+      d: '머리 위 패널의 천장등 스위치입니다. BRT로 올리면 조종석이 환해집니다. 너무 밝으면 나중에 DIM이나 OFF로 바꿔도 됩니다.',
+    },
+    {
+      ...eng,
+      d: '불이 켜졌으니 페데스탈부터 봅니다. 마스터 두 개는 OFF, 가운데 선택기는 NORM이어야 엔진이 뜻하지 않게 반응하지 않습니다.',
+    },
+    thr,
+    {
+      ...radar,
+      d: '기상 레이더와 와이퍼가 꺼져 있는지 봅니다. 레이더가 전파를 쏘거나 마른 유리를 와이퍼가 긁지 않게 하려는 것입니다.',
+    },
+    ...L.slice(i + 1),
+  ];
+};
+const mk = () => nightFirst(mkStart());
+const mkStart = () => {
   const [a, b] = order;
   return [
     {

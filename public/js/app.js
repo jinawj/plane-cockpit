@@ -221,7 +221,9 @@
     Object.assign(view, { mode: 'look', out: mem.seat, lean: null, roll: 0, ...SEATV() });
     set(pose(view));
     // 위아래 가장자리는 자막과 버튼이 덮으므로 보이는 것으로 치지 않는다(seen은 잰 자리를 pt에 남긴다)
-    const yes = ids.every((i) => seen([i]) && pt.y > -0.7 && pt.y < 0.6 && Math.max(C[i].w, C[i].h) / pxmm(C[i].p) >= 12);
+    const yes = ids.every(
+      (i) => seen([i]) && pt.y > -0.7 && pt.y < 0.6 && Math.max(C[i].w, C[i].h) / pxmm(C[i].p) >= 12,
+    );
     Object.assign(view, was);
     set({ pos: at, q, fov });
     return yes;
@@ -1571,6 +1573,34 @@
     st.step >= STEPS.length &&
     ((k === 'cr' && proc === 'to' && /^(climb|cruise)$/.test(S.fl.ph)) ||
       (k === 'ld' && proc === 'cr' && !!S.fl.rt && /^(enr|app)$/.test(S.fl.ph)));
+  // 밤의 시동: 아직 첫머리(BAT, DOME, 확인 셋)라면 불을 켜는 단계를 건너뛰지 않는다
+  const lightFirst = (n) => {
+    const i = isNight() && n < 5 ? STEPS.findIndex((s) => s.do && !done(s)) : -1;
+    return i < 0 ? n : Math.min(n, i);
+  };
+  /* 시동 중에 시간대를 바꾸면 첫머리의 순서를 다시 정한다. 이미 한 일은 그대로 둔다 */
+  function reorder() {
+    if (proc !== 'start') return;
+    const was = STEPS,
+      s = was[st.step],
+      key = (q) => [q.ph, q.t, q.a].join();
+    STEPS = mk();
+    if (STEPS.length === was.length) return void (STEPS = was);
+    STEPS.forEach((q) => {
+      const o = was.find((w) => key(w) === key(q));
+      if (o) ['seen', 'gone', 'rd', 'came', 'paGo', 'coed'].forEach((k) => (q[k] = o[k]));
+    });
+    if (!s) return void (st.step = STEPS.length);
+    const head = STEPS.findIndex((q) => q.t === 'EXT PWR'),
+      todo = STEPS.findIndex((q) => !done(q));
+    const n =
+      st.step <= was.findIndex((q) => q.t === 'EXT PWR')
+        ? Math.min(head, todo)
+        : STEPS.findIndex((q) => key(q) === key(s));
+    st.step = Math.max(0, n);
+    // 메뉴에서는 저장된 ‘이어서 하기’를 건드리지 않는다
+    if (!st.menu) gotoStep(st.step, true, st.tab === 'proc' ? 0 : 2);
+  }
   function startProc(k, from, full) {
     let at = 0;
     if (from) {
@@ -1579,7 +1609,11 @@
       late = from.late || 0;
       via = from.via || 0;
       const L = PROCS[from.proc].mk();
-      at = L[from.step]?.t === from.t ? from.step : L.findIndex((q) => q.t === from.t);
+      // 제목이 같은 단계가 둘이면 저장한 자리에 가까운 쪽
+      at = L.reduce(
+        (b, q, i) => (q.t === from.t && (b < 0 || Math.abs(i - from.step) < Math.abs(b - from.step)) ? i : b),
+        -1,
+      );
       if (at < 0) return startProc(from.proc, null, from.full);
     }
     paStop();
@@ -1590,11 +1624,13 @@
       sim.log = from.log || {};
       setProc(from.proc);
       lastATC = S.fl.atc || '';
+      if (proc === 'start') at = lightFirst(at);
     } else {
       // 지상 활주만 시동 때 고른 방식을 이어받고, 나머지는 기본(1번 먼저, 1번만 켜고 활주)으로 돌아간다
       if (k !== 'taxi') [order, late] = [[1, 2], 1];
       const f = S.fl,
-        on = flowing(k);
+        on = flowing(k),
+        dm = full && k !== FULL[0] ? V('dome') : 2;
       via = +(on && k === 'ld');
       setProc(k);
       if (on) {
@@ -1602,7 +1638,11 @@
         if (k === 'cr') rtJoin(f);
         else Object.assign(f, { on: 'ld', waits: 0, td: 0 });
         S.cab = S.toOK = 0;
-      } else prep(PROCS[k].pre);
+      } else {
+        prep(PROCS[k].pre);
+        // 밤에는 천장등을 켠 채 시작한다. 이어지는 비행이면 앞 구간에서 둔 자리 그대로다
+        if (isNight() && PROCS[k].pre !== 'cold') S.v.dome = dm;
+      }
       if (on) {
         note = bad = null;
         if (k === 'cr') S.fl.sel0 = V('falt');
@@ -2498,6 +2538,7 @@
     mem.tod = t;
     keep();
     setTime(t);
+    reorder();
     envUI();
     domeTip();
   };
@@ -3142,7 +3183,8 @@
       goRect(h.p, h.x, h.y, Math.min(p.w, 330), Math.min(p.h, 250));
     } else {
       // 작은 장치를 누르려다 빗나간 것은 돌아가지 않는다
-      const gap = (c) => Math.hypot(Math.max(0, Math.abs(h.x - c.x) - c.w / 2), Math.max(0, Math.abs(h.y - c.y) - c.h / 2));
+      const gap = (c) =>
+        Math.hypot(Math.max(0, Math.abs(h.x - c.x) - c.w / 2), Math.max(0, Math.abs(h.y - c.y) - c.h / 2));
       if (p.cs.every((c) => gap(c) > pxmm(p.id) * 16)) sit(mem.seat);
     }
     if (st.sel) {
@@ -3464,6 +3506,7 @@
     await say('공항을 짓는 중', 0.86);
     buildWorld();
     setTime(mem.tod);
+    setProc(proc); // 밤이면 시동 순서가 다르다
     repaint(true);
     paintDU(1);
     size();
