@@ -758,6 +758,7 @@
   function act(id, side) {
     const c = C[id];
     if (c.rud) return kick(side);
+    if (c.fix) return;
     if (NEEDPULL.test(id)) return toast(NEEDMSG[id.slice(0, 3)]);
     if (c.g && !S.gd[id]) {
       openG(id);
@@ -1228,7 +1229,8 @@
       b = tuneBtns();
       return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>사용 <b>${t.a}</b>${nm(t.a)}<br>대기 <b>${t.b}</b>${nm(t.b)}</p>${b}<p>${esc(c.d)}</p><p class="cap how">3D에서: 노브 가장자리를 잡고 끌면 정수 자리, 가운데를 잡고 끌면 소수 자리가 바뀝니다.</p>`;
     }
-    if (c.cont)
+    if (c.fix) b = '';
+    else if (c.cont)
       b += `<button class="chip" data-nud="-1">− 줄이기</button><span class="chip" style="display:grid;place-items:center">${V(c.id)} / 10</span><button class="chip" data-nud="1">+ 늘리기</button>`;
     else if (c.pos)
       b = c.pos
@@ -1236,7 +1238,7 @@
         .join('');
     else if (isPush(c)) b = `<button class="chip" data-push="1">누르기</button>`;
     if (c.g) b += `<button class="chip" data-gd="1">${S.gd[c.id] ? '덮개 닫기' : '덮개 열기'}</button>`;
-    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${HOW(c)}${b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
+    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${c.fix ? '' : HOW(c)}${b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
   }
   /* 지금 놓은 위치가 무슨 기능인지 */
   const posHTML = (c, i) => (POSD[c.id] ? `<p><b>${esc(c.pos[i])}</b> ${esc(POSD[c.id][i])}</p>` : '');
@@ -2180,7 +2182,7 @@
   function grab(e) {
     const h = hit(e),
       c = h && !h.near && h.id && C[h.id];
-    if (!c || c.rud || /^toe/.test(c.id) || !(/^(knob|tog|lev)$/.test(c.t) || /^tbl/.test(c.id))) return;
+    if (!c || c.rud || c.fix || /^toe/.test(c.id) || !(/^(knob|tog|lev)$/.test(c.t) || /^tbl/.test(c.id))) return;
     if (sim.pause) return;
     const k = pxmm(c.p),
       s = cur();
@@ -2384,7 +2386,7 @@
     if (!cont) {
       const h = !e.ctrlKey && !sim.pause && view.mode !== 'ext' && view.mode !== 'cab' && hit(e),
         c = h && !h.near && h.id && C[h.id];
-      whId = c && c.t === 'knob' && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
+      whId = c && c.t === 'knob' && !c.fix && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
       whQ = 0;
     }
     if (!whId) return false;
@@ -2411,7 +2413,7 @@
     if (view.mode === 'ext' || view.mode === 'cab') return (cv.style.cursor = '');
     const h = hit(e),
       c = h && !h.near && h.id && C[h.id];
-    cv.style.cursor = !c ? '' : c.t === 'knob' || c.t === 'tog' || c.t === 'lev' ? 'ns-resize' : 'pointer';
+    cv.style.cursor = !c || c.fix ? '' : c.t === 'knob' || c.t === 'tog' || c.t === 'lev' ? 'ns-resize' : 'pointer';
   });
   cv.addEventListener(
     'wheel',
