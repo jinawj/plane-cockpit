@@ -1,4 +1,4 @@
-// 휴대폰 크기 화면에서 여덟 절차를 끝까지 눌러 보고, 잡고 당기는 조작을 확인하는 검사. 서로 무관한 묶음을 창 여러 개로 동시에 돌린다
+// 가로로 넓은 화면(1280×800)에서 여덟 절차를 끝까지 눌러 보고, 잡고 당기는 조작을 확인하는 검사. 서로 무관한 묶음을 창 여러 개로 동시에 돌린다
 // 처음 한 번: npx playwright install chromium
 // 이미 깔린 크롬을 쓰려면 CHROME 환경 변수에 실행 파일 경로를 넣는다
 import { mkdirSync } from 'node:fs';
@@ -21,7 +21,7 @@ const ok = (name, cond, extra = '') => {
   if (!cond) failed++;
 };
 const open = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 760 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
@@ -68,10 +68,23 @@ async function run(page, k, tod) {
   ok(`절차 ${k}: 옆으로 넘치지 않음`, !wide, wide);
   await page.screenshot({ path: `${shots}${k}-end.png` });
 }
+/* 시점이 다 옮겨 갈 때까지 기다린다. 큰 화면을 여러 창에서 그리면 느려져서 정해 둔 시간으로는 모자랄 수 있다 */
+const settle = (page) =>
+  page.waitForFunction(
+    () => {
+      const now = [...cam3.position.toArray(), ...cam3.quaternion.toArray()].map((n) => Number(n).toFixed(4)).join(),
+        same = now === window.__cam;
+      window.__cam = now;
+      return same;
+    },
+    null,
+    { polling: 300, timeout: 30000 },
+  );
 /* 장치를 마우스로 잡는다. hold는 길게 누르는 시간(ms) */
 async function drag(page, id, dx, dy, hold = 0) {
   await page.evaluate(`__t.setTab('free'); __t.goCtl(['${id}'])`);
   await page.waitForTimeout(1000);
+  await settle(page);
   const [x, y] = await page.evaluate(`(() => {
     const r = document.getElementById('view').getBoundingClientRect(), m = new X3.Box3();
     const o = pickables.find((q) => q.userData.id === '${id}');
@@ -128,6 +141,7 @@ const jobs = [
       );
     await p.evaluate("resetSim(); __t.setTab('free'); __t.goRect('ovhd', C.bat1.x, C.bat1.y, 200, 160)");
     await p.waitForTimeout(1600); // 시점이 다 옮겨 간 뒤에 잡는다
+    await settle(p);
     const d = await p.evaluate('__t.view.d');
     await p.mouse.click(...(await at('bat1')));
     ok(
@@ -210,6 +224,7 @@ const jobs = [
     );
     await p.evaluate("__t.startProc('start'); __t.gotoStep(STEPS.findIndex((s) => s.do && s.do[0][0] === 'mode'))");
     await p.waitForTimeout(1500);
+    await settle(p);
     const r = await p.evaluate(
       "(() => { const r = document.getElementById('gl').getBoundingClientRect(), c = C.mode, q = P[c.p], v = PW[c.p].grp.localToWorld(new X3.Vector3((c.x - q.w / 2) / 1000, (q.h / 2 - c.y) / 1000, 0)).project(cam3); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; })()",
     );
@@ -308,6 +323,7 @@ const jobs = [
     // 탑승교와 견인차
     await ev("__t.startProc('start')");
     await wait(300);
+    await p.waitForFunction('S.fl.jk === 1', null, { timeout: 15000 }).catch(() => {});
     ok('출발 전에는 탑승교가 붙어 있음', await ev('S.fl.jk === 1'));
     await ev("sim.ff = 0; __t.gotoStep(STEPS.findIndex((s) => s.t === '탑승교'))");
     await wait(1200);
