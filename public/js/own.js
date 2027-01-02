@@ -49,8 +49,14 @@ function buildOwn() {
   G.matrixAutoUpdate = false;
   G.visible = false;
   wscene.add(G);
-  const mat = hullMat(),
-    tailM = hullMat(),
+  // K_OWN: 서 있는 다른 비행기와 달리, 공항에서 멀어져도 지워지지 않는다
+  const ownMat = () => {
+    const m = hullMat();
+    m.defines.K_OWN = 1;
+    return m;
+  };
+  const mat = ownMat(),
+    tailM = ownMat(),
     TAIL = '#1f5c86',
     GR = '#c5ccd1',
     parts = {},

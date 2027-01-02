@@ -242,9 +242,10 @@ const LIT_V = (q) => {
       #endif
       float fz=1.-exp(-pow(D/uFar,1.35)); fz=max(fz,smoothstep(uCap.x,uCap.y,D));
       gl_FragColor.rgb=mix(c+em,hazeC(V),fz);
+      // 공항에서 멀어지면 공항 풍경은 지우되, 내 비행기(K_OWN)는 어디서든 남긴다
       #ifdef K_PAVE
         gl_FragColor.a*=vAp;
-      #else
+      #elif !defined(K_OWN)
         gl_FragColor.a=1.-smoothstep(uAp.x-uAp.y,uAp.x,length(vW.xz));
       #endif
       }`,
