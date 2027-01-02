@@ -225,8 +225,24 @@ function flStep(dt) {
     r = f.run ? follow(f, dt) : f.ph ? FPH[f.ph](f, dt) : 0;
   controls(f, dt, o, r && r !== 'hold');
   if (r !== 'hold') f.wait = '';
+  const trimmed = autoTrim(f, dt);
   f.hdg = hdgOf(f.yaw);
-  return busy || !!r || was !== f.wait;
+  return busy || !!r || trimmed || was !== f.wait;
+}
+/* 자동 피치 트림. 뜨면 느려질수록 UP, 빨라질수록 DN으로 천천히 돌고(폭은 어림), 착륙해 기수가 내려오면 0으로 돌아간다.
+   50 ft 아래 공중에서는 멈춘다 */
+function autoTrim(f, dt) {
+  const now = thsAt(V('trimL'));
+  let to = null;
+  if (f.alt > 50) to = Math.max(-3, Math.min(4, (S.ths0 ?? THS_TO) + 2.2 * ((154 / Math.max(120, f.ias)) ** 2 - 1)));
+  else if (f.alt > 0) return false;
+  else if (S.ldg) {
+    S.thsT = f.pitch < 2.5 ? (S.thsT || 0) + dt : 0;
+    if (S.thsT > 5) to = 0;
+  } else S.ths0 = now; // 이륙 전에 맞춘 값
+  if (to === null || Math.abs(to - now) < 0.001) return false;
+  S.v.trimL = S.v.trimR = 30 + near(now, to, 0.25, dt) * 10;
+  return true;
 }
 /* 비행기가 움직인 만큼 조종면과 조종 장치를 맞춘다.
    자동조종 중에는 조종면만 움직이고 스틱과 페달은 가운데에 가만히 있다 */

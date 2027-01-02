@@ -354,12 +354,15 @@
   let aimSig = '';
   const AIMC = '#ffd400',
     aimM = new X3.MeshBasicMaterial({ color: AIMC, depthTest: false, transparent: true, side: X3.DoubleSide });
-  const inRow = (c) => c.pos && /^(knob|tog|lev)$/.test(c.t) && !/^stick|^toe|^tiller|^gravity/.test(c.id);
+  const inRow = (c) => (c.pos || c.wheel) && /^(knob|tog|lev)$/.test(c.t) && !/^stick|^toe|^tiller|^gravity/.test(c.id);
+  // 목표 위치의 이름. 트림 휠은 각도로 말한다
+  const posName = (c, i) => (c.wheel ? thsText(thsAt(i)) : c.pos[i]);
   function wayOf(c, to) {
     const id = c.id,
       n = Math.abs(to - V(id)),
       sl = slideOf(id);
     if (id === 'park') return to ? '뽑아서 세로로 돌리기' : '뽑아서 가로로 돌리기';
+    if (c.wheel) return to > V(id) ? '까지 아래(내 쪽)로 돌리기' : '까지 위로 돌리기';
     const u = sl ? sl[to] > sl[V(id)] : to > V(id),
       w = c.t === 'knob' ? (u ? '시계 방향' : '반시계 방향') : u ? '위로' : '아래로';
     return `${NEEDPULL.test(id) ? '꾹 눌러 ' : ''}${w}${c.pos.length > 2 ? ` ${n}칸` : ''}`;
@@ -376,7 +379,15 @@
         g.add(m);
       },
       tri = (q) => new X3.CircleGeometry(q, 3);
-    if (c.t === 'knob' || c.id === 'park') {
+    if (c.wheel) {
+      // 돌려서 맞출 눈금 자리를 표시한다
+      const p = P[c.p],
+        y = thsY(thsAt(to)),
+        x = (c.id === 'trimL' ? 29.6 : -29.6) / 1000;
+      add(new X3.PlaneGeometry(0.017, 0.0016), x, (c.y - y) / 1000 + 0.0028);
+      add(new X3.PlaneGeometry(0.017, 0.0016), x, (c.y - y) / 1000 - 0.0028);
+      g.position.z = humpT((p.h / 2 - y) / 1000) + 0.003;
+    } else if (c.t === 'knob' || c.id === 'park') {
       const z = (i) => {
           if (c.id === 'park') return i ? 0 : Math.PI / 2;
           const k = S.v[c.id];
@@ -437,7 +448,7 @@
     }
     for (const [c, to] of L) {
       const off = V(c.id) !== to,
-        t = off ? `<b>${esc(c.pos[to])}</b> ${wayOf(c, to)}` : `<b>${esc(c.pos[to])}</b> 맞습니다. 놓으세요`,
+        t = off ? `<b>${esc(posName(c, to))}</b> ${wayOf(c, to)}` : `<b>${esc(posName(c, to))}</b> 맞습니다. 놓으세요`,
         same = aims.find((a) => a.t === t && a.c[0].p === c.p),
         g = off ? (c.t === 'lev' && !c.cont ? [ghost(c.id, to), arrow(c, to)] : [arrow(c, to)]) : [];
       if (same) {
@@ -446,7 +457,7 @@
       } else aims.push({ t, c: [c], g, ok: !off });
     }
     if (h && !L.some(([c]) => c.id === h.id))
-      aims.push({ t: `지금 <b>${esc(h.pos[V(h.id)])}</b>`, c: [h], g: [], now: 1 });
+      aims.push({ t: `지금 <b>${esc(posName(h, V(h.id)))}</b>`, c: [h], g: [], now: 1 });
     $('aims').innerHTML = aims
       .map((a) => `<button tabindex="-1" class="${a.ok ? 'ok' : a.now ? 'now' : ''}">${a.t}</button>`)
       .join('');
@@ -728,7 +739,10 @@
       unlater(rtT);
       rtT = later(back, 700);
     }
-    if (/^trim/.test(id)) S.v.trimL = S.v.trimR = val;
+    if (/^trim/.test(id)) {
+      S.v.trimL = S.v.trimR = val;
+      if (air()) toast('비행 중에는 자동 트림이 다시 맞춥니다. 실제 비행기는 휠을 손으로 돌리면 자동조종이 풀립니다.');
+    }
     if (c.rad2 && val)
       ['ablo', 'abmed', 'abmax'].forEach((k) => {
         if (k !== id) S.v[k] = 0;
@@ -1472,8 +1486,10 @@
     const v = S.v;
     if (pre === 'cold') return;
     running();
-    const ready = { spd: 1, flap: 1 },
+    const ready = { spd: 1, flap: 1, trimL: 33, trimR: 33 },
       air0 = {
+        trimL: 33,
+        trimR: 33,
         thr1: 3,
         thr2: 3,
         ap1: 1,
@@ -1744,7 +1760,9 @@
           ? `<div class="row" role="group" aria-label="바로 맞추기">${f.to.map(([t, i]) => `<button class="chip" data-set="${i}" aria-pressed="${v === i}">${t}</button>`).join('')}</div>`
           : '') +
         `<div class="row" role="group" aria-label="조작">${nud(-1, `− ${f.step}`)}${nud(1, `+ ${f.step}`)}${b}</div>`;
-    } else if (c.cont)
+    } else if (c.wheel)
+      b = `<button class="chip" data-nud="-1">− DN 쪽</button><span class="chip" style="display:grid;place-items:center">${thsText(thsAt(V(c.id)))}</span><button class="chip" data-nud="1">+ UP 쪽</button>`;
+    else if (c.cont)
       b += `<button class="chip" data-nud="-1">− 줄이기</button><span class="chip" style="display:grid;place-items:center">${V(c.id)} / ${topOf(c)}</span><button class="chip" data-nud="1">+ 늘리기</button>`;
     else if (c.pos)
       b = c.pos
@@ -1752,7 +1770,7 @@
         .join('');
     else if (isPush(c)) b = `<button class="chip" data-push="1">누르기</button>`;
     if (c.g) b += `<button class="chip" data-gd="1">${S.gd[c.id] ? '덮개 닫기' : '덮개 열기'}</button>`;
-    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${c.fix ? '' : HOW(c)}${FCUD[c.id] ? b : b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
+    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${moreHTML(c)}${c.fix ? '' : HOW(c)}${FCUD[c.id] ? b : b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
   }
   /* 지금 놓은 위치가 무슨 기능인지 */
   const posHTML = (c, i) => (POSD[c.id] ? `<p><b>${esc(c.pos[i])}</b> ${esc(POSD[c.id][i])}</p>` : '');
@@ -1771,7 +1789,7 @@
       t =
         V(id) === d[1]
           ? '<p class="fit">이 단계에서 필요한 위치가 맞습니다.</p>'
-          : `<p class="fit no">이 단계에서는 <b>${esc(c.pos[d[1]])}</b> 위치가 필요합니다.${POSD[id] ? ' ' + esc(POSD[id][d[1]]) : ''}</p>`;
+          : `<p class="fit no">이 단계에서는 <b>${esc(posName(c, d[1]))}</b> 위치가 필요합니다.${POSD[id] ? ' ' + esc(POSD[id][d[1]]) : ''}</p>`;
     else if (!targets(s).includes(id)) t = '<p class="fit">이 단계에서 쓰는 장치는 아닙니다.</p>';
     return `<div class="now" id="now"><p class="cap">${at !== st.step ? '앞 단계에서 만진 장치' : look ? '살펴보는 장치' : '방금 만진 장치'}</p><h3>${esc(c.n)}${on ? ': ' + esc(c.pos[i]) : ''}</h3>${on && POSD[id] ? posHTML(c, i).replace(/<b>.*?<\/b> /, '') : `<p>${esc(c.d)}</p>${TAG(c.v)}`}${t}</div>`;
   }
@@ -1798,6 +1816,12 @@
     goAt([p.at], 1);
     after();
   }
+  // 접어 두는 긴 설명. 화면을 다시 그려도 펼친 상태를 지킨다
+  const moreHTML = (o) =>
+    o.more
+      ? `<details class="more"${st.more ? ' open' : ''}><summary>${o.more[0]}</summary>${o.more[1]}</details>`
+      : '';
+  $('body').addEventListener('toggle', (e) => e.target.matches('details.more') && (st.more = e.target.open), true);
   function render() {
     const B = $('body'),
       Ft = $('foot');
@@ -1830,6 +1854,7 @@
             : '',
           tx =
             `<p>${esc(s.d)}</p>` +
+            moreHTML(s) +
             (s.radio && s.out
               ? `<p class="cap how">${s.cl ? '항목은 공개된 모의비행용 체크리스트를 따랐습니다. 회사마다 말이 조금씩 다릅니다.' : `${onAir(s) ? '무전' : '대화'} 문구는 예시입니다.`}${s.vt ? ' 설명한 원칙은 공개 자료에서 확인했습니다.' : ''}</p>`
               : TAG(s.v));
@@ -2833,7 +2858,8 @@
         n =
           hold.v +
           stopAt(
-            notch(dx, dy, c.t === 'tog' ? 30 : FCUK[c.id] ? 12 : c.cont ? 26 : 44, c.t === 'tog'),
+            // 트림 휠은 실제처럼 아래(내 쪽)로 끌면 UP
+            notch(dx, c.wheel ? -dy : dy, c.t === 'tog' ? 30 : FCUK[c.id] ? 12 : c.cont ? 26 : 44, c.t === 'tog'),
             -hold.v,
             mx - hold.v,
           );
@@ -2945,8 +2971,8 @@
     whQ -= e.deltaMode ? e.deltaY * 33 : e.deltaY;
     // 마우스 휠 한 칸은 보통 100. 살살 미는 트랙패드는 모아서 한 칸
     if (Math.abs(whQ) < 60 || t - whN < 70) return true;
-    const n = Math.sign(whQ),
-      c = C[whId];
+    const c = C[whId],
+      n = Math.sign(whQ) * (c.wheel ? -1 : 1);
     whQ = 0;
     whN = t;
     view.mine = st.step;

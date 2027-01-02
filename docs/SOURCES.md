@@ -110,6 +110,14 @@
 | FLIGHT CONTROLS는 둘 다 확인                             | [FlyByWire 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf)                           | 원문 읽음                           |
 | 로테이트, 플레어, AP 해제, 추력, 브레이크는 PF           | '조종 담당'이라는 말뜻에서 따른 것                                                                                                                               | 짐작                                |
 
+## 피치 트림과 무게 예시 (2027-01-02)
+
+- 이륙 전에 무게중심을 보고 휠 옆 CG 눈금으로 맞추고, 초록 띠가 이륙 범위다. 휠을 손으로 돌리면 전기 조작보다 우선하고 자동조종이 풀린다. 착륙해 자세가 2.5° 아래로 5초 넘게 있으면 0으로 돌아온다: [AviationHunt](https://www.aviationhunt.com/a320-thrust-lever-and-pitch-trim/), [Aviation library](https://aviationlib.com/docs/a320-pitch-trim-wheel/) (둘 다 2차 자료)
+- 뜨면 자동 트림이 작동한다: [FlyByWire 트림 휠 안내](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/pedestal/thrust-pitch-trim/), 시동 뒤 FUEL PRED의 CG로 맞춘다: [FlyByWire MCDU 준비](https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/preparing-mcdu/) (모의비행 자료)
+- 승객 84 kg(손짐 포함), 국내선 부친 짐 11 kg: EASA 표준값. 검색 결과의 발췌만 봤다
+- 빈 비행기 42.6 t, CG 27.4%, 연료 배분은 예시다. CG와 트림 각도의 공식 대응표는 읽지 못했다. UP 0.3은 이 모형의 휠 눈금(사진에서 옮긴 것)에서 읽은 값이다
+- 비행 중 트림이 움직이는 폭(`flight.js`의 `autoTrim`)과 V 속도(135/138/142)는 계산한 값이 아니다. 만석 무게로 V 속도를 다시 계산하지 않았다
+
 ## 찾지 못한 것
 
 - ENG MASTER와 엔진 화재 조치를 누가 하는지(화면에서 비워 두었다)

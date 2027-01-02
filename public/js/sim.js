@@ -115,6 +115,21 @@ const V = (id) => S.v[id];
 let cutList;
 const cut = (k) => (cutList || (cutList = Object.values(C).filter((c) => c.cut))).some((c) => c.cut === k && V(c.id));
 const air = () => S.fl.alt > 2;
+/* 피치 트림(THS). 휠 값 0~70은 DN 3.0 ~ UP 4.0을 0.1°씩 나눈 것이다. 눈금 자리(mm)는 scene.js의 pedADeco와 같다 */
+const THS_TO = 0.3; // 이륙 설정(예시): 무게중심 27.4%를 휠 옆 CG 눈금에 맞춘 값
+const THSY = [[4, 44], [3, 58.5], [2, 76], [1, 98], [0, 118], [-1, 139.5], [-2, 161.5], [-3, 176.5]];
+const thsY = (d) => {
+  let i = 1;
+  while (i < THSY.length - 1 && d < THSY[i][0]) i++;
+  const [a, ya] = THSY[i - 1],
+    [b, yb] = THSY[i];
+  return ya + ((a - d) / (a - b)) * (yb - ya);
+};
+const thsAt = (v) => (v - 30) / 10; // 휠 값 -> 각도
+const thsText = (d) => {
+  const r = Math.round(d * 10) / 10;
+  return r ? `${r > 0 ? 'UP' : 'DN'} ${Math.abs(r).toFixed(1)}` : '0.0';
+};
 const bothRun = () => S.eng[1].run && S.eng[2].run;
 const Q = {
   gen: (n) => S.eng[n].n2 > 55 && V('gen' + n) && !S.fpb[n] && !S.idg[n],

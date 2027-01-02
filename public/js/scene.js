@@ -3448,8 +3448,16 @@ function buildMover(p, c, grp) {
       pv.add(t);
     }
     bake(pv);
-    T = () => [-(V(id) - 5) * 0.5];
-    A = (q) => (pv.rotation.x = q[0]);
+    // 옆 눈금을 가리키는 흰 바늘. 볼록한 눈금면 위를 따라 움직인다
+    const dx = (id === 'trimL' ? 29.6 : -29.6) / 1000,
+      mark = Bx(0.0095, 0.0024, 0.0016, mWht, dx, 0, 0);
+    o.add(mark);
+    T = () => [(V(id) - 30) * 0.1, thsY(thsAt(V(id)))]; // UP은 휠 윗면이 조종사 쪽으로
+    A = (q) => {
+      pv.rotation.x = q[0];
+      mark.position.y = (c.y - q[1]) / 1000;
+      mark.position.z = humpT((p.h / 2 - q[1]) / 1000) + 0.0016;
+    };
   } else if (c.t === 'tog') {
     const big = p.id === 'ovhd' && c.w === 17,
       ov = big ? 1.5 : 1;

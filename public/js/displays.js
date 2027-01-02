@@ -92,16 +92,16 @@ const MP = {
     ['CRZ FL/TEMP', 'FL280/-41°', '', ''],
   ],
   INITB: () => [
-    ['TAXI', '0.2', 'ZFW/ZFWCG', '52.2/27.0'],
+    ['TAXI', '0.2', 'ZFW/ZFWCG', '59.7/27.0'],
     ['TRIP/TIME', '2.3/0050', 'BLOCK', '6.4'],
-    ['RTE RSV', '0.1', 'TOW', '58.4'],
-    ['ALTN/TIME', '1.4/0030', 'LW', '56.1'],
+    ['RTE RSV', '0.1', 'TOW', '65.9'],
+    ['ALTN/TIME', '1.4/0030', 'LW', '63.6'],
     ['FINAL/TIME', '1.1/0030', 'EXTRA', '1.3'],
   ],
   PERF: () => [
     ['V1', VS.v1 + '', 'RWY', '32R'],
     ['VR', VS.vr + '', 'TO SHIFT', '[  ]*'],
-    ['V2', VS.v2 + '', 'FLAPS/THS', '1/UP0.2'],
+    ['V2', VS.v2 + '', 'FLAPS/THS', '1/UP0.3'],
     ['TRANS ALT', '14000', 'FLEX TO', '50°'],
     ['THR RED/ACC', '1500/1500', 'ENG OUT', '1500'],
     ['', '', 'NEXT', 'PHASE>'],
@@ -135,7 +135,7 @@ const MP = {
   FUEL: () => [
     ['AT', 'RKPC', 'EFOB', '3.9'],
     ['ALTN', 'RKPK', 'EFOB', '2.5'],
-    ['GW/CG', f1((58600 - S.fu[1] - S.fu[2]) / 1000) + '/27.4', 'FOB', f1((6400 - S.fu[1] - S.fu[2]) / 1000)],
+    ['GW/CG', f1((66100 - S.fu[1] - S.fu[2]) / 1000) + '/27.4', 'FOB', f1((6400 - S.fu[1] - S.fu[2]) / 1000)],
     ['FINAL/TIME', '1.1/0030', 'EXTRA', '1.3'],
   ],
   RAD: () => {
@@ -1853,8 +1853,9 @@ const SDP = {
     cp('SEC', 384, 182, 3);
     T(g, 'PITCH TRIM', 238, 257, W_, 18, 'center');
     sdHy(g, 'GY', 318, 257, h);
-    sdN(g, '0.2', 246, 280, 20, h.g || h.y ? G : AM);
-    T(g, '° UP', 248, 280, h.g || h.y ? G : AM, 19);
+    const ths = thsAt(V('trimL'));
+    sdN(g, Math.abs(ths).toFixed(1), 246, 280, 20, h.g || h.y ? G : AM);
+    T(g, ths < -0.05 ? '° DN' : '° UP', 248, 280, h.g || h.y ? G : AM, 19);
     T(g, 'RUD', 261, 315, W_, 18, 'center');
     gl([230, 313], [182, 319], [182, 305], [211, 293]);
     gl([292, 313], [340, 319], [340, 305], [311, 293]);
@@ -2250,7 +2251,7 @@ const DR = {
     T(g, 'H', 257, 487, CY, 14, 'center');
     T(g, u[1], 268, 486, G, 20);
     T(g, 'GW', 334, 466, W_, 19);
-    T(g, String(Math.round((58600 - S.fu[1] - S.fu[2]) / 100) * 100), 440, 466, G, 19, 'right');
+    T(g, String(Math.round((66100 - S.fu[1] - S.fu[2]) / 100) * 100), 440, 466, G, 19, 'right');
     T(g, 'KG', 452, 466, CY, 18);
     T(g, 'CG', 334, 488, W_, 19);
     T(g, '28.1', 440, 488, G, 19, 'right');
