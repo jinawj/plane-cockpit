@@ -621,34 +621,17 @@ const PAS = {
     [
       'Ladies and gentlemen, good day. This is your captain speaking.',
       'Welcome aboard GARAM 320 to Jeju. Our flight time today will be about one hour.',
-      'We will be leaving the gate shortly. Please sit back, relax, and enjoy the flight.',
     ],
     [
       '손님 여러분, 안녕하십니까. 기장입니다.',
       '제주로 가는 가람 320편에 오신 것을 환영합니다. 오늘 비행시간은 한 시간쯤입니다.',
-      '곧 출발하겠습니다. 편안한 여행 되시기 바랍니다.',
     ],
   ],
-  climb: [PAC, ['손님 여러분, 비행기가 안전한 높이에 오를 때까지 좌석벨트를 계속 매 주시기 바랍니다.']],
   belts: [
     PAC,
     [
       '손님 여러분, 방금 좌석벨트 표시등이 꺼졌습니다.',
       '비행 중에는 갑자기 흔들릴 수 있으니, 자리에 앉아 계실 때는 좌석벨트를 계속 매 주시기 바랍니다.',
-      '잠시 후 음료를 준비해 드리겠습니다.',
-    ],
-  ],
-  cruise: [
-    PAF,
-    [
-      'Ladies and gentlemen, this is your captain speaking.',
-      'We have reached our cruising altitude of twenty eight thousand feet, and we expect to land in Jeju in about thirty minutes.',
-      'Please keep your seat belt fastened while you are seated. Thank you for flying with us.',
-    ],
-    [
-      '손님 여러분, 기장입니다.',
-      '순항고도 28,000피트에 올랐습니다. 제주에는 30분쯤 뒤에 도착할 예정입니다.',
-      '자리에 앉아 계실 때는 좌석벨트를 매 주시기 바랍니다. 저희 항공편을 이용해 주셔서 감사합니다.',
     ],
   ],
   tod: [
@@ -656,15 +639,8 @@ const PAS = {
     [
       'Ladies and gentlemen, this is the captain again.',
       'We have just started our descent, and we expect to land in Jeju in about twenty minutes.',
-      'The wind at the airport is light, from the northeast.',
-      'The seat belt sign will come on shortly. Please return to your seat and fasten your seat belt. Thank you.',
     ],
-    [
-      '손님 여러분, 다시 기장입니다.',
-      '방금 내려가기 시작했습니다. 제주에는 20분쯤 뒤에 착륙할 예정입니다.',
-      '공항에는 북동쪽에서 약한 바람이 불고 있습니다.',
-      '곧 좌석벨트 표시등이 켜집니다. 자리로 돌아가 좌석벨트를 매 주시기 바랍니다. 감사합니다.',
-    ],
+    ['손님 여러분, 다시 기장입니다.', '방금 내려가기 시작했습니다. 제주에는 20분쯤 뒤에 착륙할 예정입니다.'],
   ],
   landing: [PAF, ['Cabin crew, prepare for landing.'], ['승무원 여러분, 착륙을 준비해 주십시오.']],
   stay: [
@@ -1250,7 +1226,6 @@ const mkTO = () => [
     ...put({ flap: 0 }),
     wait: () => S.fl.ias > VS.S,
     ...CO.flap('zero', '0'),
-    pa: 'climb',
     nx: 1,
     v: 1,
     d: '속도가 충분히 붙으면(S 속도) 플랩을 접습니다. 너무 일찍 접으면 날개의 힘이 모자라고, 너무 늦으면 플랩이 견딜 수 있는 속도를 넘습니다.',
@@ -1500,7 +1475,6 @@ const mkCR = () =>
       t: 'ECAM CRUISE',
       a: '계통 확인',
       chk: ['ewd', 'sd'],
-      pa: 'cruise',
       d: '순항에 들면 조종사는 주로 지켜봅니다. 아래쪽 ECAM에 연료 사용량, 객실 고도, 객실 온도가 한 화면으로 나옵니다. 바깥은 28,000 ft지만 객실은 5,600 ft쯤의 산 위와 비슷하게 눌러 둡니다.',
     },
     {
