@@ -620,7 +620,7 @@ function ptuWave(sr, long) {
   SND.set = (on, vol = SND.vol) => {
     SND.on = on;
     SND.vol = vol;
-    if (!on) (hush(), SND.paHush());
+    if (!on) (stop(shout), hush(), SND.paHush());
     if (!on && window.speechSynthesis) speechSynthesis.cancel();
     if (on) start();
     if (A) {
@@ -635,7 +635,10 @@ function ptuWave(sr, long) {
   };
   /* 미리 만들어 둔 목소리(voice/). 무전이면 좁은 대역과 찌그러짐과 잡음을 더한다 */
   const clips = new Map();
-  let talk = null;
+  let talk = null, // 무전과 사람 말
+    shout = null, // 조종실 호출(비행기 음성, 동료 조종사). 무전과 겹쳐도 서로 끊지 않는다
+    rxOut = null; // 무전이 지나는 곳. 호출이 나는 동안 줄인다
+  const busy = (x) => x && (!x.end || x.end > now());
   const clip = (f) => {
     if (!clips.has(f))
       clips.set(
@@ -647,14 +650,16 @@ function ptuWave(sr, long) {
       );
     return clips.get(f);
   };
-  const hush = () => {
-    if (!talk) return;
-    for (const q of talk.src)
+  const stop = (x) => {
+    for (const q of x?.src || [])
       try {
         q.stop();
       } catch (e) {
         /* 이미 끝난 소리 */
       }
+  };
+  const hush = () => {
+    stop(talk);
     talk = null;
     duck();
   };
@@ -662,7 +667,8 @@ function ptuWave(sr, long) {
   let paOut = null,
     paNow = null;
   const duck = () => {
-    if (paOut) paOut.gain.setTargetAtTime(talk && (!talk.end || talk.end > now()) ? 0.14 : 0.5, now(), 0.08);
+    if (paOut) paOut.gain.setTargetAtTime(busy(talk) || busy(shout) ? 0.14 : 0.5, now(), 0.08);
+    if (rxOut) rxOut.gain.setTargetAtTime(busy(shout) ? 0.45 : 1, now(), 0.04);
   };
   SND.paHush = () => {
     try {
@@ -708,7 +714,10 @@ function ptuWave(sr, long) {
     talk = { src: [q], end: t + buf.duration + 0.3 };
     duck();
     const g = A.createGain();
-    g.connect(out);
+    if (radio) {
+      if (!rxOut) (rxOut = A.createGain()).connect(out);
+      g.connect(rxOut);
+    } else g.connect(out);
     // 스피커 음량 노브와 VHF1 수신 버튼을 그대로 따른다
     const ld = Math.min(1.4, (V('bL2') ?? 5) / 5);
     if (!radio) {
@@ -768,6 +777,8 @@ function ptuWave(sr, long) {
   // 곧 나올 문구를 미리 받아 둔다
   // 처음으로 돌아갈 때: 하던 말을 끊는다
   SND.hush = () => {
+    stop(shout);
+    shout = null;
     hush();
     SND.paHush();
     window.speechSynthesis && speechSynthesis.cancel();
@@ -781,6 +792,7 @@ function ptuWave(sr, long) {
     const q = vox(o, text);
     if (!SND.on || !SND.voice || !A) return 0;
     if (!q) return synth(text, o) * (1 + text.length * 0.065);
+    if (o.who === 'AIR' || o.who === 'CALL') return (cockpit(q[0]), q[1]);
     hush();
     window.speechSynthesis && speechSynthesis.cancel();
     const me = (talk = { src: [] });
@@ -789,6 +801,22 @@ function ptuWave(sr, long) {
       b ? play(b, /GARAM|[가-힣]* ?관제|관제탑|허가|승무원/.test(text + o.who)) : synth(text, o);
     });
     return q[1];
+  };
+  const cockpit = (file) => {
+    stop(shout); // 호출끼리는 새것이 앞의 것을 대신한다
+    const me = (shout = { src: [] });
+    clip(file).then((b) => {
+      if (shout !== me || !b) return;
+      const q = A.createBufferSource(),
+        g = A.createGain();
+      q.buffer = b;
+      g.gain.value = 1.1;
+      q.connect(g).connect(out);
+      me.src.push(q);
+      me.end = now() + b.duration;
+      duck();
+      q.start();
+    });
   };
   const synth = (text, o) => {
     const sp = window.speechSynthesis;
