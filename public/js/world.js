@@ -94,7 +94,17 @@ const LIT_V = (q) => {
   q.vertexShader = q.vertexShader
     .replace(
       '#include <common>',
-      '#include <common>\nuniform vec3 uCam; varying vec3 vW,vR;\n#ifdef K_PAVE\nattribute vec3 rw; varying vec3 vP;\n#endif\n#if defined(K_HILL)||defined(K_HULL)\nvarying vec3 vN;\n#endif',
+      '#include <common>\nuniform vec3 uCam; uniform vec2 uAp; varying vec3 vW,vR; varying float vAp;\n#ifdef K_PAVE\nattribute vec3 rw; varying vec3 vP;\n#endif\n#if defined(K_HILL)||defined(K_HULL)\nvarying vec3 vN;\n#endif',
+    )
+    // 공항 풍경의 가장자리: 산과 건물은 낮아지면서 투명해진다(바깥은 land.js가 그린 땅)
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      { float d=length((modelMatrix*vec4(transformed,1.)).xz); vAp=1.-smoothstep(uAp.x-uAp.y,uAp.x,d);
+      #if defined(K_HILL)||defined(K_CITY)||defined(K_TREE)
+        transformed.y*=vAp;
+      #endif
+      }`,
     )
     .replace(
       '#include <fog_vertex>',
@@ -114,7 +124,7 @@ const LIT_V = (q) => {
       #ifdef K_PAVE
         varying vec3 vP;
       #endif
-      varying vec3 vW,vR; uniform vec3 uSl,uAm,uGd; uniform float uFar,uCl,uT,uShP,uLk; uniform sampler2D uN,uSh; uniform mat4 uShM; uniform vec4 uFl,uLp;
+      varying vec3 vW,vR; varying float vAp; uniform vec2 uAp,uCap; uniform vec3 uSl,uAm,uGd; uniform float uFar,uCl,uT,uShP,uLk; uniform sampler2D uN,uSh; uniform mat4 uShM; uniform vec4 uFl,uLp;
       #if defined(K_HILL)||defined(K_HULL)
         varying vec3 vN;
       #endif
@@ -230,13 +240,21 @@ const LIT_V = (q) => {
           #endif
         #endif
       #endif
-      float fz=1.-exp(-pow(D/uFar,1.35)); fz=max(fz,smoothstep(38000.,56000.,D));
+      float fz=1.-exp(-pow(D/uFar,1.35)); fz=max(fz,smoothstep(uCap.x,uCap.y,D));
       gl_FragColor.rgb=mix(c+em,hazeC(V),fz);
+      #ifdef K_PAVE
+        gl_FragColor.a*=vAp;
+      #else
+        gl_FragColor.a=1.-smoothstep(uAp.x-uAp.y,uAp.x,length(vW.xz));
+      #endif
       }`,
     );
 };
 const wMat = (o, kind = 'BLD') => {
   const m = new X3.MeshBasicMaterial({ fog: false, ...o });
+  // transparent를 켜지 않고 섞는다. 켜면 그리는 순서가 바뀐다
+  if (!o.transparent)
+    Object.assign(m, { blending: X3.CustomBlending, blendSrcAlpha: X3.OneFactor, blendDstAlpha: X3.OneMinusSrcAlphaFactor });
   m.defines = { ['K_' + kind]: 1 };
   m.extensions = { derivatives: true };
   m.onBeforeCompile = LIT_V;
@@ -1168,7 +1186,7 @@ function buildWorld() {
   );
   W.sky.renderOrder = -20;
   W.sky.frustumCulled = false;
-  wscene.add(W.sky);
+  lscene.add(W.sky);
   const soft = signTex(128, 128, (g) => {
     const k = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     k.addColorStop(0, '#fff');
@@ -1180,7 +1198,7 @@ function buildWorld() {
   });
   W.sun = new X3.Sprite(new X3.SpriteMaterial({ map: soft, fog: false, depthTest: false, depthWrite: false }));
   W.sun.renderOrder = -19;
-  wscene.add(W.sun);
+  lscene.add(W.sun);
   const st = [];
   for (let i = 0; i < 700; i++) {
     const a = R() * 6.283,
@@ -1202,13 +1220,13 @@ function buildWorld() {
   );
   W.stars.renderOrder = -18;
   W.stars.frustumCulled = false;
-  wscene.add(W.stars);
+  lscene.add(W.stars);
   W.pt = new X3.ShaderMaterial({
-    uniforms: { k: { value: 1 }, px: { value: 1 }, far: { value: 0 }, hl: { value: 1 } },
-    vertexShader: `attribute vec3 color; attribute float sz; uniform float k,px,far,hl; varying vec3 c; varying float a;
+    uniforms: { k: { value: 1 }, px: { value: 1 }, far: { value: 0 }, hl: { value: 1 }, uAp: LU.uAp, uFar: LU.uFar },
+    vertexShader: `attribute vec3 color; attribute float sz; uniform vec2 uAp; uniform float k,px,far,hl,uFar; varying vec3 c; varying float a;
       void main(){ vec4 p = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*p; float d=-p.z;
         float s = abs(sz); gl_PointSize = px*s*clamp(900./max(d,1.),1.7,9.)*hl; c=color;
-        a = (sz<0.? far : k)*clamp(1.25-d/26000.,0.,1.); }`,
+        a = (sz<0.? far : k)*clamp(1.25-d/max(26000.,uFar*1.2),0.,1.)*(1.-smoothstep(uAp.x-uAp.y,uAp.x,length(position.xz))); }`,
     // 가운데는 밝은 알맹이, 둘레는 번진 빛. 밤에는 hl이 커져 더 번진다
     fragmentShader: `uniform float hl; varying vec3 c; varying float a; void main(){ float r=length(gl_PointCoord-.5)*2.; if(r>1.) discard;
         float q=r*hl, core=max(0.,1.-q*q), halo=(1.-r)*(1.-r)*.42*step(1.01,hl);
@@ -2213,7 +2231,42 @@ function ambient(f) {
     W.mar.a[1].rotation.x = -w;
     if (jbWant()) W.mar.a.forEach((a) => (a.rotation.x = 0));
   }
-  W.cg.position.x = Math.sin(t / 500) * 1400;
+  cloudStep(f, t);
+}
+/* 구름 조각은 비행기 둘레 54km 안에서 되풀이된다. 기준 공항이 바뀌면 묶음째 옮겨 제자리에 있게 한다 */
+const CBOX = 27000;
+function cloudStep(f, t) {
+  const g = W.cg;
+  if (g.ap !== f.ap) {
+    if (g.ap && f.rt) {
+      // 새 공항 좌표에서 본 옛 좌표: 비행기 자리를 맞추고 활주로 방위의 차이만큼 돌린다
+      const a = g.rotation.y + (ORG[f.ap].b - ORG[g.ap].b) * D2R,
+        [lx, lz] = g.lp;
+      g.rotation.y = a;
+      g.position.set(f.x - (lx * Math.cos(a) + lz * Math.sin(a)), 0, f.z - (-lx * Math.sin(a) + lz * Math.cos(a)));
+    } else (g.position.set(0, 0, 0), (g.rotation.y = 0));
+    g.ap = f.ap;
+  }
+  const c = Math.cos(g.rotation.y),
+    s = Math.sin(g.rotation.y),
+    dx = f.x - g.position.x,
+    dz = f.z - g.position.z,
+    lx = dx * c - dz * s,
+    lz = dx * s + dz * c,
+    y = f.alt * FT,
+    w = (v) => v - Math.floor((v + CBOX) / (2 * CBOX)) * 2 * CBOX;
+  g.lp = [lx, lz];
+  for (const o of g.children) {
+    const u = o.userData,
+      x = w(u.x + t * 3 - lx),
+      z = w(u.z - lz),
+      d = Math.hypot(x, z),
+      near = Math.hypot(d, y - u.y) / u.w,
+      // 테두리에서는 작아지며 사라지고, 코앞에 오면 작아진다
+      k = Math.max(0.001, Math.min(1, (CBOX - d) / 6000, f.alt > 1500 ? near * 1.1 - 0.15 : 1));
+    o.position.set(x + lx, u.y, z + lz);
+    o.scale.set(u.w * k, u.w * 0.42 * k, 1);
+  }
 }
 function scenery(k, A, R, tw) {
   const ss = k === 'ss',
@@ -2753,8 +2806,7 @@ function clouds(R) {
       w = 900 + R() * 2200,
       a = R() * 6.283,
       d = 2500 + Math.sqrt(R()) * 24000;
-    s.scale.set(w, w * 0.42, 1);
-    s.position.set(Math.cos(a) * d, 1050 + R() * 900, Math.sin(a) * d - 3000);
+    s.userData = { w, x: Math.cos(a) * d, y: 1050 + R() * 900, z: Math.sin(a) * d - 3000 };
     s.renderOrder = 3;
     W.cg.add(s);
   }
@@ -2928,7 +2980,18 @@ function renderWorld(mode) {
   });
   c.needsUpdate = true;
   shadowMap(f, yw, mode === 'ext');
+  // 하늘과 먼 땅을 먼저 그리고 그 위에 공항 풍경을 얹는다
+  lcam.matrixAutoUpdate = false;
+  lcam.matrix.copy(wcam.matrix);
+  lcam.aspect = wcam.aspect;
+  lcam.fov = wcam.fov;
+  lcam.near = Math.max(20, Math.min(2500, y * 0.3));
+  lcam.updateProjectionMatrix();
+  lcam.updateMatrixWorld(true);
+  landPose(f);
   gl.clear();
+  gl.render(lscene, lcam);
+  gl.clearDepth();
   gl.render(wscene, wcam);
   gl.clearDepth();
 }
