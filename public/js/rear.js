@@ -488,6 +488,7 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       o.add(...L);
       bake(o);
       scene.add(o);
+      return o;
     },
     spot = (...a) => spotA(0, ...a),
     // 앞변: 위에서 아래로 [앞 끝에서 뒤로 잰 거리, 높이]. 뒤의 고무 띠와 기둥 띠도 이 선을 따라간다
@@ -503,12 +504,6 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       [0.199, -0.158, 0.008],
     ],
     edge = (d, a = 0, b = EDGE.length) => EDGE.slice(a, b).map(([x, t, r]) => [U - x + d, t, r]),
-    vent = [
-      [U - 0.133, 0.5],
-      [U - 0.207, 0.474],
-      [U - 0.1755, 0.327],
-      [U - 0.1075, 0.355],
-    ],
     pocket = [
       [U - 0.12, -0.052, 0.008],
       [U - 0.158, 0.022, 0.012],
@@ -530,7 +525,6 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       [0.15, H - 0.085, 0.06],
     ]),
     hole(pocket, 0.03),
-    hole(inset(vent, 0.011), 0.014),
   );
   solid(body, 0, FACE, RM.pale, 0.009);
   // 남색 덩어리가 고무 띠 속으로 꽂히는 선(위에서 아래로)
@@ -663,66 +657,142 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     Cy(0.0095, 0.0095, 0.002, mBlk, 0, 0, 0.0015, 20).rotateX(Math.PI / 2),
     mesh(new X3.TorusGeometry(0.0062, 0.0014, 8, 24), M0.brass, 0, -0.001, 0.003),
   );
-  // 송풍구 판: 도톰한 테두리 안에 오목하게 들어간 남색 판
-  {
-    const rim = poly(inset(vent, -0.003), 0.022);
-    rim.holes.push(hole(inset(vent, 0.009), 0.014));
-    solid(rim, FACE - 0.006, FACE + 0.001, RM.pale, 0.0025);
-    solid(poly(inset(vent, 0.005), 0.014), 0.026, FACE - 0.01, M0.navy, 0.002);
-  }
-  // 실제 사진의 배치: 위에서부터 굵어지는 흰 호, 소용돌이 무늬의 큰 톱니 노브, 작은 단추, ON/OFF 네모 스위치.
-  // 겉면이 휘어 있어 한 평면에 모아 놓으면 아래쪽이 묻힌다. 부품마다 제 자리의 면에 붙인다(y는 판 가운데에서 위로 잰 거리)
-  const on = (y, ...L) =>
-      spotA(0.2, U - 0.156 - Math.sin(0.2) * y, 0.414 + Math.cos(0.2) * y, FACE - 0.01, ...L),
-    ribs = [...Array(18)].map((_, i) => {
-      const a = (i / 18) * Math.PI * 2,
-        r = Bx(0.003, 0.0048, 0.012, mBlk, Math.cos(a) * 0.0189, Math.sin(a) * 0.0189, 0.0065);
+  postUnit(at, spotA, U, FACE, q, M0);
+}
+/* 옆창 앞 기둥의 조작판. 실제 사진대로 모서리가 둥근 직사각형 판 한 장이 기둥 겉면에 얹히고,
+   노브, 단추, ON/OFF 스위치가 모두 판에 수직으로 서며 판의 변과 나란하다. 좌표는 판 가운데가 원점(m) */
+function postUnit(at, spotA, U, FACE, q, M0) {
+  const W = 0.072,
+    L = 0.138,
+    A = 0.2, // 기둥을 따라 뒤로 눕는 각도
+    X0 = U - 0.15,
+    T0 = 0.41,
+    body = M0.unit || (M0.unit = Mt('#5b6c80', 0.5, 0.05, 0.36)),
+    rim = M0.unitRim || (M0.unitRim = Mt('#8496aa', 0.35, 0.1, 0.36)),
+    paddle = M0.unitKey || (M0.unitKey = Mt('#39414d', 0.4, 0.1, 0.36)),
+    ring = (w, h, r, iw, ih, ir, z, d, m) => {
+      const sh = rrect(new X3.Shape(), 0, 0, w, h, r);
+      sh.holes.push(rrect(new X3.Path(), 0, 0, iw, ih, ir));
+      const b = 0.0015,
+        g = new X3.ExtrudeGeometry(sh, { depth: d - b * 2, bevelSize: b, bevelThickness: b, bevelSegments: 3 });
+      return mesh(g, m, 0, 0, z + b);
+    },
+    // 그림을 입힌 납작한 면. 판과 같은 밝기로 빛나 색이 따로 놀지 않는다
+    print = (geo, w, h, draw) => {
+      const c = document.createElement('canvas'),
+        k = 512 / Math.max(w, h);
+      c.width = Math.round(w * k);
+      c.height = Math.round(h * k);
+      const g = c.getContext('2d');
+      g.translate(c.width / 2, c.height / 2);
+      g.scale(k, -k); // 판 좌표(m, 위가 +)로 그린다
+      draw(g, k);
+      const t = new X3.CanvasTexture(c),
+        m = new X3.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', roughness: 0.5 });
+      m.emissiveIntensity = m.userData.e0 = 0.36;
+      glow.push(m);
+      return mesh(geo, shade(m));
+    },
+    face = print(new X3.PlaneGeometry(W - 0.008, L - 0.008), W - 0.008, L - 0.008, (g, k) => {
+      g.fillStyle = '#5b6c80';
+      g.fillRect(-W, -L, W * 2, L * 2);
+      // 눈금 호: 왼쪽 끝은 가늘고 오른쪽 끝으로 갈수록 굵다
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      const arc = (u, r) => {
+        const a = ((122 - u * 64) * Math.PI) / 180;
+        return [Math.cos(a) * r, 0.018 + Math.sin(a) * r];
+      };
+      for (let i = 0; i <= 24; i++) g[i ? 'lineTo' : 'moveTo'](...arc(i / 24, 0.0258 + (i / 24) * 0.0048));
+      for (let i = 24; i >= 0; i--) g.lineTo(...arc(i / 24, 0.025));
+      g.fill();
+      for (const [s, y] of [
+        ['ON', -0.0315],
+        ['OFF', -0.0592],
+      ]) {
+        g.save();
+        g.translate(0, y);
+        g.scale(1 / k, -1 / k);
+        txt(g, s, 0, 0, 0.0062 * k, '#ffffff');
+        g.restore();
+      }
+    }),
+    // 노브 앞면: 은색 원 안의 S자 줄무늬
+    logo = print(new X3.CircleGeometry(0.0128, 40), 0.0256, 0.0256, (g) => {
+      const R = 0.0128,
+        disc = (r, c) => {
+          g.fillStyle = c;
+          g.beginPath();
+          g.arc(0, 0, r, 0, Math.PI * 2);
+          g.fill();
+        };
+      disc(R, '#c9cfd6');
+      disc(R * 0.86, '#15181d');
+      disc(R * 0.76, '#c9cfd6');
+      g.strokeStyle = '#15181d';
+      g.lineWidth = R * 0.11;
+      for (const d of [-0.34, 0, 0.34]) {
+        g.beginPath();
+        g.moveTo(R * 0.8, (d + 0.3) * R);
+        g.bezierCurveTo(-R * 0.7, (d + 0.75) * R, R * 0.7, (d - 0.75) * R, -R * 0.8, (d - 0.3) * R);
+        g.stroke();
+      }
+    }),
+    // 노브: 판에서 곧게 솟은 원통. 옆면에 세로 잔홈
+    K = 0.018,
+    ridges = [...Array(24)].map((_, i) => {
+      const a = (i / 24) * Math.PI * 2,
+        r = Bx(0.0019, 0.0022, 0.018, mBlk, Math.cos(a) * 0.0163, K + Math.sin(a) * 0.0163, 0.012);
       r.rotation.z = a - Math.PI / 2;
       return r;
     }),
-    swirl = [0, 1, 2, 3].map((k) => {
-      const pts = [...Array(13)].map((_, i) => {
-        const u = i / 12,
-          a = (k * Math.PI) / 2 - u * 3.6,
-          r = 0.0018 + u * 0.0115;
-        return v3(Math.cos(a) * r, Math.sin(a) * r, 0.0163);
-      });
-      return mesh(new X3.TubeGeometry(new X3.CatmullRomCurve3(pts), 24, 0.0008, 6), mWht);
-    }),
-    // 눈금 호: 왼쪽 끝은 가늘고 오른쪽 끝으로 갈수록 굵다
-    wedge = new X3.Shape(),
-    arc = (u, r) => {
-      const a = ((125 - u * 70) * Math.PI) / 180;
-      return [Math.cos(a) * r, Math.sin(a) * r];
-    },
-    label = (t) => {
-      const p = plate(0.014, 0.0056, [t], '#343f51', '#ffffff');
-      p.position.z = 0.0008;
-      return p;
-    };
-  for (let i = 0; i <= 24; i++) wedge[i ? 'lineTo' : 'moveTo'](...arc(i / 24, 0.027 + (i / 24) * 0.0045));
-  for (let i = 24; i >= 0; i--) wedge.lineTo(...arc(i / 24, 0.0262));
-  on(
-    0.012,
-    Cy(0.018, 0.0195, 0.015, mBlk, 0, 0, 0.0075, 36).rotateX(Math.PI / 2),
-    ...ribs,
-    mesh(new X3.TorusGeometry(0.015, 0.0008, 8, 36), mMet, 0, 0, 0.0155),
-    ...swirl,
-    mesh(new X3.ShapeGeometry(wedge), mWht, 0, 0, 0.0012),
+    // 누름 단추와 스위치
+    B = -0.0145,
+    S = -0.0445,
+    rocker = Bx(0.0108, 0.0128, 0.005, paddle, 0, S, 0.0055);
+  face.position.z = 0.0026;
+  logo.position.set(0, K, 0.0236);
+  rocker.rotation.x = -0.2; // ON 쪽이 들어가 있다
+  const o = spotA(
+    A,
+    X0,
+    T0,
+    FACE,
+    tile(W, L, 0.022, 0.012, body, 0, 0, -0.02),
+    face,
+    ring(W, L, 0.012, W - 0.01, L - 0.01, 0.008, 0.001, 0.0058, body),
+    ring(W - 0.007, L - 0.007, 0.0095, W - 0.01, L - 0.01, 0.008, 0.0045, 0.0032, rim),
+    Cy(0.0163, 0.017, 0.021, mBlk, 0, K, 0.0128, 40).rotateX(Math.PI / 2),
+    ...ridges,
+    logo,
+    mesh(new X3.TorusGeometry(0.0052, 0.0014, 10, 28), body, 0, B, 0.0032),
+    Cy(0.003, 0.0033, 0.004, mBlk, 0, B, 0.0042, 20).rotateX(Math.PI / 2),
+    Cy(0.001, 0.001, 0.001, mMet, 0, B, 0.0065, 10).rotateX(Math.PI / 2),
+    mesh(ring(0.018, 0.0195, 0.0025, 0.012, 0.0142, 0.001, 0, 0.0048, mBlk).geometry, mBlk, 0, S, 0.0041),
+    ring(0.019, 0.0205, 0.003, 0.018, 0.0195, 0.0025, 0, 0.0036, rim).translateY(S).translateZ(0.0028),
+    rocker,
   );
-  on(
-    -0.0172,
-    Cy(0.0048, 0.0054, 0.004, mBlk, 0, 0, 0.002, 18).rotateX(Math.PI / 2),
-    Cy(0.0014, 0.0014, 0.001, mMet, 0, 0, 0.0043, 10).rotateX(Math.PI / 2),
-  );
-  on(-0.03, label('ON'));
-  on(
-    -0.0418,
-    tile(0.0155, 0.0155, 0.004, 0.0015, mBlk, 0, 0, 0),
-    tile(0.01, 0.0115, 0.002, 0.001, mMet, 0, 0, 0.0035),
-    tile(0.0078, 0.0092, 0.004, 0.001, mBlk, 0, 0, 0.004),
-  );
-  on(-0.0545, label('OFF'));
+  // 겉면 좌표는 비틀려 있어 가로축을 기준으로 잡으면 판이 기둥과 어긋난다. 세로축을 기둥에 맞추고 가로는 거기에 직각
+  const e = 0.01,
+    surf = (x, t) => at(x, t, FACE),
+    Y = surf(X0 - Math.sin(A) * e, T0 + Math.cos(A) * e)
+      .sub(surf(X0 + Math.sin(A) * e, T0 - Math.cos(A) * e))
+      .normalize(),
+    Z = surf(X0 - q * e, T0)
+      .sub(surf(X0 + q * e, T0))
+      .cross(Y)
+      .normalize(),
+    X = v3(0, 0, 0).crossVectors(Y, Z);
+  o.quaternion.setFromRotationMatrix(new X3.Matrix4().makeBasis(X, Y, Z));
+  o.position.copy(surf(X0, T0));
+  // 겉면이 휘어 있으니 판이 덮는 자리에서 가장 솟은 곳까지 밀어 올린다
+  let lift = 0;
+  for (let x = X0 - 0.09; x <= X0 + 0.09; x += 0.004)
+    for (let t = T0 - 0.1; t <= T0 + 0.1; t += 0.004) {
+      const d = surf(x, t).sub(o.position);
+      if (Math.abs(d.dot(X)) < W / 2 && Math.abs(d.dot(Y)) < L / 2) lift = Math.max(lift, d.dot(Z));
+    }
+  o.position.addScaledVector(Z, lift);
 }
 /* ── 조종사 좌석 ── */
 function seats() {
