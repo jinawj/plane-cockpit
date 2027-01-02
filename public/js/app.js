@@ -138,7 +138,8 @@
       x,
       y,
       el: p.el,
-      az: 0,
+      // 옆 콘솔은 창틀이 위를 덮고 있어 좌석 쪽으로 기울여 내려다본다
+      az: { conL: 34, conR: -34 }[pid] || 0,
       d: clampv((Math.max(h / 2 / T2, w / 2 / (T2 * as)) * m * PK(pid)) / 1000, 0.14, 2.2),
     });
     startFly();
@@ -2386,7 +2387,8 @@
     if (!cont) {
       const h = !e.ctrlKey && !sim.pause && view.mode !== 'ext' && view.mode !== 'cab' && hit(e),
         c = h && !h.near && h.id && C[h.id];
-      whId = c && c.t === 'knob' && !c.fix && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
+      whId =
+        c && c.t === 'knob' && !c.fix && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
       whQ = 0;
     }
     if (!whId) return false;
