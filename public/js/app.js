@@ -671,11 +671,15 @@
     if (c.t === 'pb') pressAnim(id);
     if (c.tgl && !c.gnd) S.v[id] = val;
     else if (operate(id, val) === false && c.t === 'lev') need = true;
-    if (c.spring && val)
-      later(() => {
-        S.v[id] = 0;
-        after();
-      }, 1500);
+    if (c.spring) {
+      // 손발을 떼면 돌아온다. 마지막으로 만진 때부터 센다
+      unlater(springT[id]);
+      if (val)
+        springT[id] = later(() => {
+          S.v[id] = 0;
+          after();
+        }, 1500);
+    }
     if (id === 'rtk' && val !== 1) {
       if (!Q.pwr()) toast('전원이 없어 러더 트림이 움직이지 않습니다.');
       // 손을 떼면 스프링이 가운데로 돌린다. 톡 누르면 잠깐만 돌아간다
@@ -696,6 +700,7 @@
     after();
   }
   let rtT = 0;
+  const springT = {};
   function pushB(id) {
     const c = C[id];
     st.last = [id, null, st.step];
@@ -790,6 +795,8 @@
       const v = clampv(V(id) + (side < 0 ? -1 : 1), 0, c.cont ? 10 : c.pos.length - 1);
       return v === V(id) ? toast('끝까지 돌아가 있습니다. 반대쪽을 누르거나 끌어서 돌리세요.') : setV(id, v);
     }
+    // 페달은 한 번 누르면 양발이다. 한쪽만 밟는 것은 카드의 버튼으로 한다
+    if (/^toe/.test(id)) return setV(id, 3);
     if (c.pos) setV(id, (V(id) + 1) % c.pos.length);
   }
   const thrPair = (id, s) => /^thr/.test(id) && (!s || !s.do || s.do.filter((d) => /^thr/.test(d[0])).length === 2);
@@ -1228,6 +1235,7 @@
     view.mine = undefined;
     if (away()) view.mode = 'look';
     laters.clear();
+    S.v.toeL = S.v.toeR = 0; // 밟은 채 저장된 페달이 남아 비행기가 서 있지 않게
     useAP(S.fl.ap);
     bridge();
     st.sel = st.last = null;
@@ -1285,7 +1293,7 @@
             return `<button class="res" data-proc="${k}">${q.n}${o ? `<em>${o.best ? '★'.repeat(o.best) : '끝냄'}</em>` : ''}<small>${q.s}</small></button>`;
           })
           .join('');
-    return `<h2>무엇을 해 볼까요?</h2><p>김포에서 제주까지, 조종사가 하는 일을 순서대로 따라 합니다. 아무 데서나 시작해도 됩니다.</p>${
+    return `<h2>무엇을 해 볼까요?</h2><p>김포에서 제주까지, 조종사가 하는 일을 순서대로 따라 합니다. 아무 데서나 시작해도 됩니다.</p><p>조종 게임이 아니라 절차를 배우는 학습용 시뮬레이터입니다. 조작이 빠르거나 조금 달라도 비행기는 정해진 경로로 갑니다. 꼭 필요한 조작이 빠지면 그 자리에서 기다리거나 동료 조종사가 대신합니다.</p>${
       r && PROCS[r.proc]
         ? `<button class="res go" data-go="resume">이어서 하기<small>${r.full ? '실제 비행 따라가기 · ' : ''}${PROCS[r.proc].n} · ${r.step + 1}단계부터</small></button>`
         : ''

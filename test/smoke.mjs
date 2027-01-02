@@ -396,6 +396,25 @@ const jobs = [
     })()`);
     ok('착륙 뒤 제자리에서 돌지 않고 빠져나감', did === 'vacate' && trn < 60, did + ' ' + trn);
     ok('지상 이동 중에 러더 페달이 움직임', pdl > 0.1, String(pdl));
+    // 감속 중에 일찍 밟은 발끝 브레이크: 자동 브레이크는 풀리고, 페달은 저절로 놓여 유도로에서 서지 않는다
+    await ev(`__t.startProc('ld'); Object.assign(S.v, { thr1: 1, thr2: 1, spd: 1, park: 0 });
+      Object.assign(S.fl, { ph: 'roll2', x: 0, z: -1000, alt: 0, ias: 100, rv: 1 }); __t.setTab('free'); __t.select('toeL')`);
+    await p.click('[data-set="3"]');
+    const up = await p.waitForFunction("S.fl.mb && !V('toeL')", null, { timeout: 9000 }).then(
+      () => true,
+      () => false,
+    );
+    ok('발끝 브레이크는 밟았다가 저절로 놓임', up);
+    // 고도 노브를 순항 고도에 둔 채여도 내려가서 접근을 시작한다
+    const high = await ev(`(() => {
+      const f = S.fl;
+      rtPlace(f, RLEN - TDG - 5);
+      Object.assign(f, { on: 'ld', ph: 'enr', dsc: 0, run: '', alt: CRZ, vs: 0, ias: 250, gs: 250 * KT, wait: '' });
+      S.v.falt = CRZ / 1000 - 1;
+      for (let n = 0; n < 60000 && f.ph === 'enr'; n++) flStep(0.05);
+      return [f.ph, Math.round(f.alt)];
+    })()`);
+    ok('고도를 높게 둬도 예정 강하선을 따라 접근함', high[0] === 'app' && high[1] < 5000, String(high));
   },
   async (p) => {
     // 조종석 조명과 밝기 노브

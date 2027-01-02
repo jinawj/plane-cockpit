@@ -546,6 +546,11 @@ const FPH = {
   },
   roll2(f, dt) {
     const rev = V('thr1') === 0 && V('thr2') === 0;
+    // 양발 브레이크는 언제 밟아도 자동 브레이크가 풀린다. 일찍 밟은 것을 다시 밟으라고 하지 않는다
+    if (!f.mb && (V('toeL') === 3 || V('toeR') === 3)) {
+      f.mb = 1;
+      S.v.ablo = S.v.abmed = S.v.abmax = 0;
+    }
     if (V('spd') >= 1 && V('thr1') <= 1 && S.splr < 1) {
       S.splr = Math.min(1, S.splr + dt * 1.5);
       if (S.splr === 1)
@@ -556,12 +561,7 @@ const FPH = {
     if (rev) f.rv = 1;
     if (f.ias < 68) once(f, '70', () => callout('Seventy knots', '역추력을 줄일 때입니다'));
     if (f.ias < 55 && hold(!rev, '역추력을 끄고 레버를 IDLE로 되돌리세요')) return 'hold';
-    if (f.ias < 38 && !f.mb && hold(V('toeL') === 3 || V('toeR') === 3, '양발 브레이크를 밟아 자동 브레이크를 푸세요'))
-      return 'hold';
-    if (f.ias < 38 && !f.mb) {
-      f.mb = 1;
-      S.v.ablo = S.v.abmed = S.v.abmax = 0;
-    }
+    if (f.ias < 38 && hold(f.mb, '양발 브레이크를 밟아 자동 브레이크를 푸세요')) return 'hold';
     S.abk = !f.mb;
     // 빠져나갈 유도로 입구(P6)를 지나치지 않게, 남은 거리가 짧으면 더 세게 줄인다
     const lft = f.z - P6[0][1] - 45,

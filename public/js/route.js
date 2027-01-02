@@ -197,7 +197,8 @@ FPH.enr = (f, dt) => {
   const sel = selAlt(),
     tt = rtNav(f),
     g = f.togo;
-  if (!f.dsc && g < TDG && sel < f.alt - 400) {
+  // 고도 노브를 잘못 두어도 제주에 높이 지나가지 않게, 시점을 8해리 넘기면 알아서 내려간다
+  if (!f.dsc && g < TDG && (sel < f.alt - 400 || g < TDG - 8)) {
     f.dsc = 1;
     f.on = 'ld';
     callout('Top of descent', '내려가기 시작합니다. 추력이 아이들로 줄고 기수가 조금 숙여집니다');
@@ -210,23 +211,23 @@ FPH.enr = (f, dt) => {
   if (g < gTo('YUMIN') + 4) v = V('flap') ? 190 : 210;
   f.tgt = Math.round(v);
   f.ias = near(f.ias, v, f.dsc ? 0.8 : 0.7, dt);
-  // 높이
+  // 높이. 강하 중에는 고른 고도가 예정 강하선보다 많이 높으면 강하선을 따른다
   let vs = 0;
+  const low = Math.min(Math.max(sel, 3000), desAt(g) + (g > 30 ? 4000 : 600));
   if (up) {
     vs = f.alt < 9900 ? 2300 : f.ias < v - 12 ? 900 : f.alt < 20000 ? 2200 : 1500;
     vs = Math.min(vs, (Math.min(sel, CRZ) - f.alt) * 4 + 60);
   } else if (f.dsc) {
-    const fl = Math.max(sel, 3000),
-      h = desAt(g);
+    const h = desAt(g);
     vs = ((desAt(g - 0.5) - h) / ((0.5 * NM) / f.gs)) * 60 + (h - f.alt) * 2.5;
     vs = Math.max(-3300, Math.min(0, vs));
-    vs = f.alt <= fl ? 0 : Math.max(vs, (fl - f.alt) * 4 - 40);
+    vs = f.alt <= low ? 0 : Math.max(vs, (low - f.alt) * 4 - 40);
   }
   f.vs = near(f.vs, vs, 260, dt);
   const a0 = f.alt;
   f.alt += (f.vs / 60) * dt;
   // 목표 고도를 지나치지 않는다
-  const cap = f.dsc ? Math.max(sel, 3000) : Math.min(sel, CRZ);
+  const cap = f.dsc ? low : Math.min(sel, CRZ);
   if (Math.abs(f.alt - cap) < 60 && Math.abs(f.vs) < 320) f.alt = near(f.alt, cap, 3, dt);
   if ((a0 - cap) * (f.alt - cap) < 0 && Math.abs(f.vs) < 500) ((f.alt = cap), (f.vs = 0));
   const lev = Math.abs(f.vs) < 120;
