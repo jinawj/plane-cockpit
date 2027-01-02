@@ -107,9 +107,9 @@ const thrHi = (k) => V('thr1') >= k && V('thr2') >= k;
 const sayCall = (en, who) => {
   if (typeof SND !== 'undefined' && !sim.skip) SND.say(en, { who, now: 1, rate: 1, pitch: 0.8 });
 };
-// 동료 조종사가 불러 주는 말
+// 부기장이 불러 주는 말
 const callout = (en, ko) => {
-  S.fl.call = { en, ko, by: '동료 조종사', t: 3.5 };
+  S.fl.call = { en, ko, by: '부기장', t: 3.5 };
   sayCall(en, 'CALL');
 };
 // 비행기가 스스로 읽어 주는 말(고도, Minimum, Retard)
@@ -117,6 +117,10 @@ const auto = (en, ko) => {
   S.fl.call = { en, ko, by: '비행기 음성', t: 3.5 };
   sayCall(en, 'AIR');
 };
+/* 저절로 나오는 짧은 말의 줄. [말하는 쪽, 영어, 한국어 뜻]. app.js의 cueTick이 다른 말이 끝난 뒤 하나씩 튼다 */
+const cues = [];
+// 호출에 내가(조종사) 답하는 말
+const mine = (en, ko) => sim.skip || cues.push([ME, en, ko]);
 /* 비행 상황 놓기. 계통 상태(스위치)는 app.js의 hot()이 먼저 맞춘다 */
 function flSet(on, ph, o) {
   Object.assign(
@@ -353,7 +357,10 @@ const FPH = {
     f.z -= f.gs * dt;
     f.fdp = 12;
     if (f.ias > 100)
-      once(f, '100', () => callout('One hundred knots', '속도 100노트. 두 조종사의 속도계가 같은지 서로 확인합니다'));
+      once(f, '100', () => {
+        callout('One hundred knots', '속도 100노트. 두 조종사의 속도계가 같은지 서로 확인합니다');
+        mine('Checked.', '확인했습니다.');
+      });
     if (f.ias > VS.v1) once(f, 'v1', () => callout('V 1', '이제부터는 문제가 생겨도 멈추지 않고 이륙합니다'));
     if (f.ias > VS.vr) once(f, 'vr', () => callout('Rotate', '기수를 들 속도입니다. 스틱을 당기세요'));
     if (f.ias > VS.vr + 4) {
@@ -456,6 +463,8 @@ const FPH = {
     f.loc = loc || (V('fappr') && (!jn || f.wi === RT.length - 1));
     const gs = f.loc && f.alt >= gp - 15;
     if (gs) f.gs1 = 1;
+    if (f.loc) once(f, 'loc', () => callout('Localizer captured', '활주로 중심선을 알려 주는 전파를 탔습니다'));
+    if (f.gs1) once(f, 'gsc', () => callout('Glideslope captured', '내려가는 각도를 알려 주는 전파를 탔습니다'));
     f.gsd = Math.max(-2, Math.min(2, (f.alt - gp) / 150));
     f.tgt = [210, 190, 165, 150, VS.app][fl];
     f.ias = near(f.ias, f.tgt, 1.6, dt);
@@ -498,7 +507,12 @@ const FPH = {
       [50, 'Fifty', '활주로 시작점을 지납니다'],
       [40, 'Forty', '지상 40 ft'],
     ])
-      if (f.alt < a) once(f, t, () => auto(t, k));
+      if (f.alt < a)
+        once(f, t, () => {
+          auto(t, k);
+          if (a === 300) mine('Checked.', '확인했습니다.');
+          if (a === 200) mine('Continue.', '활주로가 보입니다. 계속 내려갑니다.');
+        });
     if (f.alt < 32) {
       f.ph = 'flare';
       f.ft = 0;
@@ -559,7 +573,11 @@ const FPH = {
     f.pitch = near(f.pitch, 0, 1.6, dt);
     if (f.ias < 112 && !f.rv && hold(rev, '추력 레버를 REV로 당겨 역추력을 쓰세요')) return 'hold';
     if (rev) f.rv = 1;
-    if (f.ias < 68) once(f, '70', () => callout('Seventy knots', '역추력을 줄일 때입니다'));
+    if (f.ias < 68)
+      once(f, '70', () => {
+        callout('Seventy knots', '역추력을 줄일 때입니다');
+        mine('Checked.', '확인했습니다.');
+      });
     if (f.ias < 55 && hold(!rev, '역추력을 끄고 레버를 IDLE로 되돌리세요')) return 'hold';
     if (f.ias < 38 && hold(f.mb, '양발 브레이크를 밟아 자동 브레이크를 푸세요')) return 'hold';
     S.abk = !f.mb;

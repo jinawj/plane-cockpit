@@ -626,11 +626,11 @@ const jobs = [
     await p.evaluate('clearInterval(__iv)');
   },
   async (p) => {
-    // 할 일을 그대로 두면 동료 조종사가 대신하고, 건너뛰기는 두 번에 나눠 접근 앞까지 간다
+    // 할 일을 그대로 두면 부기장이 대신하고, 건너뛰기는 두 번에 나눠 접근 앞까지 간다
     await p.evaluate("__t.startProc('cr'); setTime('night')");
     await p.waitForTimeout(600);
     await p.evaluate("__t.setTab('free'); clkLost -= 1000; __t.procTick(); clkLost -= 32000; __t.procTick()");
-    ok('다른 화면을 보고 있어도 동료 조종사가 대신함', await p.evaluate('S.v.falt === 20 && S.fl.mate === 1'));
+    ok('다른 화면을 보고 있어도 부기장이 대신함', await p.evaluate('S.v.falt === 20 && S.fl.mate === 1'));
     await p.evaluate("__t.setTab('proc')");
     await p.waitForTimeout(500);
     await p.click('[data-go=jump]');

@@ -19,7 +19,7 @@ mkdirSync(OUT, { recursive: true });
 // 말하는 쪽: 목소리, 빠르기
 const WHO = {
   '나(조종사)': ['am_michael', 1.08],
-  '동료 조종사': ['am_puck', 1.05],
+  부기장: ['am_puck', 1.05],
   '객실 승무원': ['af_heart', 1.02],
   '허가 전달': ['bf_emma', 1.1],
   '계류장 관제': ['am_fenrir', 1.1],
@@ -28,12 +28,24 @@ const WHO = {
   '출발 관제': ['af_sarah', 1.12],
   '인천 관제소': ['am_eric', 1.12],
   '접근 관제': ['bm_fable', 1.12],
+  '지상 직원': ['am_liam', 1.08],
+  '공항 정보 방송(ATIS)': ['af_aoede', 1.1],
   CALL: ['am_puck', 1.1],
   '기내방송(객실 승무원)': ['cabin', 1],
   '기내방송(기장)': ['am_michael', 1],
   // 비행기 음성: 높낮이가 가장 고른 목소리를 고르고, 아래 TUNE과 tin()으로 더 또렷하고 기계답게 만든다
   AIR: ['am_onyx', 1.08],
 };
+// 다른 비행기: 호출부호마다 목소리를 하나씩 정해 둔다. 한 비행기는 늘 같은 사람이 말한다
+const OTHERS = ['am_adam', 'bm_daniel', 'am_echo', 'bm_lewis', 'af_kore', 'bf_isabella', 'af_nova'];
+const voiceOf = (who, en) => {
+  if (who !== '다른 비행기') return WHO[who];
+  const [, a, n] = en.match(/([A-Z]{4,6}) (\d{3})/);
+  return [OTHERS[(a.charCodeAt(0) + +n) % OTHERS.length], 1.13];
+};
+// 숫자를 한 자리씩 읽는다
+const DIG = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const CSN = { HANBIT: 'Hahn-bit', NARAE: 'Nah-ray', MIRU: 'Mee-roo', SORA: 'Soh-rah' };
 // 빨리 틀어 목소리 높이를 올린다. 사용자 녹음에서 잰 목소리(약 115Hz)에 맞춘 값
 const TUNE = { AIR: 1.17 };
 // 비행기 스피커처럼: 낮은 소리를 덜고, 3kHz 둘레를 세우고, 크기를 고르게 눌러 잔떨림을 없앤다
@@ -73,6 +85,17 @@ function tin(x, sr) {
 const speak = (t) =>
   t
     .replace(/GARAM 320/g, 'Gah-rahm three two zero')
+    .replace(
+      /\b(HANBIT|NARAE|MIRU|SORA) (\d)(\d)(\d)/g,
+      (_, a, ...d) =>
+        `${CSN[a]} ${d
+          .slice(0, 3)
+          .map((x) => DIG[x])
+          .join(' ')}`,
+    )
+    .replace(/\bDALSU\b/g, 'Dahl-soo')
+    .replace(/\bMANGI\b/g, 'Mahn-ghee')
+    .replace(/\bAPU\b/g, 'A P U')
     .replace(/Jeju/g, 'Jeh-joo')
     .replace(/Gimpo/g, 'Gim-po')
     .replace(/Incheon/g, 'In-chun')
@@ -88,7 +111,7 @@ const speak = (t) =>
     .replace(/\bBULTI\b/g, 'Bool-tee')
     .replace(/([a-z])$/, '$1.');
 const lines = voiceLines().map(([who, en]) => {
-  const [v, sp] = WHO[who],
+  const [v, sp] = voiceOf(who, en),
     say = speak(en);
   return {
     who,

@@ -31,6 +31,8 @@ const engStep = (n, first, ph = 3) => ({
   do: [['mst' + n, 1]],
   watch: ['ewd', 'sd'],
   need: () => S.eng[n].run,
+  radio: [[ME, `Starting engine ${n === 1 ? 'one' : 'two'}.`, `${n}번 엔진을 켭니다.`, '']],
+  co: [[MATE, `Engine ${n === 1 ? 'one' : 'two'} stable.`, `${n}번 엔진이 안정됐습니다.`]],
   v: 1,
   d: first
     ? `${n}번 엔진 마스터를 올리면 나머지는 FADEC(엔진 컴퓨터)이 합니다. 조종사는 아래 순서대로 숫자가 움직이는지 지켜봅니다. 연료가 들어간 뒤 최대 15초 안에 EGT와 N1이 올라야 합니다.`
@@ -230,6 +232,18 @@ const mk = () => {
       t: 'BARO REF',
       a: '1013 확인',
       chk: ['baroL', 'baroR', 'isbaro'],
+      radio: [
+        [
+          ATIS,
+          'Gimpo International Airport, information Bravo. Wind three three zero degrees, eight knots. Visibility one zero kilometers or more. Q N H one zero one three. Departure runway three two right.',
+          '김포국제공항 정보 B. 바람 330도에서 8노트, 시정 10킬로미터 이상, 기압 1013, 출발 활주로 32R.',
+          '공항의 날씨와 쓰는 활주로를 녹음해 되풀이해 들려주는 방송입니다. 새로 바뀔 때마다 글자가 하나씩 넘어갑니다. 값은 예시입니다.',
+        ],
+      ],
+      co: [
+        [ME, 'Q N H one zero one three, set.', '기압 1013 맞췄습니다.'],
+        [MATE, 'Cross checked.', '두 값을 견줘 확인했습니다.'],
+      ],
       v: 1,
       d: '기장석, 부기장석, 예비 고도계의 기압값을 공항의 기압(QNH)에 맞춥니다. 값이 틀리면 높이가 틀리게 나오므로 두 사람이 따로 보고 서로 견줍니다. 1013은 예시입니다.',
     },
@@ -256,6 +270,7 @@ const mk = () => {
       t: 'FCU ALT',
       a: '5000',
       ...put({ falt: 4 }),
+      co: CO.set('Altitude five thousand', '고도 5,000피트'),
       v: 1,
       d: '허가받은 고도 5,000 ft를 FCU에 맞춥니다. 자동조종은 이 고도에서 저절로 수평비행으로 바꿉니다. 한 사람이 돌리고 다른 사람이 숫자를 다시 봅니다.',
     },
@@ -275,7 +290,7 @@ const mk = () => {
           ME,
           'Flaps one, flex five zero. V one, one three five. V R, one three eight. V two, one four two.',
           '플랩 1, FLX 50도. V1 135, VR 138, V2 142.',
-          '동료는 MCDU와 PFD의 숫자가 같은지 보면서 듣습니다.',
+          '부기장은 MCDU와 PFD의 숫자가 같은지 보면서 듣습니다.',
         ],
         [
           ME,
@@ -327,6 +342,14 @@ const mk = () => {
       a: '떨어지는 중',
       out: 1,
       go: () => (S.fl.jbo = 1),
+      radio: [
+        [
+          GC,
+          'Cockpit, ground. All doors are closed. The bridge is moving away.',
+          '조종실, 지상입니다. 문이 모두 닫혔고 탑승교가 물러나고 있습니다.',
+          '비행기 밑의 지상 직원이 헤드셋을 꽂고 인터폰으로 말합니다.',
+        ],
+      ],
       need: () => S.fl.jk === 0,
       fly: 1,
       pa: 'board',
@@ -355,6 +378,15 @@ const mk = () => {
       t: 'BEACON',
       a: 'ON',
       do: [['beacon', 1]],
+      pa: 'arm',
+      co: [
+        [
+          ME,
+          'Ground, cockpit. Ready to start engines. Is the area clear?',
+          '지상, 조종실입니다. 엔진을 켜려고 합니다. 주변이 비었습니까?',
+        ],
+        [GC, 'Area is clear. Ready for engine start.', '주변이 비었습니다. 시동해도 좋습니다.'],
+      ],
       v: 1,
       d: '빨간 회전등으로 “곧 엔진을 켠다”고 주변에 알립니다. 지상요원이 엔진 주변이 비었다고 확인해 주어야 합니다.',
     },
@@ -458,6 +490,7 @@ const mk = () => {
       rud: 1,
       press: 'rudL',
       need: () => S.fc && S.fc.c,
+      co: [[MATE, 'Full left, full right, neutral.', '왼쪽 끝, 오른쪽 끝, 가운데. 화면에서 확인했습니다.']],
       v: 1,
       d: '러더 페달을 왼쪽 끝, 오른쪽 끝까지 밟고 가운데로 돌려놓습니다. 아래쪽 ECAM의 러더 표시가 똑같이 따라와야 합니다. 이때 PEDAL DISC를 눌러 앞바퀴가 돌지 않게 하고, 사이드스틱도 네 방향으로 끝까지 움직여 봅니다.',
       live: () => [
@@ -498,8 +531,22 @@ const ME = '나(조종사)',
   DEP = '출발 관제',
   APP = '접근 관제',
   DEL = '허가 전달',
-  MATE = '동료 조종사',
-  CREW = '객실 승무원';
+  MATE = '부기장',
+  CREW = '객실 승무원',
+  GC = '지상 직원', // 인터폰으로 말하는 비행기 밑의 직원
+  ATIS = '공항 정보 방송(ATIS)';
+/* co: 그 단계의 일을 마쳤을 때 조종실과 지상 직원이 주고받는 짧은 말. 눌러서 듣지 않고 저절로 나오며 절차를 막지 않는다.
+   표준 문구가 아니라 흔히 쓰는 말투로 지어낸 예시다 */
+const CO = {
+  set: (en, ko) => [
+    [ME, en + ', set.', ko + ' 맞췄습니다.'],
+    [MATE, 'Checked.', '확인했습니다.'],
+  ],
+  flap: (en, ko) => ({
+    radio: [[ME, `Flaps ${en}.`, `플랩 ${ko}.`, '']],
+    co: [[MATE, `Speed checked. Flaps ${en}.`, `속도 확인했습니다. 플랩 ${ko}.`]],
+  }),
+};
 
 /* 관제 기관이 바뀔 때 무전기를 새 주파수로 돌리는 단계 */
 const tuneStep = (ph, f, who, d, radio) => ({
@@ -518,7 +565,7 @@ const tuneStep = (ph, f, who, d, radio) => ({
   d: `${d} 주파수는 저절로 바뀌지 않습니다. 노브의 바깥 링으로 정수 자리를, 안쪽으로 소수 자리를 맞춘 뒤 ↔ 키로 바꿔 끼웁니다. ${who} 주파수는 2026년 12월 항공정보간행물의 값입니다.`,
 });
 
-/* 부기장과 함께 하는 체크리스트. 동료가 항목을 읽으면 장치를 보고 답한다.
+/* 부기장과 함께 하는 체크리스트. 부기장이 항목을 읽으면 장치를 보고 답한다.
    줄: [항목, 뜻, 답, 답의 뜻, 볼 장치, 맞는지 확인] */
 const CL = (ph, n, d, cl) => ({
   ph,
@@ -565,11 +612,29 @@ const PAS = {
     ],
   ],
   takeoff: [PAF, ['Cabin crew, prepare for takeoff.'], ['승무원 여러분, 이륙을 준비해 주십시오.']],
-  climb: [
+  // 문을 닫은 뒤와 도착해서 문을 열기 전에 승무원끼리 하는 말
+  arm: [PAC, ['승무원은 탑승구 안전장치를 팽창 위치로 바꾸고, 서로 확인해 주십시오.']],
+  disarm: [PAC, ['승무원은 탑승구 안전장치를 정상 위치로 바꾸고, 서로 확인해 주십시오.']],
+  welcome: [
+    PAF,
+    [
+      'Ladies and gentlemen, good day. This is your captain speaking.',
+      'Welcome aboard GARAM 320 to Jeju. Our flight time today will be about one hour.',
+      'We will be leaving the gate shortly. Please sit back, relax, and enjoy the flight.',
+    ],
+    [
+      '손님 여러분, 안녕하십니까. 기장입니다.',
+      '제주로 가는 가람 320편에 오신 것을 환영합니다. 오늘 비행시간은 한 시간쯤입니다.',
+      '곧 출발하겠습니다. 편안한 여행 되시기 바랍니다.',
+    ],
+  ],
+  climb: [PAC, ['손님 여러분, 비행기가 안전한 높이에 오를 때까지 좌석벨트를 계속 매 주시기 바랍니다.']],
+  belts: [
     PAC,
     [
-      '손님 여러분, 비행기가 안전한 높이에 오를 때까지 좌석벨트를 계속 매 주시기 바랍니다.',
-      '좌석벨트 표시등이 꺼진 뒤에도 갑자기 흔들릴 수 있으니, 자리에서는 항상 좌석벨트를 매 주십시오.',
+      '손님 여러분, 방금 좌석벨트 표시등이 꺼졌습니다.',
+      '비행 중에는 갑자기 흔들릴 수 있으니, 자리에 앉아 계실 때는 좌석벨트를 계속 매 주시기 바랍니다.',
+      '잠시 후 음료를 준비해 드리겠습니다.',
     ],
   ],
   cruise: [
@@ -583,6 +648,33 @@ const PAS = {
       '손님 여러분, 기장입니다.',
       '순항고도 28,000피트에 올랐습니다. 제주에는 30분쯤 뒤에 도착할 예정입니다.',
       '자리에 앉아 계실 때는 좌석벨트를 매 주시기 바랍니다. 저희 항공편을 이용해 주셔서 감사합니다.',
+    ],
+  ],
+  tod: [
+    PAF,
+    [
+      'Ladies and gentlemen, this is the captain again.',
+      'We have just started our descent, and we expect to land in Jeju in about twenty minutes.',
+      'The wind at the airport is light, from the northeast.',
+      'The seat belt sign will come on shortly. Please return to your seat and fasten your seat belt. Thank you.',
+    ],
+    [
+      '손님 여러분, 다시 기장입니다.',
+      '방금 내려가기 시작했습니다. 제주에는 20분쯤 뒤에 착륙할 예정입니다.',
+      '공항에는 북동쪽에서 약한 바람이 불고 있습니다.',
+      '곧 좌석벨트 표시등이 켜집니다. 자리로 돌아가 좌석벨트를 매 주시기 바랍니다. 감사합니다.',
+    ],
+  ],
+  landing: [PAF, ['Cabin crew, prepare for landing.'], ['승무원 여러분, 착륙을 준비해 주십시오.']],
+  stay: [
+    PAF,
+    [
+      'Attention. Crew at stations.',
+      'Ladies and gentlemen, this is your captain. We have stopped on the taxiway to deal with a technical problem. Please stay in your seats and follow the instructions of the cabin crew.',
+    ],
+    [
+      '알립니다. 승무원은 제자리에서 대기하십시오.',
+      '손님 여러분, 기장입니다. 기술적인 문제를 처리하려고 유도로에 멈췄습니다. 자리에 앉아 승무원의 안내를 따라 주시기 바랍니다.',
     ],
   ],
   descent: [
@@ -633,6 +725,13 @@ const clearance = {
       '비행계획의 길로 제주까지 허가, 5,000피트까지 상승, 응답기 2417, 가람 320.',
       '들은 내용을 되풀이하는 것을 복창이라고 합니다. 중요한 허가는 “Roger(알았다)”로 끝내지 않습니다. 잘못 들었으면 관제사가 바로 고쳐 줄 수 있습니다.',
     ],
+    [
+      DEL,
+      'GARAM 320, readback correct, when ready contact Gimpo Apron, one three zero decimal eight seven five.',
+      '가람 320, 복창이 맞습니다. 준비되면 김포 계류장 관제 130.875로 연락하세요.',
+      'readback correct는 되풀이한 내용이 모두 맞다는 뜻입니다.',
+    ],
+    [ME, 'One three zero decimal eight seven five, GARAM 320.', '130.875, 가람 320.', ''],
   ],
   d: '모든 비행은 허가를 받는 것으로 시작합니다. 김포공항의 허가 전달 주파수는 121.975입니다(2026년 12월 항공정보간행물). 회사 이름 ‘가람’은 지어낸 것입니다.',
 };
@@ -663,6 +762,7 @@ const mkTaxi = () => [
         '밀리는 방향이 틀리면 뒤따르는 비행기와 마주 볼 수 있어 되풀이합니다.',
       ],
     ],
+    pa: 'welcome',
     d: '승인을 받으면 바로 밀기 시작해야 합니다. 김포에서는 1분 안에 움직이지 않으면 승인이 취소될 수 있습니다(항공정보간행물).',
   },
   {
@@ -682,6 +782,16 @@ const mkTaxi = () => [
     go: () => (S.fl.tow = 1),
     need: () => S.fl.tk === 1,
     fly: 1,
+    radio: [
+      [
+        ME,
+        'Ground, cockpit. Pushback approved, face southeast.',
+        '지상, 조종실입니다. 밀기 승인을 받았습니다. 기수는 남동쪽입니다.',
+        '관제사에게 들은 방향을 견인차를 모는 쪽에도 그대로 전합니다.',
+      ],
+      [GC, 'Roger, face southeast. Connecting the tow bar.', '알겠습니다. 기수 남동쪽. 견인봉을 연결합니다.', ''],
+    ],
+    co: [[GC, 'Tow bar connected. Release parking brake.', '견인봉을 연결했습니다. 주차 브레이크를 푸세요.']],
     d: '견인차가 기수 앞으로 와서 견인봉으로 앞바퀴와 이어집니다. 밀리는 동안 방향은 견인차가 잡으므로 조종사는 조향 핸들을 만지지 않습니다.',
   },
   {
@@ -689,6 +799,10 @@ const mkTaxi = () => [
     t: 'PARKING BRK',
     a: 'OFF',
     ...put({ park: 0 }),
+    co: [
+      [ME, 'Parking brake released. Ready for pushback.', '주차 브레이크를 풀었습니다. 밀어도 좋습니다.'],
+      [GC, 'Starting pushback.', '밀기 시작합니다.'],
+    ],
     d: '지상 직원이 “브레이크 푸세요”라고 하면 풉니다. 손잡이를 길게 눌러 뽑은 다음 돌리는 방식입니다.',
   },
   {
@@ -699,6 +813,7 @@ const mkTaxi = () => [
     go: () => flGo('push'),
     need: () => S.fl.did === 'push',
     fly: 1,
+    co: [[GC, 'Pushback complete. Set parking brake.', '다 밀었습니다. 주차 브레이크를 거세요.']],
     d: '견인차가 비행기를 유도로로 밀어냅니다. 창밖의 터미널이 멀어집니다.',
   },
   {
@@ -706,6 +821,7 @@ const mkTaxi = () => [
     t: 'PARKING BRK',
     a: 'ON',
     ...put({ park: 1 }),
+    co: [[ME, 'Parking brake set. Disconnect the tow bar.', '주차 브레이크를 걸었습니다. 견인봉을 떼 주세요.']],
     d: '견인차를 떼는 동안 움직이지 않게 다시 겁니다.',
   },
   {
@@ -716,6 +832,14 @@ const mkTaxi = () => [
     go: () => (S.fl.tow = 0),
     need: () => S.fl.tk === 0,
     fly: 1,
+    co: [
+      [
+        GC,
+        'Tow bar and steering pin removed. Watch for the hand signal. Have a good flight.',
+        '견인봉과 조향 고정 핀을 뺐습니다. 손 신호를 확인하세요. 좋은 비행 되세요.',
+      ],
+      [ME, 'Thank you. Goodbye.', '감사합니다. 수고하세요.'],
+    ],
     d: '견인봉을 떼고 견인차가 옆으로 비켜납니다. 실제로는 지상 직원이 뽑은 조향 고정 핀을 들어 보이고 손을 흔들어 줍니다. 그 신호를 보고 나서 지상 활주를 요청합니다.',
   },
   {
@@ -770,6 +894,10 @@ const mkTaxi = () => [
     t: 'PARKING BRK',
     a: 'OFF',
     ...put({ park: 0 }),
+    radio: [
+      [ME, 'Clear left.', '왼쪽 비었습니다.', '움직이기 전에 저마다 자기 쪽 창밖을 봅니다.'],
+      [MATE, 'Clear right.', '오른쪽 비었습니다.', ''],
+    ],
     d: '풀면 비행기가 유도로를 따라 천천히 움직입니다.',
   },
   {
@@ -781,6 +909,7 @@ const mkTaxi = () => [
     auto: () =>
       [3, 4, 2, 1].forEach((k, i) => later(() => (S.v.stickL = k), i * 900)) || later(() => (S.v.stickL = 0), 3700),
     need: () => S.fc.al && S.fc.ar && S.fc.ed && S.fc.eu,
+    co: [[MATE, 'Flight controls checked.', '조종면이 모두 맞게 움직였습니다.']],
     live: () => [
       ['왼쪽 끝', S.fc.al],
       ['오른쪽 끝', S.fc.ar],
@@ -904,7 +1033,15 @@ const mkLate = () => [
 ];
 
 const mkTO = () => [
-  tuneStep(0, '118.100', '김포 관제탑', '활주로 앞까지 왔으니 이착륙을 맡는 관제탑으로 넘어갑니다.'),
+  tuneStep(0, '118.100', '김포 관제탑', '활주로 앞까지 왔으니 이착륙을 맡는 관제탑으로 넘어갑니다.', [
+    [
+      RMP,
+      'GARAM 320, contact Gimpo Tower, one one eight decimal one.',
+      '가람 320, 김포 관제탑 118.1로 연락하세요.',
+      '',
+    ],
+    [ME, 'One one eight decimal one, GARAM 320.', '118.1, 가람 320.', ''],
+  ]),
   {
     ph: 0,
     t: 'LINE UP',
@@ -964,6 +1101,15 @@ const mkTO = () => [
     go: () => flGo('line'),
     need: () => S.fl.did === 'line',
     fly: 1,
+    radio: [
+      [
+        ME,
+        'Approach path clear. Runway three two right.',
+        '들어오는 비행기 없습니다. 활주로 32R.',
+        '활주로에 들어가기 전에 내려오는 비행기가 없는지 창밖을 보고, 표지판의 번호를 읽습니다.',
+      ],
+      [MATE, 'Runway three two right, checked.', '활주로 32R, 확인했습니다.', ''],
+    ],
     pa: 'takeoff',
     end: () => (S.fl.ph = 'lined'),
     d: '숫자 32는 활주로가 방위 320도쯤을 향한다는 뜻입니다. 나란한 활주로가 두 개라 오른쪽에는 R, 왼쪽에는 L을 붙입니다. 반대쪽 끝에는 14L이 적혀 있습니다.',
@@ -1007,6 +1153,8 @@ const mkTO = () => [
     a: '50%쯤',
     ...put({ thr1: 2, thr2: 2 }),
     need: () => S.eng[1].n1 > 45 || S.fl.ias > 20,
+    radio: [[ME, 'Takeoff.', '이륙합니다.', '조종실 안에서 이륙을 시작한다고 알리는 말입니다.']],
+    co: [[MATE, 'Engines stable.', '두 엔진이 고르게 돕니다.']],
     watch: ['ewd'],
     v: 1,
     d: '먼저 반쯤만 올려 두 엔진이 고르게 도는지 봅니다. 한꺼번에 밀면 한쪽이 늦게 올라와 비행기가 옆으로 틀어질 수 있습니다.',
@@ -1016,6 +1164,7 @@ const mkTO = () => [
     t: 'THR LEVERS',
     a: 'FLX/MCT',
     ...put({ thr1: 4, thr2: 4 }),
+    co: [[MATE, 'Thrust set.', '이륙 추력이 맞춰졌습니다.']],
     nx: 1,
     v: 1,
     d: '엔진이 안정되면 이륙 추력까지 밉니다. FLX는 활주로가 충분히 길 때 추력을 조금 아껴 쓰는 이륙입니다. 짧거나 급하면 TOGA까지 밉니다.',
@@ -1048,7 +1197,7 @@ const mkTO = () => [
     v: 1,
     d: '사이드스틱을 부드럽게 뒤로 당겨 1초에 3도씩, 15도쯤까지 기수를 듭니다.',
   },
-  {
+  hr({
     ph: 2,
     t: 'LDG GEAR',
     a: 'UP',
@@ -1057,12 +1206,17 @@ const mkTO = () => [
     go: () => 0,
     nx: 1,
     radio: [
-      [MATE, 'Positive climb.', '확실히 올라가고 있습니다.', '고도계와 승강계가 모두 올라가는 것을 본 뒤 말합니다.'],
-      [ME, 'Gear up.', '바퀴를 올려 주세요.', ''],
+      [
+        ME,
+        'Gear up.',
+        '바퀴를 올려 주세요.',
+        '부기장이 고도계와 승강계를 보고 “Positive climb(확실히 올라간다)”이라고 부른 다음에 하는 말입니다.',
+      ],
     ],
+    co: [[MATE, 'Gear up.', '바퀴를 올립니다.']],
     v: 1,
     d: '확실히 올라가는 것을 확인한 뒤 바퀴를 접습니다. 바퀴를 내린 채로는 공기 저항이 커서 잘 올라가지 못합니다.',
-  },
+  }),
   {
     ph: 2,
     t: 'THR LEVERS',
@@ -1080,6 +1234,10 @@ const mkTO = () => [
     tg: ['ap1'],
     auto: () => (S.v.ap1 = 1),
     need: () => V('ap1') || V('ap2'),
+    co: [
+      [ME, 'Autopilot one, on.', '자동조종 1번을 켰습니다.'],
+      [MATE, 'Checked.', '확인했습니다.'],
+    ],
     nx: 1,
     v: 1,
     d: '자동조종을 켭니다. 이제 비행기가 계획된 길을 따라갑니다. 조종사는 손을 떼는 대신 비행기가 맞게 가는지 지켜봅니다.',
@@ -1090,6 +1248,8 @@ const mkTO = () => [
     a: '0',
     ...put({ flap: 0 }),
     wait: () => S.fl.ias > VS.S,
+    ...CO.flap('zero', '0'),
+    pa: 'climb',
     nx: 1,
     v: 1,
     d: '속도가 충분히 붙으면(S 속도) 플랩을 접습니다. 너무 일찍 접으면 날개의 힘이 모자라고, 너무 늦으면 플랩이 견딜 수 있는 속도를 넘습니다.',
@@ -1109,7 +1269,7 @@ const mkTO = () => [
       [ME, 'One two five decimal one five, GARAM 320.', '125.15, 가람 320.', '주파수도 되풀이합니다.'],
     ],
   ),
-  {
+  hr({
     ph: 2,
     t: 'NOSE, RWY TURN OFF, SPLRS',
     a: 'OFF, OFF, RET',
@@ -1120,34 +1280,40 @@ const mkTO = () => [
         '서울 출발 관제, 가람 320, 3,000피트를 지나 5,000피트로 상승 중입니다.',
         '',
       ],
+      [
+        DEP,
+        'GARAM 320, Seoul Departure, radar contact.',
+        '가람 320, 서울 출발 관제입니다. 레이더에 보입니다.',
+        'radar contact는 레이더 화면에서 우리 비행기를 찾았다는 뜻입니다.',
+      ],
     ],
     ...put({ nose: 0, rwyt: 0, spd: 0 }),
     v: 1,
     d: '이륙 뒤 정리입니다. 지상용 등을 끄고 스포일러 대기를 풉니다. 착륙등은 10,000 ft까지 켜 둡니다.',
-  },
+  }),
   {
     ph: 2,
     t: 'LEVEL 5000',
     nx: 1,
     a: '수평비행까지',
     out: 1,
+    wait: () => S.fl.alt > 4300,
     need: () => S.fl.alt > 4980,
     fly: 1,
     radio: [
       [
         DEP,
-        'GARAM 320, radar contact, climb to flight level two one zero.',
-        '가람 320, 레이더에 보입니다. 비행고도 210까지 상승하세요.',
+        'GARAM 320, climb to flight level two one zero.',
+        '가람 320, 비행고도 210까지 상승하세요.',
         '한국에서는 14,000 ft를 넘으면 모두 같은 기준기압(1013)을 써서 높이를 재고, 21,000 ft를 비행고도 210이라고 부릅니다.',
       ],
       [ME, 'Climb flight level two one zero, GARAM 320.', '비행고도 210까지 상승, 가람 320.', ''],
     ],
-    pa: 'climb',
     d: '여기까지가 이륙입니다. 비행기는 그대로 남쪽으로 날아갑니다. 이어지는 절차에서 28,000 ft까지 올라가 제주로 갑니다.',
   },
 ];
 
-/* ── 상승, 순항, 강하 ── 비행기는 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신한다(app.js의 mate).
+/* ── 상승, 순항, 강하 ── 비행기는 기다리지 않는다. 할 일을 한동안 그대로 두면 부기장이 대신한다(app.js의 mate).
    관제 허가 고도와 순서는 지어낸 예시이고, 지점과 고도 제한, 주파수는 항공정보간행물의 값이다 */
 const ACC = '인천 관제소';
 // 무전을 다 듣고 나서 넘어간다
@@ -1159,7 +1325,23 @@ const hr = (s) => {
   return s;
 };
 const ALT = (ph, ft, o) =>
-  hr({ ph, t: 'ALT', a: `${ft.toLocaleString('en')} ft`, ...put({ falt: ft / 1000 - 1 }), ...o });
+  hr({
+    ph,
+    t: 'ALT',
+    a: `${ft.toLocaleString('en')} ft`,
+    ...put({ falt: ft / 1000 - 1 }),
+    co: CO.set(...ALTN[ft]),
+    ...o,
+  });
+// 고른 고도를 소리 내어 읽는 말
+const ALTN = {
+  21000: ['Flight level two one zero', '비행고도 210'],
+  28000: ['Flight level two eight zero', '비행고도 280'],
+  14000: ['Flight level one four zero', '비행고도 140'],
+  9000: ['Nine thousand', '9,000피트'],
+  7000: ['Seven thousand', '7,000피트'],
+  3000: ['Three thousand', '3,000피트'],
+};
 const apCL = (ph, d, o) => ({
   ...CL(ph, 'APPROACH', d, [
     ['Baro reference', '기압값', 'One zero one three, set.', '1013으로 맞췄습니다.', ['baroL', 'baroR'], baroOK],
@@ -1182,6 +1364,9 @@ const mkCR = () =>
       a: 'RETRACT, OFF',
       ...put({ landl: 0, landr: 0, seatb: 0 }),
       wait: () => S.fl.alt > 10000,
+      radio: [[MATE, 'Passing one zero thousand feet.', '10,000피트를 지납니다.', '']],
+      pa: 'belts',
+      paAt: () => !V('seatb'),
       d: '10,000 ft를 지나면 착륙등을 접고, 흔들림이 없으면 좌석벨트 표시를 끕니다. 이 높이 아래에서는 다른 비행기와 새가 많아 등을 켜고 250노트를 넘지 않습니다. 이제 300노트까지 속도를 올립니다.',
     },
     {
@@ -1191,6 +1376,11 @@ const mkCR = () =>
       tg: ['baroL', 'baroR'],
       auto: () => std(1),
       need: () => S.sel.stdL && S.sel.stdR,
+      radio: [[MATE, 'Transition altitude.', '전이고도입니다.', '']],
+      co: [
+        [ME, 'Standard, set.', '표준기압으로 맞췄습니다.'],
+        [MATE, 'Cross checked.', '두 값을 견줘 확인했습니다.'],
+      ],
       wait: () => S.fl.alt > 14000,
       d: '한국의 전이고도는 14,000 ft입니다. 여기부터는 모든 비행기가 같은 표준기압 1013으로 높이를 잽니다. 지역마다 다른 기압을 쓰면 서로의 높이를 잘못 알 수 있기 때문입니다. 두 사람의 기압 노브를 모두 당깁니다.',
     },
@@ -1306,12 +1496,11 @@ const mkCR = () =>
       ),
       wait: () => S.fl.dr > 118,
     },
-    hr({
+    {
       ph: 1,
-      t: 'AUTO BRK',
-      a: 'MED',
-      ...put({ abmed: 1 }),
-      wait: () => S.fl.dr > 132,
+      t: 'INCHEON CONTROL',
+      a: '새 관제사에게 알리기',
+      out: 1,
       radio: [
         [
           ME,
@@ -1321,13 +1510,29 @@ const mkCR = () =>
         ],
         [ACC, 'GARAM 320, radar contact.', '가람 320, 레이더에 보입니다.', ''],
       ],
+      d: '주파수를 바꾸면 곧바로 새 관제사를 부릅니다. 조용히 넘어가면 관제사는 우리가 듣고 있는지 알 수 없습니다.',
+    },
+    {
+      ph: 1,
+      t: 'AUTO BRK',
+      a: 'MED',
+      ...put({ abmed: 1 }),
+      wait: () => S.fl.dr > 132,
       d: '내려가기 전, 한가할 때 착륙 준비를 미리 끝냅니다. 자동 브레이크는 마른 활주로면 LO, 젖었거나 짧으면 MED를 씁니다.',
-    }),
+    },
     {
       ph: 1,
       t: 'MINIMUM',
       a: '200 ft 확인',
       chk: ['pfdL'],
+      radio: [
+        [
+          ATIS,
+          'Jeju International Airport, information Delta. Wind zero six zero degrees, six knots. Visibility one zero kilometers or more. Q N H one zero one three. Landing runway zero seven, I L S approach.',
+          '제주국제공항 정보 D. 바람 60도에서 6노트, 시정 10킬로미터 이상, 기압 1013, 착륙 활주로 07, ILS 접근.',
+          '내려가기 전에 도착할 공항의 방송을 듣고 바람과 기압을 적어 둡니다. 값은 예시입니다.',
+        ],
+      ],
       d: '활주로가 보이지 않으면 다시 올라가야 하는 높이입니다. 실제로는 도착 공항의 날씨를 듣고 MCDU의 PERF 페이지에 기압과 함께 넣습니다.',
     },
     {
@@ -1380,6 +1585,8 @@ const mkCR = () =>
       out: 1,
       fly: 1,
       need: () => S.fl.dsc && S.fl.alt < 27000,
+      pa: 'tod',
+      paAt: () => S.fl.dsc,
       live: () => [
         ['내려가기 시작하는 곳(T/D)에 닿기', S.fl.dsc],
         ['추력이 아이들로 줄고 기수가 숙여짐', S.fl.dsc && S.fl.thr < 40],
@@ -1401,8 +1608,11 @@ const mkCR = () =>
       ),
       wait: () => S.fl.togo < 92,
     },
-    ALT(2, 9000, {
-      wait: () => S.fl.togo < 82,
+    {
+      ph: 2,
+      t: 'INCHEON CONTROL',
+      a: '새 관제사에게 알리기',
+      out: 1,
       radio: [
         [
           ME,
@@ -1410,10 +1620,17 @@ const mkCR = () =>
           '인천 관제소, 가람 320, 비행고도 140으로 강하 중입니다.',
           '',
         ],
+        [ACC, 'GARAM 320, radar contact.', '가람 320, 레이더에 보입니다.', ''],
+      ],
+      d: '내려가는 중에 관제사가 바뀌면 지금 향하는 고도를 함께 말합니다. 앞 관제사가 허가한 고도와 같은지 새 관제사가 견줘 봅니다.',
+    },
+    ALT(2, 9000, {
+      wait: () => S.fl.togo < 82,
+      radio: [
         [
           ACC,
-          'GARAM 320, radar contact, descend to nine thousand feet, Jeju QNH one zero one three.',
-          '가람 320, 레이더에 보입니다. 9,000피트까지 내려가세요. 제주 기압 1013.',
+          'GARAM 320, descend to nine thousand feet, Jeju QNH one zero one three.',
+          '가람 320, 9,000피트까지 내려가세요. 제주 기압 1013.',
           '14,000 ft 아래에서는 비행고도 대신 피트로 말하고, 그 지역의 기압을 함께 알려 줍니다.',
         ],
         [
@@ -1433,6 +1650,11 @@ const mkCR = () =>
       auto: () => (std(0), (S.v.baroL = S.v.baroR = 5)),
       need: () => !S.sel.stdL && !S.sel.stdR,
       wait: () => S.fl.alt < 14000,
+      radio: [[MATE, 'Transition level.', '전이면입니다.', '']],
+      co: [
+        [ME, 'Q N H one zero one three, set.', '기압 1013 맞췄습니다.'],
+        [MATE, 'Cross checked.', '두 값을 견줘 확인했습니다.'],
+      ],
       d: '올라갈 때와 반대입니다. 비행고도 140(전이면)을 지나 내려가면 표준기압을 풀고 제주공항의 기압으로 바꿉니다. 이제 고도계는 바다에서 잰 실제 높이를 가리킵니다. 1013은 예시라서 숫자가 그대로입니다.',
     },
     {
@@ -1441,7 +1663,9 @@ const mkCR = () =>
       a: 'ON, ON',
       ...put({ landl: 2, landr: 2, seatb: 1 }),
       wait: () => S.fl.alt < 10600,
+      radio: [[MATE, 'Approaching one zero thousand feet.', '곧 10,000피트입니다.', '']],
       pa: 'descent',
+      paAt: () => V('seatb'),
       d: '10,000 ft 아래로 내려가기 전에 착륙등과 좌석벨트 표시를 켜고 250노트로 줄입니다. 딩 소리를 듣고 승무원이 객실 정리를 시작합니다.',
     },
     {
@@ -1509,6 +1733,7 @@ const mkCR = () =>
       a: '1',
       ...put({ flap: 1 }),
       wait: () => S.fl.togo < 18,
+      ...CO.flap('one', '1'),
       v: 1,
       d: '느린 속도에서도 떠 있을 수 있게 날개를 조금씩 넓힙니다. 플랩마다 넘으면 안 되는 속도가 있어 줄어든 다음에 내립니다.',
     },
@@ -1579,6 +1804,7 @@ const ldAll = () => [
     t: 'FLAPS',
     a: '1',
     ...put({ flap: 1 }),
+    ...CO.flap('one', '1'),
     nx: 1,
     v: 1,
     d: '느린 속도에서도 떠 있을 수 있게 날개를 조금씩 넓힙니다. 플랩마다 넘으면 안 되는 속도가 있어 줄어든 다음에 내립니다.',
@@ -1588,6 +1814,8 @@ const ldAll = () => [
     t: 'FLAPS',
     a: '2',
     ...put({ flap: 2 }),
+    ...CO.flap('two', '2'),
+    pa: 'landing',
     wait: () => (S.fl.rt && !S.fl.cap ? S.fl.togo : S.fl.z / NM) < 9.9,
     nx: 1,
     v: 1,
@@ -1601,6 +1829,7 @@ const ldAll = () => [
     wait: () => S.fl.alt < 2500,
     need: () => S.gr > 0.98,
     radio: [[ME, 'Gear down.', '바퀴를 내려 주세요.', '']],
+    co: [[MATE, 'Gear down. Three green.', '바퀴가 내려갔습니다. 초록 불 세 개.']],
     v: 1,
     d: '2,500에서 1,500 ft 사이에 바퀴를 내립니다. 초록 삼각형 세 개가 모두 켜져야 내려가 잠긴 것입니다.',
   },
@@ -1609,6 +1838,7 @@ const ldAll = () => [
     t: 'FLAPS',
     a: '3',
     ...put({ flap: 3 }),
+    ...CO.flap('three', '3'),
     nx: 1,
     v: 1,
     d: '속도가 줄면서 기수 각도도 바뀝니다.',
@@ -1618,6 +1848,7 @@ const ldAll = () => [
     t: 'FLAPS',
     a: 'FULL',
     ...put({ flap: 4 }),
+    ...CO.flap('full', 'FULL'),
     nx: 1,
     v: 1,
     d: '착륙 모양이 완성됩니다. 속도는 접근 속도(여기서는 137노트, 예시)까지 줄어듭니다.',
@@ -1689,6 +1920,7 @@ const ldAll = () => [
         '어느 활주로인지와 착륙 허가를 함께 되풀이합니다.',
       ],
     ],
+    co: [[MATE, 'Runway in sight.', '활주로가 보입니다.']],
     d: '1,000 ft까지 속도와 자세와 플랩이 모두 안정되어 있어야 합니다. 그렇지 않으면 착륙을 포기하고 다시 올라갑니다(복행).',
   },
   {
@@ -1698,6 +1930,10 @@ const ldAll = () => [
     tg: ['takeoverL'],
     auto: () => press('takeoverL'),
     need: () => !V('ap1') && !V('ap2'),
+    co: [
+      [ME, 'Autopilot off.', '자동조종을 껐습니다.'],
+      [MATE, 'Checked.', '확인했습니다.'],
+    ],
     wait: () => S.fl.alt < 700,
     nx: 1,
     v: 1,
@@ -1934,6 +2170,8 @@ const mkPark = () => [
       ['2번 엔진 N1 5% 아래', S.eng[2].n1 < 5],
     ],
     v: 1,
+    pa: 'disarm',
+    paAt: () => !V('mst1') && !V('mst2'),
     d: '연료를 끊어 엔진을 멈춥니다. 회전수가 5% 아래로 떨어질 때까지 기다립니다.',
   },
   {
@@ -1941,6 +2179,10 @@ const mkPark = () => [
     t: 'SEAT BELTS, BEACON',
     a: 'OFF, OFF',
     ...put({ seatb: 0, beacon: 0 }),
+    co: [
+      [GC, 'Cockpit, ground. Chocks are in place.', '조종실, 지상입니다. 바퀴에 고임목을 괬습니다.'],
+      [ME, 'Chocks in place. Thank you.', '고임목 확인했습니다. 감사합니다.'],
+    ],
     v: 1,
     d: '안전띠 표시가 꺼지면 승객이 일어납니다. 빨간 비컨이 꺼지면 지상 직원이 비행기에 다가올 수 있습니다.',
   },
@@ -2037,6 +2279,7 @@ const mkFire = () => [
     t: 'MASTER WARN',
     a: '눌러서 소리 끄기',
     go: () => ((S.fire[1] = 1), (S.hard = 1)),
+    radio: [[MATE, 'Engine one fire!', '1번 엔진에 불이 났습니다!', '']],
     tg: ['mwL'],
     auto: () => press('mwL'),
     need: () => S.al2.fire1 && S.al2.fire1.ack,
@@ -2047,6 +2290,7 @@ const mkFire = () => [
     ph: 0,
     t: 'ECAM',
     a: '할 일 읽기',
+    radio: [[ME, 'ECAM actions.', 'ECAM 목록을 읽고 처리해 주세요.', '']],
     chk: ['ewd'],
     v: 1,
     d: '위쪽 ECAM에 빨간 ENG 1 FIRE와 파란 할 일 목록이 떴습니다. 한 사람이 읽고 한 사람이 합니다. 끝낸 줄은 사라집니다.',
@@ -2056,6 +2300,10 @@ const mkFire = () => [
     t: 'THR LEVER 1',
     a: 'IDLE',
     ...put({ thr1: 1 }),
+    radio: [
+      [MATE, 'Thrust lever one, confirm?', '1번 추력 레버, 맞습니까?', '손을 댄 채로 묻고, 답을 들은 뒤에 움직입니다.'],
+      [ME, 'Confirmed.', '맞습니다.', ''],
+    ],
     d: '불이 난 쪽 추력을 줄입니다. 두 사람이 같은 쪽인지 손가락으로 짚어 확인합니다. 멀쩡한 엔진을 끄는 실수를 막으려는 것입니다.',
   },
   {
@@ -2063,6 +2311,15 @@ const mkFire = () => [
     t: 'ENG MASTER 1',
     a: 'OFF',
     ...put({ mst1: 0 }),
+    radio: [
+      [
+        MATE,
+        'Engine master one, confirm?',
+        '1번 엔진 마스터, 맞습니까?',
+        '손을 댄 채로 묻고, 답을 들은 뒤에 움직입니다.',
+      ],
+      [ME, 'Confirmed.', '맞습니다.', ''],
+    ],
     d: '1번 엔진으로 가는 연료를 끊습니다.',
   },
   {
@@ -2072,6 +2329,15 @@ const mkFire = () => [
     tg: ['fire1'],
     auto: () => S.fpb[1] || press('fire1'),
     need: () => S.fpb[1],
+    radio: [
+      [
+        MATE,
+        'Engine one fire push button, confirm?',
+        '1번 엔진 화재 버튼, 맞습니까?',
+        '손을 댄 채로 묻고, 답을 들은 뒤에 움직입니다.',
+      ],
+      [ME, 'Confirmed.', '맞습니다.', ''],
+    ],
     v: 1,
     d: '누르면 버튼이 튀어나오면서 연료, 유압, 공기, 전기가 한꺼번에 끊깁니다. 옆의 SQUIB 등은 소화병을 쏠 준비가 됐다는 뜻입니다.',
   },
@@ -2082,6 +2348,9 @@ const mkFire = () => [
     tg: ['ag11'],
     auto: () => S.agt[11] || press('ag11'),
     need: () => S.agt[11],
+    co: [[MATE, 'Agent one, discharged.', '첫 번째 소화병을 쐈습니다.']],
+    pa: 'stay',
+    paAt: () => S.agt[11],
     v: 1,
     d: '첫 번째 소화병을 쏩니다. 주황 DISCH가 켜지면 병이 비었다는 뜻입니다. 실제로는 엔진 바람이 줄도록 10초쯤 기다렸다가 쏜다고 알려져 있습니다.',
   },
@@ -2092,6 +2361,7 @@ const mkFire = () => [
     tg: ['ag12'],
     auto: () => S.agt[12] || press('ag12'),
     need: () => S.agt[12] && !S.fire[1],
+    co: [[MATE, 'Fire light is out.', '빨간 등이 꺼졌습니다.']],
     live: () => [
       ['두 번째 소화병 쏘기', S.agt[12]],
       ['빨간 FIRE 등이 꺼짐', !S.fire[1]],
@@ -2128,6 +2398,7 @@ const mkApuFire = () => [
     t: 'MASTER WARN',
     a: '눌러서 소리 끄기',
     go: () => (S.fire.A = 1),
+    radio: [[MATE, 'APU fire!', 'APU에 불이 났습니다!', '']],
     tg: ['mwL'],
     auto: () => press('mwL'),
     need: () => S.al2.fireA && S.al2.fireA.ack,
@@ -2151,6 +2422,7 @@ const mkApuFire = () => [
     tg: ['agA'],
     auto: () => S.agt.A || press('agA'),
     need: () => S.agt.A && !S.fire.A,
+    co: [[MATE, 'Fire light is out.', '빨간 등이 꺼졌습니다.']],
     live: () => [
       ['소화병 쏘기', S.agt.A],
       ['빨간 FIRE 등이 꺼짐', !S.fire.A],
@@ -2285,7 +2557,7 @@ const WHO = {
 };
 const WHON = { C: '기장', F: '부기장', PF: 'PF(조종 담당)', PM: 'PM(감시 담당)', B: '기장·부기장 함께' };
 // 관제사와 하는 말인가(조종실 안에서 하는 말과 인터폰은 아니다)
-const atc = (who) => ![ME, MATE, CREW].includes(who);
+const atc = (who) => ![ME, MATE, CREW, GC, ATIS].includes(who);
 const onAir = (s) => !!s.radio && s.radio.some((r) => atc(r[0]));
 const whoOf = (s) => (s.cl ? 'B' : WHO[proc]?.[s.t] || (s.f || (s.out && onAir(s)) ? 'PM' : ''));
 let proc = 'start',

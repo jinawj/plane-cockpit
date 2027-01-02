@@ -24,6 +24,7 @@
     fold: false,
     q: 'auto',
     mv: !calm,
+    tfc: true, // 다른 비행기 무전
     tags: true,
     imm: false,
     line: true,
@@ -886,17 +887,74 @@
     const vo = VOICE[who] || [3, 1];
     const sec = SND.say(en, { who, v: vo[0], pitch: vo[1], now: 1 });
     sub(who, en, ko, 6000 + en.length * 60);
+    spkT = clk() + (sec ? sec * 1000 + 300 : en.length * 55);
+    trafEnd();
     s.rt0 = clk() + (sec ? (air ? 900 : 350) + sec * 1000 : (air ? 2600 : 1200) + en.length * 55);
     if (s.cl && row !== clRow(s)) showStep();
     render();
   }
-  // 비행 중 저절로 흘러가는 무전인가, 눌러서 주고받는 무전인가. 체크리스트에서 동료가 읽는 줄은 저절로 나온다
+  /* ── 저절로 나오는 말 ── 한 번에 한 사람만 말한다. spkT는 지금 하는 말이 끝나는 때.
+     순서: 비행기 호출(f.call) → 조종실의 짧은 말(cues) → 그 단계의 무전 → 다른 비행기 무전 */
+  let spkT = 0;
+  function voice(who, en, ko, air) {
+    if (air) snd('sq');
+    const sec = SND.say(en, { who, v: (VOICE[who] || [3])[0], now: 1 });
+    spkT = clk() + (sec ? sec * 1000 + (air ? 500 : 250) : en.length * 55);
+    sub(who, en, ko, Math.max(3500, spkT - clk() + 1500));
+  }
+  function cueTick(s) {
+    if (s && s.co && !s.coed && done(s) && heard(s)) {
+      s.coed = 1;
+      cues.push(...s.co);
+    }
+    if (sim.ff) cues.length = 0;
+    if (cues.length > 4) cues.splice(0, cues.length - 4); // 밀린 말은 버린다
+    if (cues.length && clk() > spkT) voice(...cues.shift());
+  }
+  /* 다른 비행기 무전(traffic.js). 아무도 말하지 않을 때만 나오고, 우리 무전이 시작되면 거기서 끊긴다 */
+  const traf = { l: null, i: 0, hz: '', t: 0 };
+  const trafEnd = () => {
+    traf.l = null;
+    traf.t = clk() + trafGap();
+  };
+  function trafTick(s) {
+    const hz = S.rf.L.a;
+    if (hz !== traf.hz) Object.assign(traf, { l: null, hz, t: clk() + 9000 + Math.random() * 12000 });
+    if (!mem.tfc || !SND.on || !SND.voice || sim.ff || !Q.pwr() || !trafOK()) {
+      if (traf.l) trafEnd();
+      return;
+    }
+    if (clk() < Math.max(traf.t, spkT + (traf.l ? 300 : 2000)) || cues.length) return;
+    if (!traf.l) {
+      // 우리가 말을 주고받는 중이거나 방송이 나오면 새로 시작하지 않는다
+      if (pa || paQ.length || (s && s.radio && s.rd > 0 && !heard(s))) return;
+      traf.l = trafPick(hz);
+      traf.i = 0;
+      for (const r of traf.l) SND.pre(r[0], r[1]);
+    }
+    const r = traf.l[traf.i++];
+    voice(r[0], r[1], r[2], 1);
+    if (traf.i >= traf.l.length) trafEnd();
+  }
+  // 비행 중 저절로 흘러가는 무전인가, 눌러서 주고받는 무전인가. 체크리스트에서 부기장이 읽는 줄은 저절로 나온다
   const autoRadio = (s) => s.radio && (!s.out || s.fly || (s.cl && s.rd > 0 && s.radio[s.rd]?.[0] === MATE));
-  /* ── 기내방송 ── 절차를 기다리게 하지 않고 뒤에서 흘러나온다. 그 단계의 무전이 끝나면 시작하고, 단계가 넘어가도 이어진다.
+  /* ── 기내방송 ── 절차를 기다리게 하지 않고 뒤에서 흘러나온다. 그 단계가 할 때가 되고(wait, paAt) 무전이 끝나면 시작하며,
+     단계가 넘어가도 이어진다. 방송이 겹치면 차례를 기다리고, 기장 방송이 밀려 있으면 승무원은 하던 문장까지만 말한다.
      말은 빨리 감을 수 없으므로 clk()가 아니라 실제 시간으로 센다 */
-  let pa = null; // {s: 단계, who, l: 문장들, i, left: 지금 문장의 남은 초, on}
+  let pa = null; // {s: 단계, who, l: 문장들, i, left: 지금 문장의 남은 초}
+  const paQ = [];
+  const paAdd = (s) => {
+    const [who, l, ko] = PAS[s.pa];
+    paQ.push({ s, who, l, ko, i: -1, left: 1.4 });
+    if (paQ.length > 2) paQ.shift();
+    for (const x of l) SND.pre(who, x);
+  };
+  const paDue = ({ s }) => STEPS[st.step] !== s || (heard(s) && (!s.wait || s.wait()) && (!s.paAt || s.paAt()));
   const paStop = () => {
     pa = null;
+    paQ.length = cues.length = 0;
+    traf.l = null;
+    spkT = 0;
     SND.paHush();
   };
   let paT = 0;
@@ -904,13 +962,13 @@
     const t = performance.now(),
       dt = Math.min(0.6, (t - paT) / 1000);
     paT = t;
-    if (!pa) return;
-    if (!pa.on) {
-      if (cur() === pa.s && !heard(pa.s)) return;
-      pa.on = 1;
-      pa.left = 1.4;
+    const q = paQ[0] && paDue(paQ[0]);
+    if (!pa) {
+      if (!q) return;
+      pa = paQ.shift();
       return snd('dong');
     }
+    if (q && pa.i >= 0 && pa.who === PAC && paQ[0].who === PAF) pa.l = pa.l.slice(0, pa.i + 1);
     if ((pa.left -= dt) <= 0) {
       if (++pa.i >= pa.l.length) return (pa = null);
       const x = pa.l[pa.i];
@@ -922,7 +980,7 @@
   // 절차 카드를 보고 있는가. 아니면 시점과 열어 둔 설명을 건드리지 않는다
   const calm2 = () => !!cur() && !st.sel;
   /* 0.25초마다: 자막, 저절로 나오는 무전, 다음 단계로 넘기기 */
-  /* 항로 비행 중에는 비행기가 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신한다.
+  /* 항로 비행 중에는 비행기가 기다리지 않는다. 할 일을 한동안 그대로 두면 부기장이 대신한다.
      다음 할 일까지 밀려 있으면 서두른다 */
   function mate(s) {
     const left = s.radio && s.out && !heard(s),
@@ -950,7 +1008,7 @@
   const helped = (s) => {
     s.helped = 1;
     S.fl.mate = (S.fl.mate || 0) + 1;
-    toast(`동료 조종사가 대신합니다: ${s.t} ${s.a}`);
+    toast(`부기장이 대신합니다: ${s.t} ${s.a}`);
   };
   let callWas = null,
     waitWas = '';
@@ -958,8 +1016,12 @@
     const f = S.fl,
       bg = proc === 'cr' && f.ph === 'enr', // 순항 절차는 다른 화면을 보고 있어도 흘러간다
       s = bg ? STEPS[st.step] : cur();
-    if (f.call && f.call !== callWas) sub(f.call.by, f.call.en, f.call.ko, 4200);
+    if (f.call && f.call !== callWas) {
+      sub(f.call.by, f.call.en, f.call.ko, 4200);
+      spkT = Math.max(spkT, clk() + 500 + f.call.en.length * 60);
+    }
     callWas = f.call;
+    cueTick(s);
     paTick();
     f.stop = s && f.ph === 'app' && (s.stop || (s.radio && s.out && !heard(s))) ? 1 : 0;
     const w = f.stop
@@ -970,9 +1032,11 @@
       $('hold').textContent = w && !f.stop ? '잠깐 멈춤: ' + w : w;
       waitWas = w;
     }
+    if (s || (proc !== 'off' && !st.menu)) trafTick(s);
     if (!s) return;
     const ready = !s.wait || s.wait();
-    if (autoRadio(s) && ready && s.rd < s.radio.length && clk() > (s.rt0 || 0)) radioNext(s);
+    if (autoRadio(s) && ready && s.rd < s.radio.length && clk() > Math.max(s.rt0 || 0, spkT) && !cues.length)
+      radioNext(s);
     if (s.wait && ready && !s.came) {
       s.came = 1;
       if (!done(s) && (!bg || calm2())) showStep();
@@ -1042,7 +1106,7 @@
       if (s.chk) s.seen = 1;
       if (s.radio) s.rd = s.radio.length;
       s.fix?.();
-      s.gone = s.came = s.paGo = 1;
+      s.gone = s.came = s.paGo = s.coed = 1;
     }
     S.sd = null;
     paStop();
@@ -1277,7 +1341,7 @@
       h += '<p class="cap">비행 길은 미리 정해져 있습니다. 별은 할 일을 제때 했는지만 봅니다.</p>';
     }
     if (proc === 'cr')
-      h += `<p>${f.mate ? `할 일 ${f.mate}가지를 동료 조종사가 대신했습니다.` : '할 일을 모두 직접 했습니다.'} 비행기는 그대로 날고 있으니 이어서 착륙해 보세요.</p>`;
+      h += `<p>${f.mate ? `할 일 ${f.mate}가지를 부기장이 대신했습니다.` : '할 일을 모두 직접 했습니다.'} 비행기는 그대로 날고 있으니 이어서 착륙해 보세요.</p>`;
     if (proc === 'to') h += '<p>비행기는 그대로 남쪽으로 날고 있습니다.</p>';
     if (st.full && proc === 'off')
       h += '<p>김포에서 시동을 걸고 제주에서 전원을 끌 때까지 한 편을 모두 따라 했습니다.</p>';
@@ -1293,7 +1357,7 @@
             return `<button class="res" data-proc="${k}">${q.n}${o ? `<em>${o.best ? '★'.repeat(o.best) : '끝냄'}</em>` : ''}<small>${q.s}</small></button>`;
           })
           .join('');
-    return `<h2>무엇을 해 볼까요?</h2><p>김포에서 제주까지, 조종사가 하는 일을 순서대로 따라 합니다. 아무 데서나 시작해도 됩니다.</p><p>조종 게임이 아니라 절차를 배우는 학습용 시뮬레이터입니다. 조작이 빠르거나 조금 달라도 비행기는 정해진 경로로 갑니다. 꼭 필요한 조작이 빠지면 그 자리에서 기다리거나 동료 조종사가 대신합니다.</p>${
+    return `<h2>무엇을 해 볼까요?</h2><p>김포에서 제주까지, 조종사가 하는 일을 순서대로 따라 합니다. 아무 데서나 시작해도 됩니다.</p><p>조종 게임이 아니라 절차를 배우는 학습용 시뮬레이터입니다. 조작이 빠르거나 조금 달라도 비행기는 정해진 경로로 갑니다. 꼭 필요한 조작이 빠지면 그 자리에서 기다리거나 부기장이 대신합니다.</p>${
       r && PROCS[r.proc]
         ? `<button class="res go" data-go="resume">이어서 하기<small>${r.full ? '실제 비행 따라가기 · ' : ''}${PROCS[r.proc].n} · ${r.step + 1}단계부터</small></button>`
         : ''
@@ -1310,7 +1374,7 @@
     if (h) h = `<ul class="rad">${h}</ul>`;
     return h;
   };
-  /* 체크리스트: 왼쪽은 동료가 읽는 항목, 오른쪽은 내가 할 답 */
+  /* 체크리스트: 왼쪽은 부기장이 읽는 항목, 오른쪽은 내가 할 답 */
   const clHTML = (s) => {
     const at = heard(s) ? s.cl.length : clRow(s);
     return `<ol class="cl">${s.cl
@@ -1497,7 +1561,7 @@
           )
           .join('')}</div>`;
       } else
-        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}"><h3>화질</h3><div class="row">${[['auto', mem.q === 'auto' ? `자동(지금 ${QLT[QN].n})` : '자동'], ...Object.entries(QLT).map(([k, q]) => [k, q.n])].map(([k, n]) => `<button class="chip" data-ql="${k}" aria-pressed="${mem.q === k}">${n}</button>`).join('')}</div><p class="cap">느리거나 기기가 뜨거우면 낮음을 고르세요.</p><h3>움직임</h3><div class="row"><button class="chip" data-go="mv" aria-pressed="${!!mem.mv}">활주·접지 흔들림 ${mem.mv ? '켜짐' : '꺼짐'}</button></div>`;
+        h = `<h2>조종석을 둘러보세요</h2><p>화면을 끌면 고개를 돌립니다. 빈 곳을 누르면 그쪽으로 가까이 가고, 버튼이나 스위치를 누르면 바로 움직이면서 설명이 나옵니다. 패널을 골라 가려면 화면 아래 ‘시점’을 누르세요.</p><h3>연습 상태</h3><div class="row"><button class="chip" data-go="reset">전원 꺼진 상태로</button><button class="chip" data-go="hot">엔진 켜진 상태로</button></div><h3>소리</h3><div class="row"><button class="chip" data-go="snd" aria-pressed="${SND.on}">소리 ${SND.on ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="voice" aria-pressed="${SND.voice}">무전 읽어 주기 ${SND.voice ? '켜짐' : '꺼짐'}</button><button class="chip" data-go="tfc" aria-pressed="${mem.tfc}">다른 비행기 무전 ${mem.tfc ? '켜짐' : '꺼짐'}</button></div><label class="cap" for="vol">소리 크기</label><input id="vol" class="rng" type="range" min="0" max="100" value="${Math.round(SND.vol * 100)}"><h3>화질</h3><div class="row">${[['auto', mem.q === 'auto' ? `자동(지금 ${QLT[QN].n})` : '자동'], ...Object.entries(QLT).map(([k, q]) => [k, q.n])].map(([k, n]) => `<button class="chip" data-ql="${k}" aria-pressed="${mem.q === k}">${n}</button>`).join('')}</div><p class="cap">느리거나 기기가 뜨거우면 낮음을 고르세요.</p><h3>움직임</h3><div class="row"><button class="chip" data-go="mv" aria-pressed="${!!mem.mv}">활주·접지 흔들림 ${mem.mv ? '켜짐' : '꺼짐'}</button></div>`;
     } else {
       if (!$('q')) {
         B.innerHTML = `<label class="cap" for="q">이름, 약어, 기능으로 찾기</label><input id="q" type="search" autocomplete="off" placeholder="예: APU, 연료, 방빙, MASTER"><div id="rs"></div>`;
@@ -1647,6 +1711,13 @@
     const was = cur();
     n = clampv(n, 0, STEPS.length);
     if (was && n > st.step && was.end) was.end();
+    // 빨리 넘어가도 남은 말은 이어서 한다
+    if (was && n === st.step + 1 && !resumed) {
+      if (was.radio && !was.out && was.rd > 0 && !heard(was))
+        cues.push(...was.radio.slice(was.rd).map((r) => r.slice(0, 3)));
+      if (was.co && !was.coed && done(was)) cues.push(...was.co);
+      was.coed = 1;
+    } else if (n !== st.step) cues.length = 0;
     st.step = n;
     if (carry !== 2) st.sel = null;
     if (!resumed) setRF(n);
@@ -1662,9 +1733,7 @@
       s.gone = 1;
       if (s.pa && !s.paGo) {
         s.paGo = 1;
-        SND.paHush();
-        pa = { s, who: PAS[s.pa][0], l: PAS[s.pa][1], ko: PAS[s.pa][2], i: -1, left: 0 };
-        for (const x of pa.l) SND.pre(pa.who, x);
+        paAdd(s);
       }
     } else if (was) finish();
     if (s) keepRun();
@@ -1676,7 +1745,7 @@
     mem.run = null;
     st.fx = null;
     paStop();
-    STEPS.forEach((s) => ['seen', 'gone', 'rd', 'came', 'paGo'].forEach((k) => delete s[k]));
+    STEPS.forEach((s) => ['seen', 'gone', 'rd', 'came', 'paGo', 'coed'].forEach((k) => delete s[k]));
     repaint(true);
     paintDU(1);
   }
@@ -1743,12 +1812,18 @@
       showStep();
       render();
       toast(HOWN[mem.how][1]);
-    } else if (D.go === 'radio') radioNext(s);
-    else if (D.go === 'jump') jump();
+    } else if (D.go === 'radio') {
+      cues.length = 0;
+      radioNext(s);
+    } else if (D.go === 'jump') jump();
     else if (D.go === 'skip') skip();
     else if (D.go === 'snd') sound(!SND.on);
     else if (D.go === 'voice') {
       SND.voice = mem.voice = !SND.voice;
+      keep();
+      render();
+    } else if (D.go === 'tfc') {
+      mem.tfc = !mem.tfc;
       keep();
       render();
     } else if (D.go === 'mv') {
@@ -1801,7 +1876,7 @@
       late = D.ord === '3' ? 1 : 0;
       const was = STEPS;
       STEPS = mk();
-      STEPS.forEach((q, i) => ['seen', 'gone', 'rd', 'came', 'paGo'].forEach((k) => (q[k] = was[i]?.[k])));
+      STEPS.forEach((q, i) => ['seen', 'gone', 'rd', 'came', 'paGo', 'coed'].forEach((k) => (q[k] = was[i]?.[k])));
       showStep();
       render();
       paintRings();
@@ -3074,6 +3149,7 @@
       goExt,
       skip,
       procTick,
+      traf,
       mem,
       shk,
       quality,

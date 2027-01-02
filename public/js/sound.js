@@ -636,7 +636,7 @@ function ptuWave(sr, long) {
   /* 미리 만들어 둔 목소리(voice/). 무전이면 좁은 대역과 찌그러짐과 잡음을 더한다 */
   const clips = new Map();
   let talk = null, // 무전과 사람 말
-    shout = null, // 조종실 호출(비행기 음성, 동료 조종사). 무전과 겹쳐도 서로 끊지 않는다
+    shout = null, // 조종실 호출(비행기 음성, 부기장). 무전과 겹쳐도 서로 끊지 않는다
     rxOut = null; // 무전이 지나는 곳. 호출이 나는 동안 줄인다
   const busy = (x) => x && (!x.end || x.end > now());
   const clip = (f) => {
@@ -735,7 +735,7 @@ function ptuWave(sr, long) {
       c = new Float32Array(257);
     for (let i = 0; i < 257; i++) c[i] = Math.tanh((i / 128 - 1) * 2.6) * 0.75;
     w.curve = c;
-    g.gain.value = V('acpLr0') ? ld : 0;
+    g.gain.value = radio === 1 || V('acpLr0') ? ld : 0;
     q.connect(fl('highpass', 380)).connect(w);
     return radioTail(q, w, fl, g, t, buf.duration);
   }
@@ -798,10 +798,12 @@ function ptuWave(sr, long) {
     const me = (talk = { src: [] });
     clip(q[0]).then((b) => {
       if (talk !== me) return; // 그사이 다른 말이 시작됐다
-      b ? play(b, /GARAM|[가-힣]* ?관제|관제탑|허가|승무원/.test(text + o.who)) : synth(text, o);
+      b ? play(b, radioKind(text + o.who)) : synth(text, o);
     });
     return q[1];
   };
+  // 2: 관제 무전(VHF1), 1: 인터폰과 공항 정보 방송. 같은 헤드셋 소리지만 VHF1 수신 버튼을 따르지 않는다
+  const radioKind = (t) => (/지상 직원|ATIS/.test(t) ? 1 : /GARAM|관제|허가|승무원|다른 비행기/.test(t) ? 2 : 0);
   const cockpit = (file) => {
     stop(shout); // 호출끼리는 새것이 앞의 것을 대신한다
     const me = (shout = { src: [] });

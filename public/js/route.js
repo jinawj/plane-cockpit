@@ -228,6 +228,15 @@ FPH.enr = (f, dt) => {
   f.alt += (f.vs / 60) * dt;
   // 목표 고도를 지나치지 않는다
   const cap = f.dsc ? low : Math.min(sel, CRZ);
+  // 고른 고도까지 1,000 ft 남았을 때. 같은 고도에서는 한 번만 부른다
+  if (
+    Math.abs(f.vs) > 500 &&
+    Math.abs(f.alt - cap) < 1000 &&
+    Math.abs(f.alt - cap) > 500 &&
+    f.alt < CRZ &&
+    cap === (f.dsc ? sel : Math.min(sel, CRZ))
+  )
+    once(f, 'go' + cap, () => callout('One thousand to go', '고른 고도까지 1,000피트 남았습니다'));
   if (Math.abs(f.alt - cap) < 60 && Math.abs(f.vs) < 320) f.alt = near(f.alt, cap, 3, dt);
   if ((a0 - cap) * (f.alt - cap) < 0 && Math.abs(f.vs) < 500) ((f.alt = cap), (f.vs = 0));
   const lev = Math.abs(f.vs) < 120;

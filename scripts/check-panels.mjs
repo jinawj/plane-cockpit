@@ -1,5 +1,5 @@
 // 패널 정의 검사: 중복 id, 구역 밖으로 나간 장치, 서로 겹친 장치, 설명 누락, 절차가 가리키는 장치
-import { P, C, PROCS, PAS, targets } from './load.mjs';
+import { P, C, PROCS, PAS, TRAFFIC, targets } from './load.mjs';
 const bad = [];
 let n = 0;
 for (const p of Object.values(P)) {
@@ -37,6 +37,11 @@ for (const q of Object.values(PROCS))
     if (s.pa && !PAS[s.pa]) bad.push(`${q.n} ${i + 1}단계의 기내방송이 없음: ${s.pa}`);
     if (s.ph >= q.ph.length) bad.push(`${q.n} ${i + 1}단계의 구간 번호가 틀림`);
   });
+// 다른 비행기 무전: 우리 순항고도를 쓰거나 이착륙 허가를 주지 않는다. 모든 줄에 호출부호가 있어야 한다
+for (const [hz, l] of Object.entries(TRAFFIC))
+  for (const [, en] of l.flat())
+    if (/flight level two eight zero|cleared (to land|for takeoff)|GARAM/.test(en) || !/[A-Z]{4,6} \d{3}/.test(en))
+      bad.push(`다른 비행기 무전 ${hz}: ${en}`);
 const v = Object.values(C).filter((c) => c.v).length;
 console.log(`장치 ${n}개(공개 자료 확인 ${v}, 미검증 ${n - v}), 절차 ${Object.keys(PROCS).length}가지 ${sn}단계`);
 if (bad.length) {
