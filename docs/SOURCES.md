@@ -43,7 +43,7 @@
 - 체크리스트 10개의 항목과 답: [FlyByWire A32NX 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf)(2024-04-01판, 원문 읽음). 모의비행용이고 에어버스 공식 자료가 아니다. 공식 매뉴얼과는 대조하지 못했다. 이 사이트에 없는 장치의 항목은 줄이거나 뺐다.
 - 김포에서 시동과 밀기 허가를 130.875에 호출부호와 주기장 번호를 대며 요청하고, 32R·32L을 쓸 때 남동쪽으로 밀며, 비행 허가는 121.975에서 받는다: [김포 AIP 2022-12-15판](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKSS-en-GB.html). 계류장 규칙은 2026-12-23판에서 다시 확인하지 않았다.
 - 기내방송의 문구와 시점은 지어낸 예시다. 공식 순서 자료는 찾지 못했다.
-- 한국어 음성: [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)(모델 OpenRAIL, 예제 코드 MIT). AI 음성이라고 화면에 밝히고, 남을 사칭하는 데 쓰지 않는다. 모델 파일은 저장소와 사이트에 올리지 않는다.
+- 한국어 음성: [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2)(Apache 2.0). 글로 말투를 지시해 만든 합성 목소리(`scripts/cabin-ref.flac`, 2027-01-02에 사용자가 고름)를 기준으로 모든 문장을 만들었다. 실존 인물의 목소리를 따라 하지 않았다. AI 음성이라고 화면에 밝히고, 남을 사칭하는 데 쓰지 않는다. 모델 파일은 저장소와 사이트에 올리지 않는다.
 
 ## 개별 사실
 
