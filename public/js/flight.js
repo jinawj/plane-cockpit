@@ -212,6 +212,7 @@ function flStep(dt) {
     busy = true;
   }
   if (gate(dt)) busy = true;
+  gvStep(dt);
   if (!f.on || f.stop) return busy;
   if (!f.run && !f.ph) controls(f, dt, [f.roll, f.pitch, f.yaw], 0);
   const was = f.wait;
@@ -278,8 +279,15 @@ function follow(f, dt) {
     f.ias = 0;
     return 'hold';
   }
+  // 앞길에 차가 있으면 먼저 지나가기를 기다린다(traffic.js). 차도 비행기를 보고 미리 멈추므로 드물다
+  const car = gvBlock(f, R);
+  if (car && f.gs < 0.05) {
+    hold(0, '앞을 지나는 차가 비키기를 기다립니다', 1);
+    f.gs = f.ias = 0;
+    return 'hold';
+  }
   const left = N - f.d,
-    tv = Math.min(R.v, Math.max(0.5, left * 0.14)) * (V('toeL') || V('toeR') ? 0 : 1);
+    tv = Math.min(R.v, Math.max(0.5, left * 0.14)) * (car || V('toeL') || V('toeR') ? 0 : 1);
   f.gs = near(f.gs, tv, R.back ? 0.6 : 1.3, dt);
   f.d = Math.min(N, f.d + f.gs * dt);
   const i = Math.min(N - 1, f.d | 0),

@@ -46,6 +46,22 @@ const simp = (p, e) => {
         .concat(simp(p.slice(k), e))
     : [a, b];
 };
+/* 지상 차량 도로: 다른 길과 만나는 점에서 잘라, 끝점이 같으면 이어진 길로 본다. 계류장 둘레(box)만 쓴다 */
+const roads = (ws, L, [x0, x1, z0, z1]) => {
+  const id = (p) => p.lat + ',' + p.lon,
+    n = {};
+  for (const w of ws) w.geometry.forEach((p, i, a) => (n[id(p)] = (n[id(p)] || 0) + (i && i < a.length - 1 ? 1 : 2)));
+  const o = [];
+  for (const w of ws) {
+    let c = [];
+    w.geometry.forEach((p, i, a) => {
+      c.push(L(p));
+      if (i && (i === a.length - 1 || n[id(p)] > 1)) (o.push(c), (c = [c[c.length - 1]]));
+    });
+  }
+  const at = ([x, z]) => x > x0 && x < x1 && z > z0 && z < z1;
+  return o.filter((p) => p.every(at)).map((p) => simp(p, 0.4).map((q) => q.map((v) => +v.toFixed(1))));
+};
 const out = {};
 for (const [k, a] of Object.entries(AP)) {
   const mE = 111320 * Math.cos(a.lat * R) * 1.0009,
@@ -79,6 +95,7 @@ for (const [k, a] of Object.entries(AP)) {
     jb: geo('jet_bridge', 0.5),
     st: E.filter((e) => e.type === 'node' && e.tags.aeroway === 'parking_position').map((e) => r([L(e)])[0]),
   });
+  o.rd = roads(read(a.f + '-road'), L, k === 'ss' ? [200, 600, -1560, -300] : [200, 600, -2640, -1380]);
   if (k === 'ss')
     o.rw2 = r1([
       ll(37 + 32 / 60 + 52.83 / 3600, 126 + 48 / 60 + 3.71 / 3600),
