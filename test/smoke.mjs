@@ -104,6 +104,16 @@ async function drag(page, id, dx, dy, hold = 0) {
 }
 const jobs = [
   async (p) => {
+    await p.evaluate("__t.startProc('start')");
+    await p.click('.b.p[data-go="do"]');
+    const moved = await p.waitForFunction('__t.st.step === 1', null, { timeout: 9000 }).then(
+      () => true,
+      () => false,
+    );
+    ok('할 일을 하면 ‘다음’을 누르지 않아도 넘어감', moved);
+    await p.click('[data-go=prev]');
+    await p.waitForTimeout(2500);
+    ok('‘이전’으로 돌아온 단계는 저절로 넘어가지 않음', await p.evaluate('__t.st.step === 0'));
     await run(p, 'start', 'day');
     ok(
       '두 엔진이 아이들로 안정',

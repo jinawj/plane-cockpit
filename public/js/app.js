@@ -1280,10 +1280,15 @@
       guard();
       if (go && !done(s) && !s.fly) mate(s);
     }
-    if (s.nx && done(s) && (bg || !st.sel)) {
-      // 부기장이 대신한 것은 바뀐 것을 보고 넘어가게 조금 더 둔다
-      s.nxT = s.nxT || clk() + (s.helped ? 3500 : 900);
-      if (clk() > s.nxT) gotoStep(st.step + 1, false, calm2() ? 1 : 2);
+    /* 할 일을 마치면 ‘다음’을 누르지 않아도 넘어간다. 들어올 때부터 끝나 있던 단계(‘이전’으로 돌아온 단계, 읽기만 하는 단계)는
+       armed가 없어 그대로 남는다. 항로·이착륙의 nx 단계는 끝나 있으면 늘 넘어간다 */
+    if (!done(s)) s.armed = 1;
+    if ((s.nx || s.armed) && done(s) && (bg || !st.sel)) {
+      // 부기장이 대신한 것과 화면에서 결과를 보는 단계(watch)는 바뀐 것을 보고 넘어가게 조금 더 둔다
+      s.nxT = s.nxT || clk() + (s.helped ? 3500 : s.watch && !s.nx ? 3000 : 900);
+      // 장치를 잡고 있거나 방금 만졌거나 말이 끝나지 않았으면 기다린다
+      if (clk() > s.nxT && (s.nx || (!hold && clk() > Math.max(radioT, touchT + 900))))
+        gotoStep(st.step + 1, false, calm2() ? 1 : 2);
     } else s.nxT = 0;
   }
   /* 일시정지: 비행기, 계통, 절차, 무전과 소리가 그 자리에서 멈춘다. 둘러보기와 설명 읽기는 된다 */
@@ -2024,6 +2029,7 @@
       }
       if (s.go && !s.gone && !resumed) s.go();
       s.gone = 1;
+      s.armed = !done(s);
       if (s.pa && !s.paGo) {
         s.paGo = 1;
         paAdd(s);
