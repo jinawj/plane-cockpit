@@ -506,8 +506,8 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     vent = [
       [U - 0.133, 0.5],
       [U - 0.207, 0.474],
-      [U - 0.18, 0.349],
-      [U - 0.112, 0.377],
+      [U - 0.1755, 0.327],
+      [U - 0.1075, 0.355],
     ],
     pocket = [
       [U - 0.12, -0.052, 0.008],
@@ -670,32 +670,59 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     solid(rim, FACE - 0.006, FACE + 0.001, RM.pale, 0.0025);
     solid(poly(inset(vent, 0.005), 0.014), 0.026, FACE - 0.01, M0.navy, 0.002);
   }
-  const ribs = [...Array(16)].map((_, i) => {
-      const a = (i / 16) * Math.PI * 2,
-        b = Bx(0.002, 0.005, 0.011, mBlk, Math.cos(a) * 0.0155, 0.022 + Math.sin(a) * 0.0155, 0.008);
-      b.rotation.z = a - Math.PI / 2;
-      return b;
+  // 실제 사진의 배치: 위에서부터 굵어지는 흰 호, 소용돌이 무늬의 큰 톱니 노브, 작은 단추, ON/OFF 네모 스위치.
+  // 겉면이 휘어 있어 한 평면에 모아 놓으면 아래쪽이 묻힌다. 부품마다 제 자리의 면에 붙인다(y는 판 가운데에서 위로 잰 거리)
+  const on = (y, ...L) =>
+      spotA(0.2, U - 0.156 - Math.sin(0.2) * y, 0.414 + Math.cos(0.2) * y, FACE - 0.01, ...L),
+    ribs = [...Array(18)].map((_, i) => {
+      const a = (i / 18) * Math.PI * 2,
+        r = Bx(0.003, 0.0048, 0.012, mBlk, Math.cos(a) * 0.0189, Math.sin(a) * 0.0189, 0.0065);
+      r.rotation.z = a - Math.PI / 2;
+      return r;
     }),
-    onoff = ['ON', 'OFF'].map((t, i) => {
-      const p = plate(0.013, 0.0046, [t], '#3b4656', '#ffffff');
-      p.position.set(0, i ? -0.0515 : -0.0225, 0.0008);
+    swirl = [0, 1, 2, 3].map((k) => {
+      const pts = [...Array(13)].map((_, i) => {
+        const u = i / 12,
+          a = (k * Math.PI) / 2 - u * 3.6,
+          r = 0.0018 + u * 0.0115;
+        return v3(Math.cos(a) * r, Math.sin(a) * r, 0.0163);
+      });
+      return mesh(new X3.TubeGeometry(new X3.CatmullRomCurve3(pts), 24, 0.0008, 6), mWht);
+    }),
+    // 눈금 호: 왼쪽 끝은 가늘고 오른쪽 끝으로 갈수록 굵다
+    wedge = new X3.Shape(),
+    arc = (u, r) => {
+      const a = ((125 - u * 70) * Math.PI) / 180;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    },
+    label = (t) => {
+      const p = plate(0.014, 0.0056, [t], '#343f51', '#ffffff');
+      p.position.z = 0.0008;
       return p;
-    });
-  // 판 안에 테두리와 겹치지 않게 들어가도록 한 덩어리로 줄여 가운데에 놓는다
-  const dials = new X3.Group();
-  dials.add(
-    Cy(0.015, 0.017, 0.014, mBlk, 0, 0.022, 0.007, 32).rotateX(Math.PI / 2),
+    };
+  for (let i = 0; i <= 24; i++) wedge[i ? 'lineTo' : 'moveTo'](...arc(i / 24, 0.027 + (i / 24) * 0.0045));
+  for (let i = 24; i >= 0; i--) wedge.lineTo(...arc(i / 24, 0.0262));
+  on(
+    0.012,
+    Cy(0.018, 0.0195, 0.015, mBlk, 0, 0, 0.0075, 36).rotateX(Math.PI / 2),
     ...ribs,
-    ...[0.01, 0.0068, 0.0036].map((r) => mesh(new X3.TorusGeometry(r, 0.001, 8, 28), mMet, 0, 0.022, 0.0145)),
-    mesh(new X3.TorusGeometry(0.0205, 0.001, 6, 20, 1.5), mWht, 0, 0.026, 0.001).rotateZ(0.8),
-    Cy(0.0052, 0.006, 0.004, mBlk, 0, -0.0107, 0.002, 18).rotateX(Math.PI / 2),
-    tile(0.016, 0.02, 0.004, 0.002, mBlk, 0, -0.037, 0),
-    Bx(0.011, 0.008, 0.006, mGls, 0, -0.0335, 0.005),
-    ...onoff,
+    mesh(new X3.TorusGeometry(0.015, 0.0008, 8, 36), mMet, 0, 0, 0.0155),
+    ...swirl,
+    mesh(new X3.ShapeGeometry(wedge), mWht, 0, 0, 0.0012),
   );
-  dials.scale.set(0.76, 0.76, 1);
-  dials.position.y = 0.003;
-  spotA(0.2, U - 0.158, 0.4255, FACE - 0.01, dials);
+  on(
+    -0.0172,
+    Cy(0.0048, 0.0054, 0.004, mBlk, 0, 0, 0.002, 18).rotateX(Math.PI / 2),
+    Cy(0.0014, 0.0014, 0.001, mMet, 0, 0, 0.0043, 10).rotateX(Math.PI / 2),
+  );
+  on(-0.03, label('ON'));
+  on(
+    -0.0418,
+    tile(0.0155, 0.0155, 0.004, 0.0015, mBlk, 0, 0, 0),
+    tile(0.01, 0.0115, 0.002, 0.001, mMet, 0, 0, 0.0035),
+    tile(0.0078, 0.0092, 0.004, 0.001, mBlk, 0, 0, 0.004),
+  );
+  on(-0.0545, label('OFF'));
 }
 /* ── 조종사 좌석 ── */
 function seats() {
