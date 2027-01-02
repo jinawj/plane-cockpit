@@ -182,6 +182,8 @@
   }
   // 좌석에 앉아서 보기. 고른 좌석은 기억해 두고 비행 중 창밖을 볼 때도 쓴다
   const SEATV = () => (wh[0] / wh[1] < 1.1 ? { yaw: 0, pitch: -13, fov: 66 } : { yaw: 0, pitch: -12, fov: 60 });
+  // 좌석에서 보는 것보다 당겨져 있는가: 패널 앞, 숙인 자세, 손으로 확대한 화면
+  const zoomed = () => view.mode === 'panel' || (view.mode === 'look' && (!!view.lean || view.fov < SEATV().fov - 8));
   function goOut(n = mem.seat) {
     if (n !== mem.seat) {
       mem.seat = n;
@@ -201,6 +203,29 @@
       return pt.z < 1 && Math.abs(pt.x) < lim && Math.abs(pt.y) < lim && Math.max(c.w, c.h) / pxmm(c.p) > 7;
     });
   }
+  /* 좌석에서 정면을 본 채로도 누를 수 있는가. 잠깐 그 시점에 카메라를 놓고 재 본다.
+     계기 화면은 읽어야 하므로 보여도 다가간다 */
+  function fromSeat(ids) {
+    if (ids.some((i) => C[i].t === 'du')) return false;
+    const was = { ...view },
+      at = cam3.position.clone(),
+      q = cam3.quaternion.clone(),
+      fov = cam3.fov,
+      set = (v) => {
+        cam3.position.copy(v.pos);
+        cam3.quaternion.copy(v.q);
+        cam3.fov = v.fov;
+        cam3.updateProjectionMatrix();
+        cam3.updateMatrixWorld();
+      };
+    Object.assign(view, { mode: 'look', out: mem.seat, lean: null, roll: 0, ...SEATV() });
+    set(pose(view));
+    // 위아래 가장자리는 자막과 버튼이 덮으므로 보이는 것으로 치지 않는다(seen은 잰 자리를 pt에 남긴다)
+    const yes = ids.every((i) => seen([i]) && pt.y > -0.7 && pt.y < 0.6 && Math.max(C[i].w, C[i].h) / pxmm(C[i].p) >= 12);
+    Object.assign(view, was);
+    set({ pos: at, q, fov });
+    return yes;
+  }
   /* 절차에서 장치 보여 주기: 좌석에서 고개를 돌리고 몸을 조금 숙이거나(seatz), 고개만 돌리거나(seat),
      패널 앞으로 간다(zoom). 사용자가 시점을 직접 잡았거나(view.mine) 이미 보이면 화면을 끌고 가지 않는다 */
   function goAt(ids, force) {
@@ -208,6 +233,8 @@
     if (!force && (mem.how === 'free' || view.mine === st.step || (view.mine !== undefined && !fly && seen(ids))))
       return;
     if (mem.how === 'zoom') return goCtl(ids, 1);
+    // 좌석에서 그대로 되는 것은 다가가지 않고 좌석 시점으로 돌아온다. ‘보기’를 누른 것(force)은 다가간다
+    if (!force && fromSeat(ids)) return goOut();
     const L = ids.map((i) => C[i]).filter((c) => c.p === C[ids[0]].p),
       p = P[L[0].p],
       mid = (k) => (Math.min(...L.map((c) => c[k])) + Math.max(...L.map((c) => c[k]))) / 2,
@@ -1980,7 +2007,8 @@
     const s = cur();
     if (away()) return;
     if (!s) return st.menu ? goLook() : S.fl.on ? goOut() : goCtl(['ewd', 'sd']);
-    if (view.mine !== st.step) view.mine = view.mine === undefined ? undefined : -1;
+    // 손으로 당겨 본 화면은 그 단계까지만 둔다. 다음 단계에서는 좌석을 기준으로 다시 잡는다
+    if (view.mine !== st.step) view.mine = view.mine === undefined || zoomed() ? undefined : -1;
     if ((s.cl ? !targets(s).length : s.out || s.look) || (s.wait && !s.wait())) {
       // 이미 앉아서 밖을 보고 있으면 사용자가 잡은 시점을 그대로 둔다
       if (mem.how === 'free' || (view.mine !== undefined && view.mode === 'look' && view.out && !view.lean)) return;
@@ -3054,7 +3082,7 @@
   }
   function tap(e) {
     const h = hit(e);
-    if (!h) return;
+    if (!h) return zoomed() ? sit(mem.seat) : undefined; // 당겨 본 채 패널 밖을 누르면 좌석으로
     if (h.seat) return sit(h.seat);
     const s = cur(),
       id = h.near ? null : h.id;
@@ -3080,12 +3108,16 @@
       if (!s) select(id);
       return;
     }
-    // 빈 곳을 누르면 그쪽으로 확대한다
+    // 빈 곳을 누르면 그쪽으로 확대하고, 확대한 패널의 빈 곳을 다시 누르면 좌석으로 돌아간다
     const p = P[h.p];
     if (view.mode === 'look' || h.p !== view.p || view.d > 0.5) {
       st.panel = h.p;
       view.mine = st.step;
       goRect(h.p, h.x, h.y, Math.min(p.w, 330), Math.min(p.h, 250));
+    } else {
+      // 작은 장치를 누르려다 빗나간 것은 돌아가지 않는다
+      const gap = (c) => Math.hypot(Math.max(0, Math.abs(h.x - c.x) - c.w / 2), Math.max(0, Math.abs(h.y - c.y) - c.h / 2));
+      if (p.cs.every((c) => gap(c) > pxmm(p.id) * 16)) sit(mem.seat);
     }
     if (st.sel) {
       st.sel = null;
