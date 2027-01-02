@@ -403,7 +403,7 @@ function ptuWave(sr, long) {
       p.connect(out);
       return p;
     };
-    L = { fan: noise('lowpass', 480, 0.3), fanT: osc('sine', 400), pack: noise('bandpass', 1500, 0.4) };
+    L = { fan: noise('lowpass', 480, 0.3), fanT: osc('sine', 400), pack: noise('bandpass', 1200, 0.4) };
     L.apuN = noise('bandpass', 900, 0.8);
     L.apuT = osc('sawtooth', 300);
     L.wind = noise('lowpass', 500, 0.3);
@@ -492,9 +492,10 @@ function ptuWave(sr, long) {
     );
     set(L.fanT.g.gain, ac ? 0.006 : 0, 0.5);
     set(L.trim.g.gain, S.rtm ? 0.05 : 0, 0.03);
-    // 공중에서는 바람이 덮으므로 환기 소리를 낮춘다
-    const pk = 0.036 - 0.014 * Math.min(1, f.ias / 200);
-    set(L.pack.g.gain, (Q.pack(1) ? pk : 0) + (Q.pack(2) ? pk : 0), 0.8);
+    // 공중에서는 바람이 덮으므로 환기 소리를 낮춘다. 팩이 열릴 때는 천천히 차오르고 닫힐 때는 빨리 잦아든다(크기와 시간은 잰 값이 아닌 어림)
+    const pk = 0.027 - 0.01 * Math.min(1, f.ias / 200),
+      pv = (Q.pack(1) ? pk : 0) + (Q.pack(2) ? pk : 0);
+    set(L.pack.g.gain, pv, pv > L.pack.g.gain.value ? 2 : 0.8);
     // APU는 꼬리 끝에 있어 조종실에서는 환기 소리에 묻힌다. 바깥에서 볼 때만 크게 낸다
     const a = S.apu.n / 100,
       ak = SND.ext ? 1 : 0.25;
