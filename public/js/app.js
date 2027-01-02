@@ -639,16 +639,22 @@
       : /^tbl/.test(c.id)
         ? 'lever'
         : c.t === 'tog'
-          ? 'tog'
+          ? c.p === 'ovhd' && c.w === 17
+            ? 'tog'
+            : 'togs'
           : c.t === 'knob'
             ? c.cont
               ? 'pot' // 밝기·온도·음량처럼 칸 없이 도는 노브
-              : 'knob'
+              : c.p === 'ovhd' || c.id === 'mode'
+                ? 'knobL'
+                : 'knob'
             : c.t === 'lev'
               ? 'lever'
               : c.t === 'cb'
                 ? ''
-                : 'press';
+                : c.t === 'key'
+                  ? 'key'
+                  : 'press';
   // 추력 레버: 두 개를 함께 밀어도 걸쇠 소리는 한 번, 걸쇠가 없는 중간 자리에서는 나지 않는다
   let detT = 0;
   function detent(n) {
@@ -706,7 +712,7 @@
     st.last = [id, null, st.step];
     st.fx = fxMark(st.fx, id, st.tab === 'proc' ? st.step : null);
     if (c.g && !S.gd[id]) openG(id);
-    snd('press', sideOf(c));
+    snd(c.t === 'key' ? 'key' : 'press', sideOf(c));
     pressAnim(id);
     if (c.tgl) {
       if (c.gnd) operate(id, 1);

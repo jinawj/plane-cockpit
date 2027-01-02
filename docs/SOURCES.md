@@ -80,6 +80,8 @@
 - 글자가 빛나는 원리(투명판 위에 흰 층, 빛 막는 층, 겉색을 쌓고 글자만 깎아 뒤에서 비춘다): [F-15 모의 패널 제작기](https://f15sim.com/?p=70), [MSFS 포럼](https://forums.flightsimulator.com/t/diy-backlit-panels/613861), [SAE AS7788](https://saemobilus.sae.org/content/AS7788A/). 에어버스 문서로는 확인하지 못했다.
 - 밤의 주황 조명: [Pilots of America](https://www.pilotsofamerica.com/community/threads/question-about-the-cockpit-illumination-colour-of-the-airbus-320.142360/)
 - 조종석 모양: [a320.xga.ie](https://a320.xga.ie/)의 파노라마에서 잰 어림값
+- 스위치와 노브의 겉모습(반짝이는 금속 토글, 밝은 회색 새틴 노브, 반광 검은 버튼, 무광 패널, 광택 있는 검은 트림 휠과 레버 손잡이): [오버헤드 사진](https://commons.wikimedia.org/wiki/File:Overhead_panel_of_A320_aircraft_at_parking_stand.jpg), [추력레버 사진](https://commons.wikimedia.org/wiki/File:Thrust_levers_of_an_Airbus_A320.jpg), 위 파노라마. 눈으로 본 모양뿐이고 소재 이름(합금, 도금, 수지)은 확인하지 못했다.
+- 재질에 따른 소리: 울림이 죽는 빠르기가 높이보다 재질을 더 잘 알려 준다([Klatzky, Pai, Krotkov 2000](https://www.cs.ubc.ca/labs/lci/papers/docs2000/pai-KlaPai00.pdf), 검색 결과의 발췌만 봤다). `sound.js`의 울림 값은 잰 것이 아니라 추정이다.
 
 ## 비행기 겉모양
 
