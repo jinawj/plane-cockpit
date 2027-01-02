@@ -4,8 +4,8 @@ import vm from 'node:vm';
 const src = ['panels', 'sim', 'displays', 'airports', 'flight', 'routemap', 'route', 'steps', 'traffic']
   .map((f) => readFileSync(new URL(`../public/js/${f}.js`, import.meta.url), 'utf8'))
   .join('\n');
-export const { P, C, M, STEPS, targets, PROCS, PAS, TRAFFIC } = vm.runInNewContext(
-  `${src}\n;resetSim();({ P, C, M, STEPS, targets, PROCS, PAS, TRAFFIC })`,
+export const { P, C, M, STEPS, targets, PROCS, PAS, TRAFFIC, MATE_SAY } = vm.runInNewContext(
+  `${src}\n;resetSim();({ P, C, M, STEPS, targets, PROCS, PAS, TRAFFIC, MATE_SAY })`,
   {
     console,
     performance,

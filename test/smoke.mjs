@@ -677,6 +677,41 @@ const jobs = [
     ok('순항 중 다른 비행기 무전이 들리고, 끄면 들리지 않음', r.air > 3 && r.off, JSON.stringify(r));
     ok('저절로 나오는 말이 서로 겹치지 않음', r.one, JSON.stringify(r));
   },
+  async (p) => {
+    // 순항 20배속은 할 일이 생기는 그때 멈추고, 잘못 놓은 것은 짚어 준 뒤 되돌리며, 큰일 나는 조작은 막는다
+    const ev = (x) => p.evaluate(x),
+      at = () =>
+        ev('({ t: STEPS[__t.st.step].t, alt: S.fl.alt, ff: sim.ff, x: !!document.querySelector(\'[data-x="20"]\') })');
+    await ev("__t.startProc('cr'); setTime('day')");
+    await p.waitForTimeout(600);
+    await p.click('[data-go=do]');
+    for (const [t, alt] of [
+      ['LAND, SEAT BELTS', 10000],
+      ['BARO REF', 14000],
+    ]) {
+      await p.click('[data-x="20"]', { timeout: 15000 });
+      await p.waitForFunction('!sim.ff', null, { timeout: 60000 });
+      const a = await at();
+      ok(`20배속은 ${t} 할 때가 된 바로 그때 멈춤`, a.t === t && a.alt > alt && a.alt < alt + 120, JSON.stringify(a));
+      if (t !== 'BARO REF') await p.click('[data-go=do]');
+    }
+    // 할 일을 두면 부기장이 대신하고, 그 사실이 카드에 남는다
+    await ev('__t.procTick(); clkLost -= 31000; __t.procTick()');
+    await p.waitForTimeout(400);
+    const m = await ev("({ std: S.sel.stdL, say: (document.querySelector('.mate') || {}).innerText || '' })");
+    ok('부기장이 대신한 일이 카드에 표시됨', m.std === 1 && /대신 했습니다: BARO REF/.test(m.say), JSON.stringify(m));
+    // 21,000을 넣어야 하는데 10,000으로 돌려 두면 짚어 주고, 그대로 두면 되돌린다
+    await ev('S.v.falt = 9; __t.procTick(); clkLost -= 3500; __t.procTick()');
+    await p.waitForTimeout(400);
+    const w = await ev("(document.querySelector('.mate.warn') || {}).innerText || ''");
+    ok('잘못 놓은 ALT를 짚어 줌', /10,000/.test(w) && /21,000/.test(w), w);
+    await ev('clkLost -= 13000; __t.procTick()');
+    ok('그대로 두면 허가받은 고도로 되돌림', (await ev('S.v.falt')) === 20, String(await ev('S.v.falt')));
+    // 하늘에서 바퀴와 ENG MASTER는 움직이지 않는다
+    await ev("__t.setTab('free'); __t.select('gear')");
+    await p.click('[data-set="1"]');
+    ok('순항 중에는 바퀴를 내리지 못함', (await ev("V('gear')")) === 0);
+  },
 ];
 try {
   // 창을 한꺼번에 다 열면 느려져서 조작 시험이 엉뚱하게 실패한다. 여섯 개씩 돌린다
