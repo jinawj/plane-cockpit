@@ -6,7 +6,7 @@
 
 - `npm run dev`: 개발 서버(http://localhost:5173, 휴대폰 접속 주소도 출력)
 - `npm run check`: 패널 정의 검사(중복 id, 겹침, 구역 이탈, 절차가 가리키는 장치). 1초 안에 끝난다
-- `npm test`: check + 아홉 절차 완주 + 이륙부터 착륙까지 이어 날기 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여러 개로 동시에 돌려 2분쯤. `ONLY=11 node test/smoke.mjs`처럼 묶음 하나만 돌릴 수도 있다. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
+- `npm test`: check + 지상 차량 충돌(`test/traffic.mjs`) + 아홉 절차 완주 + 이륙부터 착륙까지 이어 날기 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여러 개로 동시에 돌려 2분쯤. `ONLY=11 node test/smoke.mjs`처럼 묶음 하나만 돌릴 수도 있다. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
 - `node scripts/airports.mjs`: `data/`의 지도 자료로 `public/js/airports.js` 다시 만들기
 - `node scripts/city.mjs <원본 폴더>`: 공항 주변 도로·건물(`public/js/city.js`) 다시 만들기. 원본은 저장소에 없다(받는 법은 `docs/SOURCES.md`)
 - `node scripts/route.mjs <원본 폴더>`: 경로 지도(`public/map/`, `js/routemap.js`) 다시 만들기. 원본은 저장소에 없다
@@ -56,8 +56,9 @@
 | `js/airports.js`      | 김포·제주 배치와 항로(자동 생성, 직접 고치지 않는다)                              | `APT`                                                                                         |
 | `js/city.js`          | 김포·제주 주변의 실제 도로·건물(자동 생성, 직접 고치지 않는다)                    | `CITY`                                                                                        |
 | `js/flight.js`        | 정해진 길을 따라가는 비행과 지상 이동                                             | `flSet`, `flGo`, `flStep`, `gate`, `ROUTE`                                                    |
+| `js/traffic.js`       | 지상 차량이 다니는 길과 속도, 비행기·다른 차 피하기(화면과 무관한 계산)           | `GV`, `GVR`, `GVL`, `gvStep`, `gvBlock`, `gvHit`                                              |
 | `js/steps.js`         | 아홉 절차, 무전, 완료 조건                                                        | `PROCS`, `STEPS`, `setProc`, `order`, `targets`, `done`                                       |
-| `js/traffic.js`       | 다른 비행기의 무전(주파수마다 토막, 무작위로 하나씩). 호출부호와 문구는 지어낸 것 | `TRAFFIC`, `trafPick`, `trafOK`, `trafGap`                                                    |
+| `js/chatter.js`       | 다른 비행기의 무전(주파수마다 토막, 무작위로 하나씩). 호출부호와 문구는 지어낸 것 | `TRAFFIC`, `trafPick`, `trafOK`, `trafGap`                                                    |
 | `js/routemap.js`      | 경로의 큰 도시와 지도 그림의 범위(자동 생성, 직접 고치지 않는다)                  | `RMAP`                                                                                        |
 | `js/route.js`         | 김포→제주 항로. 위도·경도, 상승·순항·강하(`FPH.enr`), 공항 좌표로 바꾸기          | `RT`, `rtAt`, `rtPlace`, `rtJoin`, `desAt`, `posLL`, `RLEN`, `TDG`                            |
 | `js/land.js`          | 경로 풍경(바다, 해안선, 산, 강, 도시 불빛)                                        | `LD`, `landPose`                                                                              |
@@ -68,6 +69,7 @@
 | `js/scene.js`         | 3D 조종석, 패널 캔버스, 레버·노브 모양                                            | `PW`, `movers`, `pickables`, `PLACE`                                                          |
 | `js/rear.js`          | 좌석, 조종석 뒤쪽 벽·문·콘솔, 창틀, 비상 장비(사진에서 각도를 재어 맞춤)          | `rear`, `seats`, `RM`, `EQV`                                                                  |
 | `js/world.js`         | 창밖 풍경, 시간대, 빛과 그림자                                                    | `renderWorld`, `setTime`, `TODS`, `LU`, `useAP`                                               |
+| `js/ground.js`        | 지상 차량·장비·탑승교·견인차의 모양, 주기장 배치, 도로 표시                       | `MK`, `model`, `STANDS`, `groundSet`, `gvPlace`, `gvPaint`, `bridge`                          |
 | `js/own.js`           | 바깥에서 보는 우리 비행기(날개, 엔진, 바퀴, 조명)                                 | `OW`, `ownStep`, `ownPose`                                                                    |
 | `js/app.js`           | 시점 이동, 터치, 설명 카드, 실행 루프                                             | 블록 안에 있음. 시험용으로 `window.__t`만 공개                                                |
 
@@ -81,7 +83,7 @@
 - **화면 설정**(위쪽 ‘화면’ 목록: 이름표, 몰입 모드, 전체 화면, 처음으로)은 `app.js`의 `screenUI()`다. 설정은 `mem.tags`, `mem.imm`, `mem.line`. 몰입 모드는 `#app`에 `imm`, 건드린 뒤 4초 동안 `peek`, 할 일 한 줄을 남기면 `oneline` 클래스가 붙는다(`line`은 카드의 다른 모양이라 쓰지 않는다). 3D 화면 위에 새 버튼이나 안내를 더하면 `index.html`의 숨김 선택자에도 넣는다.
 - 밤을 고르면 `domeTip()`이 DOME 스위치를 한 번만 알려 준다(`mem.dome`).
 - 밤에는 패널 캔버스의 밝은 글자와 선이 주황으로 빛난다. 빛나면 안 되는 부분(종이, 금속)은 어둡게 칠한다.
-- 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다. `wMat` 재질은 공항에서 멀어지면 투명해지므로, 내 비행기처럼 어디서나 보여야 하는 것은 `defines.K_OWN = 1`을 준다.
+- 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL, CAR, GLZ)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다. `wMat` 재질은 공항에서 멀어지면 투명해지므로, 내 비행기처럼 어디서나 보여야 하는 것은 `defines.K_OWN = 1`을 준다.
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
 - **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. 재질 울림은 `metal`(쇠)과 `plast`(플라스틱)로 덧입히고, `TOUCH`에 든 소리는 칠 때마다 높이와 크기가 조금씩 다르다. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). PTU 소리는 `ptuWave`가 계산한 파형 조각(0번은 처음 긴 소리, 나머지는 되풀이되는 ‘웅’)을 `ptuRun`이 이어 튼다. `PTUW.G`의 띠마다 크기는 녹음에서 잰 값에 맞춘 것이라 손으로 고치지 않는다. `PTUW.rec`가 0이 아니면 합성 대신 사용자가 직접 녹음한 `public/sound/ptu.wav`를 튼다(`scripts/ptu.mjs`가 자르고 크기를 맞춰 넣는다. 쇼츠나 Pixabay에서 받은 것은 권리가 확인되지 않아 넣지 않는다). 언제 도는지는 `Q.ptu`. `late`가 1이면 1번 엔진만 켜고 활주하다가 활주로 가까이에서 2번을 켜며(`steps.js`의 `mkLate`), 이때 PTU가 들린다. 플랩 모터 소리(`flapRun`)의 빠르기 0.3은 `own.js`의 `c.flap`과 같아야 날개와 함께 멎는다. 비행 중 말은 `flight.js`의 `callout`(부기장)과 `auto`(비행기 음성)로 나눈다. 기내방송은 `SND.pa`가 따로 틀고 무전이 나오면 작아진다. 승무원 방송은 `scripts/cabin-voice.py`(VoxCPM2)가 `scripts/cabin-ref.flac`을 기준 목소리로 만든다(차분한 사무장. 사용자가 2027-01-02에 후보 중에서 고름). 만든 뒤에 높낮이를 바꾸거나 음량을 눌러 담지 않는다(소리가 갈라진다는 지적이 있었다). 올라갈 자리가 아닌데 억양이 올라가면 안 된다. 승무원 문구를 바꾸면 이 스크립트를 먼저, 이어서 `scripts/voices.mjs`를 돌린다.
 - **저절로 나오는 말**(`app.js`의 `spkT`, `cueTick`, `trafTick`): 한 번에 한 사람만 말한다. 순서는 비행기 호출 → 짧은 말(`cues`) → 그 단계의 무전 → 다른 비행기 무전. `spkT`는 지금 하는 말이 끝나는 때다. 비행 중에 내가 답하는 말은 `flight.js`의 `mine()`이 `cues`에 넣는다. 우리 무전이 시작되면 다른 비행기의 대화는 끊긴다. 이륙 활주, 이륙 직후, 착륙 직전, 비상 절차에서는 나오지 않는다. 다른 비행기에게는 이착륙 허가를 주거나 우리 순항고도를 쓰지 않는다(`npm run check`가 본다). 설정은 `mem.tfc`.
@@ -90,7 +92,8 @@
 - 창밖 땅 무늬는 `world.js`의 `fieldTex(ss)`가 만든 3km 한 장을 되풀이하고, 시가지·마을·길·낮은 언덕은 `scenery()`가 짓는다. 자료가 있는 범위(`CITY[공항].box`, 공항에서 9km 안팎)의 길과 건물은 `city()`가 실제 자리에 짓고, 그 밖은 지어낸 것이다. 몇 채를 남길지는 `scripts/city.mjs`의 `max`로 정한다. 시골 마을 집은 화질 '낮음'에서 감춘다(`userData.fill`). 착륙 길 아래 건물은 높이를 제한한다(`cap`).
 - 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.
 - 비행기 겉모양의 치수(날개 `WSEC`, 샤크렛 `SHK`, 플랩 덮개 `TRK`, 수직꼬리 `FNS`, 수평꼬리 `HSS`, 엔진 `NAC`·`DUCT`·`CORE`·`PYL`)는 `world.js`에 한 번만 적고 `own.js`와 서 있는 비행기(`hull().plane`)가 함께 쓴다. 단위는 m, 코끝에서 뒤로 잰 거리다.
-- 탑승교(`S.fl.jk`)와 견인차(`S.fl.tk`)의 자리는 `flight.js`의 `gate()`가 정하고 `world.js`가 그린다.
+- 탑승교(`S.fl.jk`)와 견인차(`S.fl.tk`)의 자리는 `flight.js`의 `gate()`가 정하고 `ground.js`가 그린다.
+- **지상 차량:** 길은 OpenStreetMap의 공항 안 도로(`APT[k].rd`)를 `traffic.js`의 `GVR`이 이어 만든다. 차는 비행기가 지날 구간 앞에서 먼저 서고, 그래도 앞길에 차가 있으면 `follow()`가 비행기를 세운다. 비행기 길이나 도로를 바꾸면 `node test/traffic.mjs`를 돌린다(`-v ap=pc n=0-14`로 출발 시점을 늘려 볼 수 있다). 비행기가 지나는 구간(`Z`)은 길의 **끝에서** 센 거리로 적는다. 서 있는 비행기와 탑승교 자리는 `ground.js`의 `STANDS`에서 정한다. 차량 재질은 `wMat`의 CAR(꼭짓점 색의 네 번째 값이 도장, 창, 등 같은 재질 번호), 탑승교 유리는 GLZ다.
 - 화면은 바뀐 것이 있을 때만 다시 그린다. 새로 움직이는 것을 만들면 `need = true`를 넣어야 보인다.
 
 ## 자주 하는 작업

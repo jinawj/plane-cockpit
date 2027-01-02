@@ -1,383 +1,330 @@
-/* 같은 주파수에서 들리는 다른 비행기의 무전. 항공사 이름, 편명, 내용은 모두 지어낸 예시다(실제 교신을 옮긴 것이 아니다).
-   우리가 맞춘 주파수(S.rf.L.a)의 묶음에서 아무거나 골라 app.js의 trafTick이 한 토막씩 튼다.
-   줄: [1 비행기 | 0 관제사, 영어, 한국어 뜻]. $는 호출부호로 바뀐다. 문구를 바꾸면 scripts/voices.mjs를 다시 돌린다
-   쓸 때 지킬 것: 우리 순항고도(280)와 겹치게 하지 않는다. 우리가 쓸 활주로에 이착륙 허가를 주지 않는다 */
+/* 지상 차량의 길과 움직임. 그리지는 않는다(모양은 ground.js).
+   길은 지도 자료의 계류장 안 도로(APT[공항].rd)를 이어서 만들고, 오른쪽 차로로 달린다. 어느 차가 어느 길로 도는지는 지어낸 것이다.
+   비행기가 지나갈 자리(쓸고 가는 넓이)를 미리 계산해, 차는 그 앞에서 멈추고 비행기도 앞에 차가 있으면 멈춘다.
+   좌표는 flight.js와 같다. 단위는 m, 초 */
 'use strict';
-const OTH = '다른 비행기';
-const TRCO = { HANBIT: '한빛', NARAE: '나래', MIRU: '미루', SORA: '소라' };
-const TRAFFIC = (() => {
-  const T = (who, list) =>
-    list.map(([cs, ...l]) => {
-      const ko = cs.replace(/^\w+/, (m) => TRCO[m]);
-      return l.map(([me, en, k]) => [me ? OTH : who, en.replaceAll('$', cs), k.replaceAll('$', ko)]);
-    });
-  return {
-    130.875: T(RMP, [
-      [
-        'HANBIT 214',
-        [1, 'Gimpo Apron, $, stand one two, request start-up.', '김포 계류장 관제, $, 12번 주기장, 시동을 요청합니다.'],
-        [0, '$, start-up approved.', '$, 시동을 승인합니다.'],
-        [1, 'Start-up approved, $.', '시동 승인 받았습니다. $.'],
-      ],
-      [
-        'NARAE 508',
-        [
-          0,
-          '$, hold position, company traffic pushing back behind you.',
-          '$, 그 자리에서 기다리세요. 뒤에서 같은 회사 비행기가 밀려 나오고 있습니다.',
-        ],
-        [1, 'Holding position, $.', '기다리겠습니다. $.'],
-      ],
-      [
-        'MIRU 731',
-        [1, 'Gimpo Apron, $, request pushback.', '김포 계류장 관제, $, 뒤로 밀기를 요청합니다.'],
-        [0, '$, stand by, one aircraft passing behind.', '$, 잠시 기다리세요. 뒤로 비행기 한 대가 지나갑니다.'],
-        [1, 'Standing by, $.', '기다리겠습니다. $.'],
-      ],
-      [
-        'SORA 126',
-        [
-          1,
-          'Gimpo Apron, $, stand two three, we need five more minutes, one passenger missing.',
-          '김포 계류장 관제, $, 23번 주기장, 승객 한 명이 아직 타지 않아 5분이 더 필요합니다.',
-        ],
-        [0, '$, roger, call when ready.', '$, 알겠습니다. 준비되면 부르세요.'],
-      ],
-    ]),
-    118.1: T(TWR, [
-      [
-        'NARAE 417',
-        [1, 'Gimpo Tower, $, ILS runway three two left.', '김포 관제탑, $, 활주로 32L로 ILS 접근 중입니다.'],
-        [0, '$, continue approach, number two.', '$, 접근을 계속하세요. 두 번째 순서입니다.'],
-        [1, 'Continue approach, number two, $.', '접근 계속, 두 번째, $.'],
-      ],
-      [
-        'HANBIT 362',
-        [1, 'Gimpo Tower, $, ready for departure.', '김포 관제탑, $, 출발 준비가 됐습니다.'],
-        [
-          0,
-          '$, hold short of runway three two right, number two for departure.',
-          '$, 활주로 32R 앞에서 기다리세요. 출발은 두 번째입니다.',
-        ],
-        [1, 'Holding short runway three two right, $.', '활주로 32R 앞에서 기다리겠습니다. $.'],
-      ],
-      [
-        'SORA 645',
-        [
-          0,
-          '$, contact Gimpo Apron, one three zero decimal eight seven five.',
-          '$, 김포 계류장 관제 130.875로 연락하세요.',
-        ],
-        [1, 'One three zero decimal eight seven five, $, good day.', '130.875, $, 수고하세요.'],
-      ],
-    ]),
-    125.15: T(DEP, [
-      [
-        'MIRU 283',
-        [
-          1,
-          'Seoul Departure, $, passing two thousand, climbing five thousand feet.',
-          '서울 출발 관제, $, 2,000피트를 지나 5,000피트로 상승 중입니다.',
-        ],
-        [0, '$, radar contact, maintain five thousand feet.', '$, 레이더에 보입니다. 5,000피트를 유지하세요.'],
-        [1, 'Maintain five thousand, $.', '5,000피트 유지, $.'],
-      ],
-      [
-        'HANBIT 905',
-        [
-          0,
-          '$, turn left heading one eight zero, vectors for spacing.',
-          '$, 왼쪽으로 돌아 기수방위 180도. 앞 비행기와 간격을 벌리는 것입니다.',
-        ],
-        [1, 'Left heading one eight zero, $.', '왼쪽으로 180도, $.'],
-      ],
-      [
-        'NARAE 156',
-        [
-          1,
-          'Seoul Departure, $, request left ten degrees to avoid weather.',
-          '서울 출발 관제, $, 구름을 피해 왼쪽으로 10도 돌기를 요청합니다.',
-        ],
-        [0, '$, approved, report clear of weather.', '$, 승인합니다. 구름을 벗어나면 알려 주세요.'],
-        [1, 'Left ten degrees, will report, $.', '왼쪽 10도, 벗어나면 알리겠습니다. $.'],
-      ],
-    ]),
-    126.175: T(ACC, [
-      [
-        'SORA 318',
-        [
-          1,
-          'Incheon Control, $, maintaining flight level two four zero.',
-          '인천 관제소, $, 비행고도 240을 유지하고 있습니다.',
-        ],
-        [0, '$, Incheon Control, radar contact.', '$, 인천 관제소입니다. 레이더에 보입니다.'],
-      ],
-      [
-        'HANBIT 472',
-        [0, '$, descend to flight level one six zero.', '$, 비행고도 160까지 내려가세요.'],
-        [1, 'Descend flight level one six zero, $.', '비행고도 160까지 강하, $.'],
-      ],
-      [
-        'MIRU 590',
-        [
-          0,
-          '$, reduce speed to two five zero knots, traffic ahead is slower.',
-          '$, 250노트로 줄이세요. 앞 비행기가 더 느립니다.',
-        ],
-        [1, 'Speed two five zero, $.', '속도 250노트, $.'],
-      ],
-    ]),
-    132.15: T(ACC, [
-      [
-        'NARAE 824',
-        [
-          1,
-          'Incheon Control, $, light to moderate turbulence at flight level three two zero, request flight level three six zero.',
-          '인천 관제소, $, 비행고도 320에서 조금 세게 흔들립니다. 비행고도 360을 요청합니다.',
-        ],
-        [0, '$, climb to flight level three six zero.', '$, 비행고도 360까지 상승하세요.'],
-        [1, 'Climb flight level three six zero, thank you, $.', '비행고도 360까지 상승, 감사합니다. $.'],
-      ],
-      [
-        'HANBIT 651',
-        [1, 'Incheon Control, $, any ride reports ahead?', '인천 관제소, $, 앞쪽에 흔들린다는 보고가 있습니까?'],
-        [
-          0,
-          '$, one aircraft reported light turbulence near MANGI, smooth after that.',
-          '$, 한 대가 망이 근처에서 약하게 흔들렸고 그 뒤로는 조용했다고 합니다.',
-        ],
-        [1, 'Thank you, $.', '감사합니다. $.'],
-      ],
-      [
-        'SORA 207',
-        [
-          0,
-          "$, traffic, one o'clock, one zero miles, opposite direction, flight level three zero zero.",
-          '$, 1시 방향 10마일에 마주 오는 비행기가 있습니다. 비행고도 300입니다.',
-        ],
-        [1, 'Looking for traffic, $.', '찾고 있습니다. $.'],
-        [1, 'Traffic in sight, $.', '비행기가 보입니다. $.'],
-      ],
-      [
-        'MIRU 439',
-        [
-          0,
-          '$, contact Incheon Control, one two three decimal seven two five.',
-          '$, 인천 관제소 123.725로 연락하세요.',
-        ],
-        [1, 'One two three decimal seven five two, $.', '123.752, $.'],
-        [0, '$, negative, one two three decimal seven two five.', '$, 아닙니다. 123.725입니다.'],
-        [1, 'One two three decimal seven two five, sorry, $.', '123.725, 죄송합니다. $.'],
-      ],
-      [
-        'HANBIT 118',
-        [1, 'Incheon Control, $, request direct DALSU.', '인천 관제소, $, 달수로 곧장 가기를 요청합니다.'],
-        [0, '$, stand by.', '$, 기다리세요.'],
-        [0, '$, proceed direct DALSU.', '$, 달수로 곧장 가세요.'],
-        [1, 'Direct DALSU, $.', '달수로 직행, $.'],
-      ],
-      [
-        'NARAE 376',
-        [0, '$, Incheon Control, how do you read?', '$, 인천 관제소입니다. 잘 들립니까?'],
-        [1, 'Incheon Control, $, reading you five, go ahead.', '인천 관제소, $, 아주 잘 들립니다. 말씀하세요.'],
-        [0, '$, maintain flight level three four zero.', '$, 비행고도 340을 유지하세요.'],
-        [1, 'Maintain flight level three four zero, $.', '비행고도 340 유지, $.'],
-      ],
-      [
-        'SORA 562',
-        [0, '$, turn right ten degrees for spacing.', '$, 간격을 벌리게 오른쪽으로 10도 도세요.'],
-        [1, 'Right ten degrees, $.', '오른쪽 10도, $.'],
-      ],
-      [
-        'MIRU 885',
-        [1, 'Incheon Control, $, with you, flight level three two zero.', '인천 관제소, $, 비행고도 320으로 왔습니다.'],
-        [0, '$, Incheon Control, radar contact.', '$, 인천 관제소입니다. 레이더에 보입니다.'],
-      ],
-    ]),
-    123.725: T(ACC, [
-      [
-        'HANBIT 733',
-        [1, 'Incheon Control, $, request descent.', '인천 관제소, $, 강하를 요청합니다.'],
-        [
-          0,
-          '$, unable due to traffic, expect descent in two minutes.',
-          '$, 다른 비행기 때문에 지금은 안 됩니다. 2분 뒤를 예상하세요.',
-        ],
-        [1, 'Roger, standing by, $.', '알겠습니다. 기다리겠습니다. $.'],
-      ],
-      [
-        'SORA 491',
-        [0, '$, say Mach number.', '$, 지금 마하 속도를 말해 주세요.'],
-        [1, 'Mach decimal seven eight, $.', '마하 0.78, $.'],
-        [0, '$, maintain Mach decimal seven six or less.', '$, 마하 0.76 아래로 유지하세요.'],
-        [1, 'Mach decimal seven six or less, $.', '마하 0.76 이하, $.'],
-      ],
-      [
-        'NARAE 260',
-        [
-          1,
-          'Incheon Control, $, smooth ride at flight level three four zero.',
-          '인천 관제소, $, 비행고도 340은 흔들림이 없습니다.',
-        ],
-        [0, '$, thank you for the report.', '$, 보고 감사합니다.'],
-      ],
-      [
-        'MIRU 154',
-        [
-          1,
-          'Incheon Control, $, request ten miles right of track due to weather.',
-          '인천 관제소, $, 구름 때문에 항로 오른쪽으로 10마일 벗어나기를 요청합니다.',
-        ],
-        [0, '$, approved, report back on track.', '$, 승인합니다. 항로로 돌아오면 알려 주세요.'],
-        [1, 'Approved ten miles right, will report, $.', '오른쪽 10마일 승인, 돌아오면 알리겠습니다. $.'],
-      ],
-      [
-        'HANBIT 947',
-        [
-          0,
-          '$, contact Incheon Control, one two four decimal five two five, good day.',
-          '$, 인천 관제소 124.525로 연락하세요. 수고하세요.',
-        ],
-        [1, 'One two four decimal five two five, $, good day.', '124.525, $, 수고하세요.'],
-      ],
-      [
-        'SORA 830',
-        [
-          0,
-          '$, climb to flight level three zero zero, expedite passing two nine zero.',
-          '$, 비행고도 300까지 상승하세요. 290까지는 서둘러 주세요.',
-        ],
-        [1, 'Climb flight level three zero zero, expediting, $.', '비행고도 300까지 상승, 서두르겠습니다. $.'],
-      ],
-      [
-        'NARAE 612',
-        [0, '$, Incheon Control.', '$, 인천 관제소입니다.'],
-        [0, '$, Incheon Control, do you read?', '$, 인천 관제소입니다. 들립니까?'],
-        [1, 'Incheon Control, $, sorry, go ahead.', '인천 관제소, $, 죄송합니다. 말씀하세요.'],
-        [0, '$, proceed direct DOTOL.', '$, 도톨로 곧장 가세요.'],
-        [1, 'Direct DOTOL, $.', '도톨로 직행, $.'],
-      ],
-    ]),
-    124.525: T(ACC, [
-      [
-        'MIRU 372',
-        [
-          0,
-          '$, reduce speed to two eight zero knots, number three for Jeju.',
-          '$, 280노트로 줄이세요. 제주 도착 세 번째입니다.',
-        ],
-        [1, 'Speed two eight zero, number three, $.', '속도 280노트, 세 번째, $.'],
-      ],
-      [
-        'HANBIT 586',
-        [
-          1,
-          'Incheon Control, $, passing one two thousand, climbing flight level two four zero.',
-          '인천 관제소, $, 12,000피트를 지나 비행고도 240으로 상승 중입니다.',
-        ],
-        [0, '$, radar contact.', '$, 레이더에 보입니다.'],
-      ],
-      [
-        'SORA 149',
-        [0, '$, contact Jeju Approach, one two one decimal two.', '$, 제주 접근 관제 121.2로 연락하세요.'],
-        [1, 'One two one decimal two, $.', '121.2, $.'],
-      ],
-    ]),
-    121.2: T(APP, [
-      [
-        'NARAE 703',
-        [0, '$, reduce speed to one eight zero knots.', '$, 180노트로 줄이세요.'],
-        [1, 'Speed one eight zero, $.', '속도 180노트, $.'],
-      ],
-      [
-        'HANBIT 295',
-        [
-          0,
-          '$, turn left heading zero nine zero, you are number two.',
-          '$, 왼쪽으로 돌아 기수방위 90도. 두 번째 순서입니다.',
-        ],
-        [1, 'Left heading zero nine zero, number two, $.', '왼쪽으로 90도, 두 번째, $.'],
-      ],
-      [
-        'MIRU 618',
-        [1, 'Jeju Approach, $, airport in sight.', '제주 접근 관제, $, 공항이 보입니다.'],
-        [
-          0,
-          '$, roger, contact Jeju Tower, one one eight decimal five five.',
-          '$, 알겠습니다. 제주 관제탑 118.55로 연락하세요.',
-        ],
-        [1, 'One one eight decimal five five, $.', '118.55, $.'],
-      ],
-      [
-        'SORA 754',
-        [1, 'Jeju Approach, $, maintaining eight thousand feet.', '제주 접근 관제, $, 8,000피트를 유지하고 있습니다.'],
-        [
-          0,
-          '$, expect one zero minutes delay, one aircraft ahead checking the runway wind.',
-          '$, 10분쯤 늦어질 수 있습니다. 앞 비행기가 활주로 바람을 살피고 있습니다.',
-        ],
-        [1, 'Roger, one zero minutes, $.', '알겠습니다. 10분, $.'],
-      ],
-    ]),
-    118.55: T(TWR, [
-      [
-        'HANBIT 824',
-        [1, 'Jeju Tower, $, ready for departure.', '제주 관제탑, $, 출발 준비가 됐습니다.'],
-        [
-          0,
-          '$, hold short of runway zero seven, landing traffic.',
-          '$, 활주로 07 앞에서 기다리세요. 내리는 비행기가 있습니다.',
-        ],
-        [1, 'Holding short runway zero seven, $.', '활주로 07 앞에서 기다리겠습니다. $.'],
-      ],
-      [
-        'NARAE 139',
-        [1, 'Jeju Tower, $, ILS runway zero seven.', '제주 관제탑, $, 활주로 07로 ILS 접근 중입니다.'],
-        [
-          0,
-          '$, continue approach, number two, traffic ahead on short final.',
-          '$, 접근을 계속하세요. 두 번째입니다. 앞 비행기가 곧 내립니다.',
-        ],
-        [1, 'Continue approach, number two, $.', '접근 계속, 두 번째, $.'],
-      ],
-    ]),
-    121.675: T(GND, [
-      [
-        'SORA 476',
-        [
-          0,
-          '$, give way to the Airbus from your right, then continue taxi.',
-          '$, 오른쪽에서 오는 에어버스를 먼저 보내고 계속 가세요.',
-        ],
-        [1, 'Giving way to the Airbus, $.', '에어버스를 먼저 보내겠습니다. $.'],
-      ],
-      [
-        'MIRU 927',
-        [1, 'Jeju Ground, $, request taxi.', '제주 지상 관제, $, 지상 활주를 요청합니다.'],
-        [
-          0,
-          '$, stand by, one aircraft vacating the runway.',
-          '$, 기다리세요. 비행기 한 대가 활주로에서 나오고 있습니다.',
-        ],
-        [1, 'Standing by, $.', '기다리겠습니다. $.'],
-      ],
-    ]),
+/* 도는 길: 지나갈 교차점을 차례로 적는다(끝에서 처음으로 돌아온다). at은 시작 자리(0~1), v는 가장 빠른 속도 */
+const GVR = {
+  ss: {
+    south: [
+      [538, -1127],
+      [571, -676],
+      [438, -669],
+      [459, -1122],
+    ],
+    north: [
+      [538, -1127],
+      [459, -1122],
+      [458, -1315],
+      [453, -1377],
+      [515, -1456],
+    ],
+  },
+  pc: {
+    big: [
+      [501, -1709],
+      [502, -1950],
+      [497, -2237],
+      [473, -2311],
+      [397, -2311],
+      [399, -1939],
+      [399, -1738],
+      [437, -1695],
+      [487, -1696],
+    ],
+    front: [
+      [399, -1939],
+      [397, -2311],
+      [473, -2311],
+      [497, -2237],
+      [502, -1950],
+      [482, -1932],
+      [409, -1932],
+    ],
+    west: [
+      [236, -1990],
+      [239, -2241],
+      [397, -2247],
+      [399, -2017],
+      [386, -2003],
+    ],
+  },
+};
+/* 차: 모양 이름, 길, 시작 자리, 속도, 칸마다 [앞에서 가운데까지, 앞뒤 바퀴 사이] */
+const TRAIN = [
+    [1.6, 1.7],
+    [5.2, 1.9],
+    [8.8, 1.9],
+    [12.4, 1.9],
+  ],
+  GVL = {
+    ss: [
+      ['bus', 'south', 0.1, 8, [[6.9, 8.2]], 13.8],
+      ['tug', 'south', 0.34, 6, TRAIN, 14],
+      ['van', 'south', 0.62, 8.3, [[2.6, 3]], 5.2],
+      ['cater', 'north', 0.2, 7, [[4.1, 4.3]], 8.2],
+      ['ops', 'north', 0.75, 8.3, [[2.35, 2.8]], 4.7],
+      ['tug', 'north', 0.5, 6, TRAIN, 14],
+    ],
+    pc: [
+      ['bus', 'big', 0.36, 8, [[6.9, 8.2]], 13.8],
+      ['tug', 'big', 0.1, 6, TRAIN, 14],
+      ['fuel', 'big', 0.7, 7, [[4.5, 4.9]], 9],
+      ['van', 'front', 0.3, 8.3, [[2.6, 3]], 5.2],
+      ['tug', 'front', 0.72, 6, TRAIN, 14],
+      ['ops', 'west', 0.1, 8.3, [[2.35, 2.8]], 4.7],
+      ['bus', 'west', 0.6, 8, [[6.9, 8.2]], 13.8],
+    ],
   };
-})();
-/* 토막을 섞어 하나씩 꺼낸다. 다 쓰기 전에는 되풀이하지 않는다 */
-const trafBag = {};
-const trafPick = (hz) => {
-  const all = TRAFFIC[+hz];
-  if (!all) return null;
-  if (!trafBag[hz]?.length) trafBag[hz] = all.map((_, i) => i).sort(() => Math.random() - 0.5);
-  return all[trafBag[hz].pop()];
+const GV = {}; // 공항마다 { L: 차, P: 길 }
+/* 도로 그물에서 교차점을 잇는 가장 짧은 길 */
+function gvRoad(rd, stops) {
+  const N = new Map(),
+    id = (p) => p.join(),
+    node = (p) => N.get(id(p)) || (N.set(id(p), { p, e: [] }), N.get(id(p)));
+  for (const l of rd) {
+    const a = node(l[0]),
+      b = node(l[l.length - 1]),
+      n = l.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0);
+    a.e.push([b, n, l]);
+    b.e.push([a, n, l.slice().reverse()]);
+  }
+  const all = [...N.values()],
+    near = (q) =>
+      all.reduce((a, b) =>
+        Math.hypot(a.p[0] - q[0], a.p[1] - q[1]) <= Math.hypot(b.p[0] - q[0], b.p[1] - q[1]) ? a : b,
+      ),
+    st = stops.map(near),
+    out = [];
+  st.forEach((a, i) => {
+    const b = st[(i + 1) % st.length],
+      D = new Map([[a, 0]]),
+      from = new Map(),
+      open = new Set([a]);
+    while (open.size) {
+      const c = [...open].reduce((p, q) => (D.get(p) <= D.get(q) ? p : q));
+      open.delete(c);
+      if (c === b) break;
+      for (const [t, n, l] of c.e)
+        if (D.get(c) + n < (D.has(t) ? D.get(t) : 1e9)) (D.set(t, D.get(c) + n), from.set(t, [c, l]), open.add(t));
+    }
+    const seg = [];
+    for (let c = b; c !== a; c = from.get(c)[0]) seg.unshift(from.get(c)[1]);
+    for (const l of seg) out.push(...l.slice(0, -1));
+  });
+  return out;
+}
+/* 모퉁이를 둥글리고, 오른쪽 차로로 옮기고, 1m 간격으로 다시 찍는다 */
+function gvPath(pts) {
+  const n = pts.length,
+    len = (i) => Math.hypot(pts[(i + 1) % n][0] - pts[i][0], pts[(i + 1) % n][1] - pts[i][1]);
+  let k = 0;
+  for (let i = 1; i < n; i++) if (len(i) > len(k)) k = i;
+  const a = pts[k],
+    b = pts[(k + 1) % n],
+    m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    c = mkPath([m, ...pts.slice(k + 1), ...pts.slice(0, k + 1), m], 11).slice(0, -1),
+    N = c.length,
+    o = c.map((p, i) => {
+      const u = c[(i + 2) % N],
+        w = c[(i + N - 2) % N],
+        l = Math.hypot(u[0] - w[0], u[1] - w[1]) || 1;
+      return [p[0] - ((u[1] - w[1]) / l) * 1.8, p[1] + ((u[0] - w[0]) / l) * 1.8];
+    }),
+    out = [];
+  let left = 0;
+  for (let i = 0; i < N; i++) {
+    const p = o[i],
+      q = o[(i + 1) % N],
+      l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    let t = left;
+    for (; t < l; t += 1) out.push([p[0] + ((q[0] - p[0]) * t) / l, p[1] + ((q[1] - p[1]) * t) / l]);
+    left = t - l;
+  }
+  return out;
+}
+/* 비행기가 차지하는 넓이 안인가. 기준점에서 앞(u)과 옆(w)으로 잰다: 동체, 날개, 수평꼬리 */
+const gvHit = (x, z, [ax, az, s, c], m, tug) => {
+  const dx = x - ax,
+    dz = z - az,
+    u = -dx * s - dz * c,
+    w = Math.abs(dx * c - dz * s);
+  return (
+    w < 18.1 + m &&
+    u < (tug ? 11 : 2.5) + m &&
+    u > -35.5 - m &&
+    (w < 2.2 + m || (u < -9 + m && u > -21.5 - m && w < 18.1 + m) || (u < -28.5 + m && w < 6.3 + m))
+  );
 };
-// 다음 토막까지의 쉼(ms). 공항 둘레는 바쁘고 항로는 한가하다
-const trafGap = () => (S.fl.ph === 'enr' ? 35000 + Math.random() * 55000 : 20000 + Math.random() * 35000);
-/* 지금 다른 비행기의 무전이 들려도 되는 때인가: 이륙 활주, 이륙 직후, 착륙 직전에는 조용히 한다 */
-const trafOK = () => {
+const gvPose = (x, z, yaw) => [x, z, Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)];
+/* 길 위의 d(m) 자리에서 비행기가 보는 쪽. follow()와 같은 방법으로 잰다 */
+function gvAlong(R, d) {
+  const p = R.p,
+    N = p.length - 1,
+    i = Math.max(0, Math.min(N, Math.round(d))),
+    j = p[Math.min(N, i + 9)],
+    h = p[Math.max(0, i - 9)],
+    l = (Math.hypot(j[0] - h[0], j[1] - h[1]) || 1) * (R.back ? -1 : 1);
+  return [p[i][0], p[i][1], -(j[0] - h[0]) / l, -(j[1] - h[1]) / l];
+}
+function gvInit(k) {
+  const P = {};
+  for (const [n, w] of Object.entries(GVR[k])) {
+    const p = gvPath(gvRoad(APT[k].rd, w)),
+      N = p.length,
+      at = (i) => p[((i % N) + N) % N],
+      dir = (i) => Math.atan2(at(i + 2)[0] - at(i - 2)[0], at(i + 2)[1] - at(i - 2)[1]),
+      // 굽은 곳에서 낼 수 있는 속도
+      v = p.map((_, i) => {
+        const d = Math.abs(((dir(i + 3) - dir(i - 3) + 9.4248) % 6.2832) - 3.1416) / 6;
+        return Math.sqrt(1.1 / Math.max(d, 1e-3));
+      }),
+      hit = p.map(() => null);
+    for (let j = 0; j < 2; j++)
+      for (let i = N - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % N] ** 2 + 2));
+    // 비행기가 지나는 구간
+    for (const r of k === 'ss' ? ['push', 'taxi'] : ['vacate', 'stand']) {
+      // 길의 끝에서 거꾸로 센다. 착륙해서 선 자리에 따라 활주로에서 나오는 길의 앞쪽 길이가 달라지기 때문
+      const R = ROUTE[r],
+        len = R.p.length;
+      for (let d = -len; d < 0; d += 2) {
+        const q = gvAlong(R, d + len);
+        for (let i = 0; i < N; i++)
+          if (Math.abs(p[i][0] - q[0]) < 42 && Math.abs(p[i][1] - q[1]) < 42 && gvHit(...p[i], q, 3.4, R.back)) {
+            const h = (hit[i] = hit[i] || {});
+            h[r] = h[r] ? [Math.min(h[r][0], d), Math.max(h[r][1], d)] : [d, d];
+          }
+      }
+    }
+    // 가까이 붙은 구간은 하나로 본다: 그 사이에 차가 서 있을 자리가 없다
+    const Z = [];
+    for (let i = 0; i < N; i++) {
+      if (!hit[i]) continue;
+      let z = Z[Z.length - 1];
+      if (!z || i - z.b > 26) Z.push((z = { a: i, b: i, r: {} }));
+      z.b = i;
+      for (const [r, [c, e]] of Object.entries(hit[i]))
+        z.r[r] = z.r[r] ? [Math.min(z.r[r][0], c), Math.max(z.r[r][1], e)] : [c, e];
+    }
+    P[n] = { p, v, Z, N };
+  }
+  const L = GVL[k].map(([kind, r, at, v, parts, len]) => ({ kind, r, R: P[r], s: at * P[r].N, v, max: v, parts, len }));
+  return (GV[k] = { P, L, f: null });
+}
+const gvD2 = (a, b) => (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]);
+const gvMod = (a, n) => ((a % n) + n) % n;
+/* 길 위의 s(m) 자리 */
+const gvAt = (R, s) => {
+  s = gvMod(s, R.N);
+  const i = s | 0,
+    t = s - i,
+    a = R.p[i],
+    b = R.p[(i + 1) % R.N];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+};
+/* 차 몸통의 점들(앞에서 뒤로) */
+const gvBody = (m) => {
+  const o = [],
+    n = Math.ceil(m.len / 2.5);
+  for (let i = 0; i <= n; i++) o.push(gvAt(m.R, m.s - (m.len * i) / n));
+  return o;
+};
+/* 비행기가 곧 지나가거나 지금 서 있는 구간인가 */
+function gvShut(z, R, f, me) {
+  const r = z.r[f.run],
+    d = r && f.d - ROUTE[f.run].p.length;
+  if (r && d < r[1] + 6 && d > r[0] - 180) return true;
+  if (me)
+    for (let i = z.a; i <= z.b; i += 3) {
+      const p = R.p[i % R.N];
+      if (gvHit(p[0], p[1], me, 3.4, f.tk > 0)) return true;
+    }
+  return false;
+}
+/* 길이 합쳐지는 곳에서 양보할 거리. 크게 도는 쪽이 곧게 가는 쪽을 먼저 보낸다(같으면 first가 먼저) */
+function gvMeet(m, o, first) {
+  if (o.v < 0.5) return 0;
+  const at = (c, d) => c.R.p[gvMod((c.s | 0) + d, c.R.N)];
+  // 같은 차로로 뒤따라오는 차는 상관없다
+  for (let d = 0; d > -m.len - 30; d -= 2) if (gvD2(at(m, d), o.b[0]) < 6) return 0;
+  const far = Math.min(45, o.v * 5 + 4);
+  let mv = 99;
+  for (let d = 2; d < 26; d += 2) {
+    const p = at(m, d);
+    mv = Math.min(mv, m.R.v[gvMod((m.s | 0) + d, m.R.N)]);
+    let ov = 99;
+    for (let e = 0; e < far; e += 2) {
+      ov = Math.min(ov, o.R.v[gvMod((o.s | 0) + e, o.R.N)]);
+      if (gvD2(p, at(o, e)) < 8.4) return mv < ov - 0.5 || (Math.abs(mv - ov) <= 0.5 && !first) ? d : 0;
+    }
+  }
+  return 0;
+}
+function gvStep(dt) {
   const f = S.fl;
-  if (!TRAFFIC[+S.rf.L.a] || !V('acpLr0') || PROCS[proc].em || f.call) return false;
-  if (/^(roll|flare|roll2)$/.test(f.ph) || (f.ph === 'lined' && thrHi(2))) return false;
-  return !((f.ph === 'climb' && f.alt < 3000) || (f.ph === 'app' && f.alt < 1200));
-};
+  if (!GVR[f.ap] || f.alt > 3000 || !dt) return;
+  const G = GV[f.ap] || gvInit(f.ap),
+    me = f.alt < 60 ? gvPose(f.x, f.z, f.yaw) : null,
+    jump = !G.f || Math.hypot(G.f[0] - f.x, G.f[1] - f.z) > 30;
+  G.f = [f.x, f.z];
+  for (const m of G.L) m.b = gvBody(m);
+  // 비행기가 다른 자리로 옮겨졌을 때(절차를 새로 시작할 때) 겹친 차는 그 구간 앞으로 물린다
+  if (jump && me)
+    for (const m of G.L) {
+      const z = m.R.Z.find((z) => gvMod(m.s - z.a, m.R.N) < z.b - z.a + m.len);
+      if (!z || !gvShut(z, m.R, f, me)) continue;
+      m.s = gvMod(z.a - 5, m.R.N);
+      m.v = 0;
+      const on = () =>
+        m.b.some((p) => G.L.some((o) => o !== m && o.b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 4)));
+      m.b = gvBody(m);
+      for (let i = 0; i < 20 && on(); i++) ((m.s = gvMod(m.s - 6, m.R.N)), (m.b = gvBody(m)));
+    }
+  G.L.forEach((m, i) => {
+    const R = m.R,
+      stop = (d) => Math.sqrt(2 * 1.3 * Math.max(0, d)),
+      ahead = []; // 앞길에 있는 차까지의 거리
+    let t = Math.min(m.max, R.v[m.s | 0]);
+    for (const [j, o] of G.L.entries()) {
+      const gap = j === i ? 1e9 : Math.sqrt(gvD2(o.b[0], m.b[0])) - o.len - 3;
+      if (gap > 40) continue;
+      for (let d = Math.max(1, gap | 0); d < 40; d++) {
+        const p = R.p[((m.s | 0) + d) % R.N];
+        if (!o.b.some((q) => gvD2(p, q) < 8.4)) continue;
+        ahead.push([d, o]);
+        // 서로 상대를 기다리면 목록에서 앞선 차가 먼저 간다
+        if (!(o.by === m && i < j)) t = Math.min(t, stop(d - 6));
+        break;
+      }
+      if (ahead.length && ahead[ahead.length - 1][1] === o) continue;
+      const d = gvMeet(m, o, i < j);
+      if (d) t = Math.min(t, stop(d - 6));
+    }
+    ahead.sort((a, b) => a[0] - b[0]);
+    m.by = ahead[0] && ahead[0][0] < 12 ? ahead[0][1] : null;
+    for (const z of R.Z) {
+      const d = gvMod(z.a - m.s, R.N);
+      if (d > 45) continue;
+      // 건너편에 자리가 없으면 들어가지 않는다
+      const full = ahead.some(([e, o]) => o.v < 1.5 && e < d + z.b - z.a + m.len + 6);
+      if (full || gvShut(z, R, f, me)) t = Math.min(t, stop(d - 4));
+    }
+    m.v += Math.max(-3 * dt, Math.min(0.9 * dt, t - m.v));
+    if (m.v < 0.02 && t < 0.05) m.v = 0;
+    m.s = gvMod(m.s + m.v * dt, R.N);
+  });
+  G.t = clk();
+}
+/* 비행기 앞길에 차가 있는가. 지금 속도로 설 수 있는 거리에 여유를 더해 본다 */
+function gvBlock(f, R) {
+  const G = GV[f.ap];
+  if (!G) return false;
+  const far = (f.gs * f.gs) / (R.back ? 1.2 : 2.6) + 12;
+  for (let d = 0; d <= far; d += 3) {
+    if (f.d + d > R.p.length) break;
+    const q = gvAlong(R, f.d + d);
+    for (const m of G.L)
+      if (m.b && gvD2(m.b[0], q) < 3600 && m.b.some((p) => gvHit(p[0], p[1], q, 2, R.back))) return true;
+  }
+  return false;
+}

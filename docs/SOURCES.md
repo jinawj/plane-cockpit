@@ -26,6 +26,8 @@
   - 건물: `[out:json];way[building](범위);out tags geom;`, 도로: `[out:json];way[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified)(_link)?$"](범위);out tags geom;`
   - 높이나 층수가 적힌 건물은 김포 48,430채 가운데 15,701채, 제주 11,833채 가운데 963채입니다. 나머지 높이는 종류와 넓이로 어림했습니다
 - 활주로, 유도로, 터미널, 해안선의 좌표: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
+- 지상 차량이 다니는 도로: 같은 OpenStreetMap의 계류장 안 도로(2027-01-02에 받음, `data/rkss-road.json`, `data/rkpc-road.json`). 도로 자리는 실제 자료이고, 어느 차가 어느 길을 도는지, 차의 수와 속도, 서 있는 비행기, 탑승교 자리와 길이는 **지어낸 것**입니다
+- 지상 차량, 장비, 유리 탑승교의 모양: 특정 제품이 아니라 일반적인 생김새로 직접 만들었습니다. 도면과 대조하지 않았습니다. 김포·제주의 실제 탑승교가 유리로 되어 있는지는 확인하지 않았습니다
 - 참고: [김포](https://en.wikipedia.org/wiki/Gimpo_International_Airport), [제주](https://en.wikipedia.org/wiki/Jeju_International_Airport), [경로 1](https://jetstreamvirtual.com/routes/jja-rkss-rkpc), [경로 2](https://flightplandatabase.com/plan/7118491)
 
 ## 순항 경로 (S12)

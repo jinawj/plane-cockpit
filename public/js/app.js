@@ -946,7 +946,7 @@
     if (cues.length > 4) cues.splice(0, cues.length - 4); // 밀린 말은 버린다
     if (cues.length && clk() > spkT && !(cues[0][0] === ME && paMe())) voice(...cues.shift());
   }
-  /* 다른 비행기 무전(traffic.js). 아무도 말하지 않을 때만 나오고, 우리 무전이 시작되면 거기서 끊긴다 */
+  /* 다른 비행기 무전(chatter.js). 아무도 말하지 않을 때만 나오고, 우리 무전이 시작되면 거기서 끊긴다 */
   const traf = { l: null, i: 0, hz: '', t: 0 };
   const trafEnd = () => {
     traf.l = null;
