@@ -14,6 +14,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 };

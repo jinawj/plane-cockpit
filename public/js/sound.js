@@ -4,6 +4,7 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
 /* PTU 소리의 파형. 사용자가 준 객실 녹음에서 잰 값(띠마다의 크기, 미끄러지는 길, 떨림)으로 계산한다. 음원을 넣은 것이 아니다.
    맞물린 이들이 서로 부딪히는 떨림과, 이가 지날 때마다 세기가 다른 마찰음이 '갈리는' 결을 만든다 */
 const PTUW = {
+  rec: 0, // 0이면 합성 소리. 아니면 sound/ptu.wav를 틀고, 끝나면 이 시각(초)부터 되풀이한다(scripts/ptu.mjs가 바꾼다)
   L: 3.3, // 처음 긴 소리의 길이(초)
   D: 0.377, // 그 뒤 '웅'의 평균 간격(초)
   P: 0.14, // '웅' 조각의 시작부터 가장 큰 곳까지(초)
@@ -394,6 +395,12 @@ function ptuWave(sr, long) {
     L.ptF.type = 'lowpass';
     L.ptF.connect(L.ptG).connect(out);
     ptuBuild();
+    if (PTUW.rec)
+      fetch('sound/ptu.wav')
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => A.decodeAudioData(b))
+        .then((b) => (ptR = b))
+        .catch(() => {}); // 못 읽으면 합성 소리를 쓴다
     L.trim = osc('triangle', 210);
   }
   // 조각을 한 번에 하나씩 만든다(한꺼번에 만들면 화면이 잠깐 멈춘다). 0번은 처음 긴 소리, 나머지는 '웅'
@@ -406,6 +413,7 @@ function ptuWave(sr, long) {
     PTB.push(b);
     if (PTB.length < 7) setTimeout(ptuBuild, 120);
   };
+  let ptR = null; // 직접 녹음한 소리
   let ptS = []; // 걸어 둔 조각. 멎을 때 함께 끊는다
   const ptuPlay = (b, t, v) => {
     const s = A.createBufferSource(),
@@ -416,6 +424,7 @@ function ptuWave(sr, long) {
     s.start(t);
     s.onended = () => (ptS = ptS.filter((q) => q !== s));
     ptS.push(s);
+    return s;
   };
   const set = (p, v, tc = 0.12) => p.setTargetAtTime(v, now(), tc);
   let pw,
@@ -540,8 +549,16 @@ function ptuWave(sr, long) {
     }
     if (ptI < 0) {
       ptI = 0;
-      ptuPlay(PTB[0], t + 0.05, 1);
-      ptN = t + 0.05 + PTUW.L + 0.12;
+      if (ptR) {
+        const s = ptuPlay(ptR, t + 0.05, 1);
+        s.loopStart = PTUW.rec;
+        s.loopEnd = ptR.duration;
+        s.loop = true;
+        ptN = Infinity; // 녹음이 스스로 되풀이하므로 '웅'을 더 걸지 않는다
+      } else {
+        ptuPlay(PTB[0], t + 0.05, 1);
+        ptN = t + 0.05 + PTUW.L + 0.12;
+      }
     }
     set(L.ptG.gain, SND.ext ? 1.3 : 0.85, 0.02);
     set(L.ptF.frequency, SND.ext ? 9000 : 4500);
