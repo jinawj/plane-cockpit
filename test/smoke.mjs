@@ -42,8 +42,8 @@ const open = async () => {
   return page;
 };
 /* 절차 하나를 화면의 파란 버튼만 눌러 끝까지 간다 */
-async function run(page, k, tod) {
-  await page.evaluate(`__t.startProc('${k}'); setTime('${tod}'); sim.speed = 10`);
+async function run(page, k, tod, pre = '') {
+  await page.evaluate(`__t.startProc('${k}'); ${pre}; setTime('${tod}'); sim.speed = 10`);
   let last = -1,
     t0 = Date.now(),
     wide = '',
@@ -116,11 +116,20 @@ const jobs = [
     ok('‘이전’으로 돌아온 단계는 저절로 넘어가지 않음', await p.evaluate('__t.st.step === 0'));
     await run(p, 'start', 'day');
     ok(
-      '두 엔진이 아이들로 안정',
-      await p.evaluate('S.eng[1].run && S.eng[2].run && Math.abs(S.eng[1].n2 - 60.2) < 0.5'),
+      '기본 시동은 1번 엔진만 아이들로 안정',
+      await p.evaluate('late === 1 && S.eng[1].run && !S.eng[2].run && Math.abs(S.eng[1].n2 - 60.2) < 0.5'),
+    );
+    await p.evaluate('__t.gotoStep(STEPS.findIndex((s) => s.ph === 3))');
+    ok(
+      '시동 순서에서 ‘1번만 켜고 활주’가 골라져 있음',
+      (await p.getAttribute('[data-ord="3"]', 'aria-pressed')) === 'true',
     );
   },
-  async (p) => (await run(p, 'taxi', 'day'), await run(p, 'fire', 'night')),
+  async (p) => {
+    await run(p, 'taxi', 'day'); // 기본: 1번만 켜고 활주
+    ok('활주로 가까이에서 2번 엔진을 켬', await p.evaluate('late === 1 && !!S.eng[2].run'));
+    await run(p, 'fire', 'night');
+  },
   async (p) => (await run(p, 'to', 'dusk'), await run(p, 'afire', 'day')),
   async (p) => await run(p, 'ld', 'day'),
   async (p) => {
@@ -585,10 +594,11 @@ const jobs = [
   },
   async (p) => (await run(p, 'park', 'dusk'), await run(p, 'off', 'night')),
   async (p) => {
-    // 1번만 켜고 활주: 2번을 늦게 켜도 체크리스트까지 이어진다
-    await p.evaluate('late = 1');
+    // 둘 다 켜고 활주(기본이 아닌 쪽): 시동에서 고른 것이 지상 활주까지 이어진다
+    await run(p, 'start', 'day', 'late = 0; STEPS = mk(); __t.gotoStep(0)');
+    ok('두 엔진 시동을 고르면 둘 다 돎', await p.evaluate('!!S.eng[1].run && !!S.eng[2].run'));
     await run(p, 'taxi', 'day');
-    ok('활주로 가까이에서 2번 엔진을 켬', await p.evaluate('late === 1 && !!S.eng[2].run'));
+    ok('고른 방식이 지상 활주에도 이어짐', await p.evaluate('late === 0 && !!S.eng[2].run'));
   },
   async (p) => {
     // 이륙 끝에서 순항을 거쳐 착륙까지 끊기지 않고 이어진다. 시간만 40배로 흘린다

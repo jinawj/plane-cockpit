@@ -1548,7 +1548,8 @@
       setProc(from.proc);
       lastATC = S.fl.atc || '';
     } else {
-      if (k !== 'taxi') late = 0;
+      // 지상 활주만 시동 때 고른 방식을 이어받고, 나머지는 기본(1번 먼저, 1번만 켜고 활주)으로 돌아간다
+      if (k !== 'taxi') [order, late] = [[1, 2], 1];
       const f = S.fl,
         on = flowing(k);
       via = +(on && k === 'ld');
@@ -2049,8 +2050,9 @@
     paintDU(1);
   }
   function hot() {
-    late = 0;
+    late = 0; // 두 엔진이 모두 도는 상태를 만들고 기본값으로 돌려 놓는다
     prep('ready');
+    late = 1;
     S.fl.on = 0;
     repaint(true);
     after();
