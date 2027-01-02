@@ -778,6 +778,16 @@
     gea: '레버를 길게 눌러 당긴 다음 위나 아래로 끌어 옮기세요.',
     gra: '비상용 손잡이입니다. 길게 누르면 뽑히고, 옆으로 끌면 돌아갑니다.',
   };
+  // 칸 이름이 없는 다이얼의 마지막 칸
+  const topOf = (c) => (c.cont ? c.max || 10 : c.pos.length - 1);
+  /* FCU 노브 카드: 창에 나오는 값, 한 칸 버튼 이름, 바로 맞출 값([창의 값, 노브 칸]) */
+  const ft = (v) => [v.toLocaleString('en'), v / 1000 - 1];
+  const FCUD = {
+    fspd: { show: (v) => `${100 + v * 20} kt`, step: '20', to: [180, 200, 240, 280].map((v) => [v, (v - 100) / 20]) },
+    fhdg: { show: (v) => `${String(v * 30).padStart(3, '0')}°`, step: '30°' },
+    falt: { show: (v) => `${ft((v + 1) * 1000)[0]} ft`, step: '1,000', to: [3000, 5000, 10000, 21000, 28000].map(ft) },
+    fvs: { show: (v) => `${v > 5 ? '+' : ''}${(v - 5) * 500} ft/min`, step: '500' },
+  };
   function act(id, side) {
     const c = C[id];
     if (c.rud) return kick(side);
@@ -798,7 +808,7 @@
     if (/^rfq/.test(id)) return toast('노브 가장자리를 잡고 끌면 정수 자리, 가운데를 잡고 끌면 소수 자리가 바뀝니다.');
     // 다이얼은 누른 쪽으로 한 칸. 끝에서 처음으로 건너뛰지 않는다
     if (c.cont || (c.t === 'knob' && c.pos)) {
-      const v = clampv(V(id) + (side < 0 ? -1 : 1), 0, c.cont ? 10 : c.pos.length - 1);
+      const v = clampv(V(id) + (side < 0 ? -1 : 1), 0, topOf(c));
       return v === V(id) ? toast('끝까지 돌아가 있습니다. 반대쪽을 누르거나 끌어서 돌리세요.') : setV(id, v);
     }
     // 페달은 한 번 누르면 양발이다. 한쪽만 밟는 것은 카드의 버튼으로 한다
@@ -957,6 +967,8 @@
     s.helped = 1;
     S.fl.mate = (S.fl.mate || 0) + 1;
     toast(`동료 조종사가 대신합니다: ${s.t} ${s.a}`);
+    // 알림은 금방 사라지므로 장치를 대신 맞춘 것은 자막으로도 남긴다
+    if (s.do) sub('동료 조종사', `제가 ${s.t}를 ${s.a}로 맞췄습니다.`, '', 8000);
   };
   let callWas = null,
     waitWas = '';
@@ -1368,15 +1380,25 @@
       return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>사용 <b>${t.a}</b>${nm(t.a)}<br>대기 <b>${t.b}</b>${nm(t.b)}</p>${b}<p>${esc(c.d)}</p><p class="cap how">3D에서: 노브 가장자리를 잡고 끌면 정수 자리, 가운데를 잡고 끌면 소수 자리가 바뀝니다.</p>`;
     }
     if (c.fix) b = '';
-    else if (c.cont)
-      b += `<button class="chip" data-nud="-1">− 줄이기</button><span class="chip" style="display:grid;place-items:center">${V(c.id)} / 10</span><button class="chip" data-nud="1">+ 늘리기</button>`;
+    else if (FCUD[c.id]) {
+      const f = FCUD[c.id],
+        v = V(c.id),
+        nud = (d, t) => `<button class="chip" data-nud="${d}">${t}</button>`;
+      b =
+        `<p>창의 값 <b>${f.show(v)}</b></p>` +
+        (f.to
+          ? `<div class="row" role="group" aria-label="바로 맞추기">${f.to.map(([t, i]) => `<button class="chip" data-set="${i}" aria-pressed="${v === i}">${t}</button>`).join('')}</div>`
+          : '') +
+        `<div class="row" role="group" aria-label="조작">${nud(-1, `− ${f.step}`)}${nud(1, `+ ${f.step}`)}${b}</div>`;
+    } else if (c.cont)
+      b += `<button class="chip" data-nud="-1">− 줄이기</button><span class="chip" style="display:grid;place-items:center">${V(c.id)} / ${topOf(c)}</span><button class="chip" data-nud="1">+ 늘리기</button>`;
     else if (c.pos)
       b = c.pos
         .map((p, i) => `<button class="chip" data-set="${i}" aria-pressed="${V(c.id) === i}">${esc(p)}</button>`)
         .join('');
     else if (isPush(c)) b = `<button class="chip" data-push="1">누르기</button>`;
     if (c.g) b += `<button class="chip" data-gd="1">${S.gd[c.id] ? '덮개 닫기' : '덮개 열기'}</button>`;
-    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${c.fix ? '' : HOW(c)}${b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
+    return `<p class="cap">${esc(where(c))}</p><h2>${esc(c.n)}</h2>${TAG(c.v)}<p>${esc(c.d)}</p>${c.fix ? '' : HOW(c)}${FCUD[c.id] ? b : b ? `<div class="row" role="group" aria-label="조작">${b}</div>` : ''}${c.pos && !c.cont ? posHTML(c, V(c.id)) : ''}`;
   }
   /* 지금 놓은 위치가 무슨 기능인지 */
   const posHTML = (c, i) => (POSD[c.id] ? `<p><b>${esc(c.pos[i])}</b> ${esc(POSD[c.id][i])}</p>` : '');
@@ -1777,7 +1799,7 @@
       const q = /^(rfq|rtx)R/.test(st.sel || '') ? 'R' : 'L';
       if (D.tune === 'x') pushB('rtx' + q);
       else turnRF(q, +D.tune[0], +D.tune.slice(2));
-    } else if (D.nud) setV(st.sel, clampv(V(st.sel) + +D.nud, 0, 10));
+    } else if (D.nud) setV(st.sel, clampv(V(st.sel) + +D.nud, 0, topOf(C[st.sel])));
     else if (D.push) pushB(st.sel);
     else if (D.tgt) {
       view.mine = st.step;
@@ -2429,8 +2451,8 @@
         movers[j]();
       }
     } else {
-      const mx = c.cont ? 10 : c.pos.length - 1,
-        n = hold.v + stopAt(notch(dx, dy, c.t === 'tog' ? 30 : c.cont ? 26 : 44, c.t === 'tog'), -hold.v, mx - hold.v);
+      const mx = topOf(c),
+        n = hold.v + stopAt(notch(dx, dy, c.t === 'tog' ? 30 : FCUK[c.id] ? 12 : c.cont ? 26 : 44, c.t === 'tog'), -hold.v, mx - hold.v);
       if (n !== V(id)) setV(id, n);
     }
     need = true;
@@ -2546,7 +2568,7 @@
     view.mine = st.step;
     if (/^rfq/.test(whId)) turnRF(whId[3], e.shiftKey ? 1 : 0, n);
     else {
-      const v = clampv(V(whId) + n, 0, c.cont ? 10 : c.pos.length - 1);
+      const v = clampv(V(whId) + n, 0, topOf(c));
       if (v !== V(whId)) setV(whId, v);
     }
     return true;
