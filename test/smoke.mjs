@@ -652,6 +652,31 @@ const jobs = [
       ),
     );
   },
+  async (p) => {
+    // 저절로 나오는 말: 조작을 마친 뒤의 짧은 말, 다른 비행기 무전. 한 번에 한 사람만 말한다
+    const r = await p.evaluate(`(() => {
+      __t.startProc('cr');
+      Object.assign(SND, { on: true, voice: true });
+      __t.mem.tfc = true;
+      const log = [], run = (n) => { for (let i = 0; i < n; i++) (clkLost -= 250), __t.procTick(); };
+      SND.say = (en, o) => (log.push([o.who, en, clk()]), 1);
+      run(40);
+      S.v.falt = 20;
+      run(1600);
+      const say = log.map((l) => l[1]), air = log.filter((l) => l[0] === OTH).length, n = log.length;
+      __t.mem.tfc = false;
+      run(800);
+      return {
+        co: say.includes('Flight level two one zero, set.'),
+        air,
+        one: log.every((l, i) => !i || l[2] - log[i - 1][2] >= 1000),
+        off: !log.slice(n).some((l) => l[0] === OTH),
+      };
+    })()`);
+    ok('조작을 마치면 조종사끼리 짧은 말을 주고받음', r.co, JSON.stringify(r));
+    ok('순항 중 다른 비행기 무전이 들리고, 끄면 들리지 않음', r.air > 3 && r.off, JSON.stringify(r));
+    ok('저절로 나오는 말이 서로 겹치지 않음', r.one, JSON.stringify(r));
+  },
 ];
 try {
   // 창을 한꺼번에 다 열면 느려져서 조작 시험이 엉뚱하게 실패한다. 여섯 개씩 돌린다

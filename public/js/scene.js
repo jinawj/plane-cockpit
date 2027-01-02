@@ -2800,21 +2800,31 @@ function backlit(m, id, pal) {
   m.customProgramCacheKey = () => 'bl' + /^(ovhd|aft)$/.test(id);
   return m;
 }
-function shade(m, k = 1) {
+/* o.vc: 꼭짓점 색을 쓰는 재질(노브). 한꺼번에 그리는 회로차단기도 이 재질을 쓴다
+   o.cap: 패널. 판은 무광 칠, 앞으로 솟은 버튼 머리는 반광 플라스틱으로 나눈다 */
+function shade(m, k = 1, { vc, cap } = {}) {
   m.onBeforeCompile = (o) => {
     Object.assign(o.uniforms, SH);
     o.vertexShader = o.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 lt; varying vec2 vLt; varying vec3 vWp, vWn;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec2 lt; varying vec2 vLt; varying vec3 vWp, vWn; varying float vPz;',
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLt=lt; vWp=(modelMatrix*vec4(position,1.)).xyz; vWn=mat3(modelMatrix)*normal;',
+        `#include <begin_vertex>
+        vec4 ip=vec4(position,1.); vec3 inl=normal;
+        #ifdef USE_INSTANCING
+        ip=instanceMatrix*ip; inl=mat3(instanceMatrix)*inl;
+        #endif
+        vLt=lt; vPz=position.z; vWp=(modelMatrix*ip).xyz; vWn=mat3(modelMatrix)*inl;`,
       );
     o.fragmentShader = o.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 varying vec2 vLt; uniform float uDay, uFx; uniform vec3 uSky, uNk;
-float gh(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); } varying vec3 vWp, vWn;
+float gh(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453); } varying vec3 vWp, vWn; varying float vPz;
 uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}];`,
       )
       .replace(
@@ -2824,7 +2834,7 @@ uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}
         bk=mix(vec3(1.),bk,${k.toFixed(2)}*step(.0001,vLt.x+vLt.y));
         reflectedLight.indirectDiffuse*=bk; totalEmissiveRadiance*=bk;
         vec3 wn=normalize(vWn)*(gl_FrontFacing?1.:-1.), sm=vec3(0.), sp=vec3(0.);
-        vec3 ve=normalize(cameraPosition-vWp); float rg=roughnessFactor, ex=mix(140.,10.,rg);
+        vec3 ve=normalize(cameraPosition-vWp); float rg=${cap ? 'mix(roughnessFactor,.34,smoothstep(.0012,.002,vPz))' : 'roughnessFactor'}, ex=mix(140.,10.,rg);
         for(int i=0;i<${LK.length};i++){
           vec3 L=uLp[i].xyz-vWp; float d2=dot(L,L), q=1.-d2/(uLp[i].w*uLp[i].w);
           if(q<=0.) continue;
@@ -2850,17 +2860,32 @@ uniform vec4 uLp[${LK.length}], uLd[${LK.length}]; uniform vec3 uLc[${LK.length}
           float w1=smoothstep(1.15-bl,1.15+bl,h1.y)*(1.-smoothstep(1.55-bl,1.55+bl,h1.y))*smoothstep(-.95-bl,-.95+bl,h1.z)*(1.-smoothstep(.45-bl,.45+bl,h1.z));
           float w2=step(rr.z,-.001)*smoothstep(1.24-bl,1.24+bl,h2.y)*(1.-smoothstep(1.62-bl,1.62+bl,h2.y))*(1.-smoothstep(.95-bl,.95+bl,abs(h2.x)));
           float oc=(1.-.8*vLt.y)*(1.-.55*vLt.x);
-          reflectedLight.indirectSpecular+=F*oc*(uSky*uDay*(max(w1,w2)*1.5+.14+.1*rr.y)+sp);
+          // 금속은 제 빛깔이 옅고 둘레를 비춘다: 밝은 천장, 창 높이의 띠, 어두운 바닥이 한 줄씩 보인다
+          float mt=smoothstep(.3,.6,metalnessFactor), en=.14+.1*rr.y;
+          en=mix(en,.1+.5*smoothstep(-.1,.75,rr.y)+.34*smoothstep(.34,.0,abs(rr.y+.3))+(rr.x<0.?.75:.45)*smoothstep(.25,.8,abs(rr.x)),mt);
+          totalEmissiveRadiance*=1.-.6*mt;
+          reflectedLight.indirectSpecular+=F*oc*(uSky*uDay*(max(w1,w2)*1.5+en)+sp);
           if(uFx>1.5){ // 가까이 보면 칠의 고운 알갱이가 보인다
             vec3 gp=vWp*1400.; float gf=1.-smoothstep(.35,1.,max(fwidth(gp.x),max(fwidth(gp.y),fwidth(gp.z))));
-            if(gf>0.) gr+=(gh(floor(gp))-.5)*.09*gf;
+            if(gf>0.) gr+=(gh(floor(gp))-.5)*${vc ? '.025' : '.09'}*gf;
           }
         }
         reflectedLight.indirectDiffuse*=gr;
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*sm*(1.-.6*vLt.y)*gr;`,
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*sm*(1.-.6*vLt.y)*gr${vc ? '*.4' : ''};`,
       );
   };
-  m.customProgramCacheKey = () => 'ck' + k;
+  if (vc) {
+    const f = m.onBeforeCompile;
+    // 노브 겉색만큼 스스로 밝아 낮에 회색으로 죽지 않는다
+    m.onBeforeCompile = (o) => {
+      f(o);
+      o.fragmentShader = o.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance *= vColor;',
+      );
+    };
+  }
+  m.customProgramCacheKey = () => 'ck' + k + (vc ? 'v' : '') + (cap ? 'c' : '');
   return m;
 }
 const Mt = (c, r = 0.6, m = 0.1, e = 0.3) => {
@@ -4222,24 +4247,19 @@ function buildScene() {
   mLev = Mt('#9aa5ad', 0.45, 0.1);
   mRed = Mt('#b3221b');
   mMet = Mt('#b7bfc3', 0.35, 0.6);
-  mStl = Mt('#aeb1b0', 0.3, 0.5, 0.24);
-  mHnd = Mt('#1d2124', 0.3, 0.1, 0.35); // 레버 손잡이: 둥근 면이 읽히도록 mGls보다 조금 밝다
-  mTog = Mt('#cdc9bf', 0.4, 0.1, 0.62);
-  mGls = Mt('#101315', 0.22, 0.15, 0.35);
+  mStl = Mt('#aeb1b0', 0.34, 0.65, 0.24);
+  mHnd = Mt('#1d2124', 0.2, 0.05, 0.35); // 레버 손잡이: 둥근 면이 읽히도록 mGls보다 조금 밝다
+  mTog = Mt('#c6c7c4', 0.26, 0.7, 0.4); // 토글: 사진에서 반짝이는 금속으로 보인다(도금 종류는 미확인)
+  mGls = Mt('#101315', 0.17, 0.05, 0.35);
   mBel = Mt('#84a6bd', 0.85);
   knobMat = new X3.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.55,
+    roughness: 0.42,
     emissive: '#ffffff',
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.36,
   });
-  // 노브 겉색만큼 스스로 밝아 낮에 회색으로 죽지 않는다
-  knobMat.onBeforeCompile = (o) =>
-    (o.fragmentShader = o.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      'totalEmissiveRadiance *= vColor;',
-    ));
-  knobMat.userData.e0 = 0.42;
+  shade(knobMat, 1, { vc: 1 });
+  knobMat.userData.e0 = 0.36;
   glow.push(knobMat);
   scene.add((lamps.hemi = new X3.HemisphereLight('#eef4f8', '#7d7f80', 0.44)));
   const small0 = Math.min(innerWidth, innerHeight) < 600;
@@ -4275,7 +4295,7 @@ function buildScene() {
       });
     mat.userData.e0 = e0;
     if (/^(con|rud)/.test(p.id)) ((mat.transparent = true), (mat.alphaTest = 0.35)); // 판 없이 장치만 보인다
-    backlit(shade(mat, 0.6), p.id, (PALH + 1) / cv.height);
+    backlit(shade(mat, 0.6, { cap: 1 }), p.id, (PALH + 1) / cv.height);
     const pw = (PW[p.id] = { cv, s, tex, mat, btn: {} });
     const a = v3(...PLACE[p.id].a),
       b = v3(...PLACE[p.id].b),

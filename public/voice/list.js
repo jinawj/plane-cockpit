@@ -1,5 +1,17 @@
 /* scripts/voices.mjs가 만든 목록: 말하는 쪽|문구 → [파일, 길이(초)] */
 const VOX = {
+  "공항 정보 방송(ATIS)|Gimpo International Airport, information Bravo. Wind three three zero degrees, eight knots. Visibility one zero kilometers or more. Q N H one zero one three. Departure runway three two right.": [
+    "d9bebc8578.aac",
+    13.4
+  ],
+  "나(조종사)|Q N H one zero one three, set.": [
+    "22f4f8c165.aac",
+    2.3
+  ],
+  "부기장|Cross checked.": [
+    "f4b37eca0a.aac",
+    0.8
+  ],
   "나(조종사)|Gimpo Delivery, GARAM 320, request clearance to Jeju.": [
     "878969e4b9.aac",
     4.7
@@ -11,6 +23,22 @@ const VOX = {
   "나(조종사)|Cleared to Jeju via flight planned route, climb five thousand feet, squawk two four one seven, GARAM 320.": [
     "ca116ef0b3.aac",
     8.2
+  ],
+  "허가 전달|GARAM 320, readback correct, when ready contact Gimpo Apron, one three zero decimal eight seven five.": [
+    "1fb60eec98.aac",
+    6.7
+  ],
+  "나(조종사)|One three zero decimal eight seven five, GARAM 320.": [
+    "90922846d6.aac",
+    4.4
+  ],
+  "나(조종사)|Altitude five thousand, set.": [
+    "6718d321c4.aac",
+    1.7
+  ],
+  "부기장|Checked.": [
+    "1b688817f7.aac",
+    0.6
   ],
   "나(조종사)|Takeoff briefing. Runway three two right, BULTI two tango departure, initial climb five thousand feet.": [
     "20be7dd1c8.aac",
@@ -24,7 +52,7 @@ const VOX = {
     "2f6bd9d370.aac",
     5.5
   ],
-  "동료 조종사|Checked. No questions.": [
+  "부기장|Checked. No questions.": [
     "138fddd8b6.aac",
     1.2
   ],
@@ -32,7 +60,7 @@ const VOX = {
     "328ef8a2bc.aac",
     1.8
   ],
-  "동료 조종사|Gear pins and covers.": [
+  "부기장|Gear pins and covers.": [
     "2d16055f96.aac",
     1.2
   ],
@@ -40,7 +68,7 @@ const VOX = {
     "382d483759.aac",
     0.8
   ],
-  "동료 조종사|Fuel quantity.": [
+  "부기장|Fuel quantity.": [
     "98cbdf9222.aac",
     1
   ],
@@ -48,7 +76,7 @@ const VOX = {
     "36f1789ddf.aac",
     0.7
   ],
-  "동료 조종사|Seat belts.": [
+  "부기장|Seat belts.": [
     "08d8787741.aac",
     0.8
   ],
@@ -56,7 +84,7 @@ const VOX = {
     "e43310f655.aac",
     0.5
   ],
-  "동료 조종사|ADIRS.": [
+  "부기장|ADIRS.": [
     "56045b2d91.aac",
     0.7
   ],
@@ -64,7 +92,7 @@ const VOX = {
     "3bafa7b948.aac",
     0.6
   ],
-  "동료 조종사|Baro reference.": [
+  "부기장|Baro reference.": [
     "9bc2395550.aac",
     1
   ],
@@ -72,9 +100,13 @@ const VOX = {
     "74d6b42231.aac",
     1.6
   ],
-  "동료 조종사|Cockpit preparation checklist complete.": [
+  "부기장|Cockpit preparation checklist complete.": [
     "a71321e093.aac",
     1.8
+  ],
+  "지상 직원|Cockpit, ground. All doors are closed. The bridge is moving away.": [
+    "62dcecae3f.aac",
+    3.5
   ],
   "나(조종사)|Gimpo Apron, GARAM 320, stand seven, request start-up.": [
     "77206aa014.aac",
@@ -88,15 +120,23 @@ const VOX = {
     "edd0f948e7.aac",
     2.6
   ],
+  "나(조종사)|Ground, cockpit. Ready to start engines. Is the area clear?": [
+    "87b3caeb60.aac",
+    3.5
+  ],
+  "지상 직원|Area is clear. Ready for engine start.": [
+    "5d4e838d8a.aac",
+    2.2
+  ],
   "나(조종사)|Before start checklist.": [
     "601e350bd7.aac",
     1.4
   ],
-  "동료 조종사|Parking brake.": [
+  "부기장|Parking brake.": [
     "98862ba993.aac",
     0.9
   ],
-  "동료 조종사|Takeoff speeds and thrust.": [
+  "부기장|Takeoff speeds and thrust.": [
     "85bd801d95.aac",
     1.3
   ],
@@ -104,7 +144,7 @@ const VOX = {
     "e407cb4e92.aac",
     6.4
   ],
-  "동료 조종사|Windows.": [
+  "부기장|Windows.": [
     "5e0d44373e.aac",
     0.7
   ],
@@ -112,19 +152,39 @@ const VOX = {
     "555d1127d6.aac",
     0.7
   ],
-  "동료 조종사|Beacon.": [
+  "부기장|Beacon.": [
     "592ec36020.aac",
     0.6
   ],
-  "동료 조종사|Before start checklist complete.": [
+  "부기장|Before start checklist complete.": [
     "3820cbbd08.aac",
     1.5
+  ],
+  "나(조종사)|Starting engine one.": [
+    "ffc8a00359.aac",
+    1.3
+  ],
+  "부기장|Engine one stable.": [
+    "8c85b84c53.aac",
+    1.2
+  ],
+  "나(조종사)|Starting engine two.": [
+    "f10a0b4a4f.aac",
+    1.3
+  ],
+  "부기장|Engine two stable.": [
+    "561810dc09.aac",
+    1.2
+  ],
+  "부기장|Full left, full right, neutral.": [
+    "55f32fe00f.aac",
+    1.3
   ],
   "나(조종사)|After start checklist.": [
     "3bb4512428.aac",
     1.3
   ],
-  "동료 조종사|Anti ice.": [
+  "부기장|Anti ice.": [
     "41dd2d5279.aac",
     0.9
   ],
@@ -132,11 +192,11 @@ const VOX = {
     "986f817e93.aac",
     0.5
   ],
-  "동료 조종사|ECAM status.": [
+  "부기장|ECAM status.": [
     "ccf78584d0.aac",
     1
   ],
-  "동료 조종사|Pitch trim.": [
+  "부기장|Pitch trim.": [
     "1629c87345.aac",
     0.8
   ],
@@ -144,7 +204,7 @@ const VOX = {
     "fc3ce321ef.aac",
     0.6
   ],
-  "동료 조종사|Rudder trim.": [
+  "부기장|Rudder trim.": [
     "3980c9a176.aac",
     0.8
   ],
@@ -152,7 +212,7 @@ const VOX = {
     "aae973b74b.aac",
     0.7
   ],
-  "동료 조종사|After start checklist complete.": [
+  "부기장|After start checklist complete.": [
     "48e3ad5450.aac",
     1.5
   ],
@@ -168,6 +228,42 @@ const VOX = {
     "e42406f769.aac",
     3.6
   ],
+  "나(조종사)|Ground, cockpit. Pushback approved, face southeast.": [
+    "d5ed2c534a.aac",
+    3.2
+  ],
+  "지상 직원|Roger, face southeast. Connecting the tow bar.": [
+    "5a6f7b05d2.aac",
+    2.8
+  ],
+  "지상 직원|Tow bar connected. Release parking brake.": [
+    "0bb63cc2dd.aac",
+    2.4
+  ],
+  "나(조종사)|Parking brake released. Ready for pushback.": [
+    "9b351b0901.aac",
+    2.5
+  ],
+  "지상 직원|Starting pushback.": [
+    "8eb5417627.aac",
+    1.2
+  ],
+  "지상 직원|Pushback complete. Set parking brake.": [
+    "b6052222fc.aac",
+    2
+  ],
+  "나(조종사)|Parking brake set. Disconnect the tow bar.": [
+    "7ec3f27a59.aac",
+    2.7
+  ],
+  "지상 직원|Tow bar and steering pin removed. Watch for the hand signal. Have a good flight.": [
+    "32e451a231.aac",
+    4.3
+  ],
+  "나(조종사)|Thank you. Goodbye.": [
+    "09f122292f.aac",
+    1.2
+  ],
   "나(조종사)|Gimpo Apron, GARAM 320, request taxi.": [
     "9bc9ac2b89.aac",
     3.7
@@ -180,6 +276,18 @@ const VOX = {
     "412c7cebe1.aac",
     8.1
   ],
+  "나(조종사)|Clear left.": [
+    "eac524ac25.aac",
+    0.8
+  ],
+  "부기장|Clear right.": [
+    "62ed1e5171.aac",
+    0.7
+  ],
+  "부기장|Flight controls checked.": [
+    "12b244d19a.aac",
+    1.1
+  ],
   "객실 승무원|Cabin is ready for takeoff.": [
     "93bd897fa4.aac",
     1.6
@@ -188,11 +296,11 @@ const VOX = {
     "9671c1a6b5.aac",
     1.1
   ],
-  "동료 조종사|Flight controls.": [
+  "부기장|Flight controls.": [
     "08df40492b.aac",
     0.9
   ],
-  "동료 조종사|Flap setting.": [
+  "부기장|Flap setting.": [
     "c4cb78f6e1.aac",
     0.8
   ],
@@ -200,7 +308,7 @@ const VOX = {
     "81f7ac3ed8.aac",
     0.9
   ],
-  "동료 조종사|Radar and predictive windshear.": [
+  "부기장|Radar and predictive windshear.": [
     "0a1054b741.aac",
     1.6
   ],
@@ -208,7 +316,7 @@ const VOX = {
     "166a545849.aac",
     0.9
   ],
-  "동료 조종사|Engine mode selector.": [
+  "부기장|Engine mode selector.": [
     "6278300239.aac",
     1.3
   ],
@@ -216,7 +324,7 @@ const VOX = {
     "6ec430967d.aac",
     0.6
   ],
-  "동료 조종사|ECAM memo.": [
+  "부기장|ECAM memo.": [
     "c67baffea4.aac",
     0.9
   ],
@@ -224,7 +332,7 @@ const VOX = {
     "6bde6f258e.aac",
     1.3
   ],
-  "동료 조종사|Cabin.": [
+  "부기장|Cabin.": [
     "36599f8cc6.aac",
     0.6
   ],
@@ -232,9 +340,17 @@ const VOX = {
     "972b13af70.aac",
     0.6
   ],
-  "동료 조종사|Taxi checklist complete.": [
+  "부기장|Taxi checklist complete.": [
     "8c10e13ecb.aac",
     1.4
+  ],
+  "계류장 관제|GARAM 320, contact Gimpo Tower, one one eight decimal one.": [
+    "002e760607.aac",
+    4.6
+  ],
+  "나(조종사)|One one eight decimal one, GARAM 320.": [
+    "61e7ab7e3d.aac",
+    3.4
   ],
   "나(조종사)|Gimpo Tower, GARAM 320, holding point runway three two right, ready for departure.": [
     "d8a2f7754c.aac",
@@ -248,11 +364,19 @@ const VOX = {
     "3a22451514.aac",
     4.3
   ],
+  "나(조종사)|Approach path clear. Runway three two right.": [
+    "40e0b9ff33.aac",
+    2.8
+  ],
+  "부기장|Runway three two right, checked.": [
+    "64f7ca132d.aac",
+    1.6
+  ],
   "나(조종사)|Line-up checklist.": [
     "c7c3b48853.aac",
     1.1
   ],
-  "동료 조종사|Takeoff runway.": [
+  "부기장|Takeoff runway.": [
     "29da1d7d21.aac",
     1
   ],
@@ -260,7 +384,7 @@ const VOX = {
     "4f17f66555.aac",
     1.1
   ],
-  "동료 조종사|T CAS.": [
+  "부기장|T CAS.": [
     "983c7970e3.aac",
     0.8
   ],
@@ -268,11 +392,11 @@ const VOX = {
     "5c85d0d51b.aac",
     1
   ],
-  "동료 조종사|Packs one and two.": [
+  "부기장|Packs one and two.": [
     "c4a70cff4f.aac",
     1
   ],
-  "동료 조종사|Line-up checklist complete.": [
+  "부기장|Line-up checklist complete.": [
     "b1cd173e46.aac",
     1.3
   ],
@@ -284,13 +408,37 @@ const VOX = {
     "c8fe82f3a9.aac",
     4.2
   ],
-  "동료 조종사|Positive climb.": [
-    "7e6aacad0c.aac",
+  "나(조종사)|Takeoff.": [
+    "2c1db2a19f.aac",
+    0.7
+  ],
+  "부기장|Engines stable.": [
+    "ed1bf9229d.aac",
     1
+  ],
+  "부기장|Thrust set.": [
+    "4d37dc93bb.aac",
+    0.8
   ],
   "나(조종사)|Gear up.": [
     "8ebf62fa5e.aac",
     0.7
+  ],
+  "부기장|Gear up.": [
+    "3ab6fed46b.aac",
+    0.7
+  ],
+  "나(조종사)|Autopilot one, on.": [
+    "2f51c5a124.aac",
+    1.5
+  ],
+  "나(조종사)|Flaps zero.": [
+    "2117cfac40.aac",
+    1
+  ],
+  "부기장|Speed checked. Flaps zero.": [
+    "0f10a1afe6.aac",
+    1.5
   ],
   "관제탑|GARAM 320, contact Seoul Departure, one two five decimal one five.": [
     "a559c0600f.aac",
@@ -304,13 +452,33 @@ const VOX = {
     "61f7c124e2.aac",
     6.4
   ],
-  "출발 관제|GARAM 320, radar contact, climb to flight level two one zero.": [
-    "25ae2bac32.aac",
-    4.5
+  "출발 관제|GARAM 320, Seoul Departure, radar contact.": [
+    "df97a2b152.aac",
+    3.3
+  ],
+  "출발 관제|GARAM 320, climb to flight level two one zero.": [
+    "fa66204bea.aac",
+    3.3
   ],
   "나(조종사)|Climb flight level two one zero, GARAM 320.": [
     "cc10100642.aac",
     3.9
+  ],
+  "나(조종사)|Flight level two one zero, set.": [
+    "3df3baeef2.aac",
+    2
+  ],
+  "부기장|Passing one zero thousand feet.": [
+    "381ed4a86f.aac",
+    1.7
+  ],
+  "부기장|Transition altitude.": [
+    "74885eccbd.aac",
+    1.2
+  ],
+  "나(조종사)|Standard, set.": [
+    "f5e2afbe0b.aac",
+    0.9
   ],
   "출발 관제|GARAM 320, contact Incheon Control, one two six decimal one seven five.": [
     "c205799402.aac",
@@ -331,6 +499,10 @@ const VOX = {
   "나(조종사)|Climb flight level two eight zero, GARAM 320.": [
     "ed96f49c19.aac",
     3.9
+  ],
+  "나(조종사)|Flight level two eight zero, set.": [
+    "62f33ca060.aac",
+    1.9
   ],
   "인천 관제소|GARAM 320, contact Incheon Control, one three two decimal one five.": [
     "ff7aa87312.aac",
@@ -360,6 +532,10 @@ const VOX = {
     "35e3e8e9bf.aac",
     5.7
   ],
+  "공항 정보 방송(ATIS)|Jeju International Airport, information Delta. Wind zero six zero degrees, six knots. Visibility one zero kilometers or more. Q N H one zero one three. Landing runway zero seven, I L S approach.": [
+    "9088e0441c.aac",
+    14.6
+  ],
   "나(조종사)|Approach briefing. DOTOL two papa arrival, ILS runway zero seven. Minimum two hundred feet.": [
     "73bbb73b4e.aac",
     7.1
@@ -368,7 +544,7 @@ const VOX = {
     "e86d420d5b.aac",
     2.7
   ],
-  "동료 조종사|Understood. No questions.": [
+  "부기장|Understood. No questions.": [
     "47838e1ce1.aac",
     1.3
   ],
@@ -384,6 +560,10 @@ const VOX = {
     "50e0ff39f2.aac",
     4.1
   ],
+  "나(조종사)|Flight level one four zero, set.": [
+    "343963c641.aac",
+    1.9
+  ],
   "인천 관제소|GARAM 320, contact Incheon Control, one two four decimal five two five.": [
     "a1234c28d7.aac",
     4.5
@@ -396,13 +576,25 @@ const VOX = {
     "fd4daf2ff6.aac",
     5.5
   ],
-  "인천 관제소|GARAM 320, radar contact, descend to nine thousand feet, Jeju QNH one zero one three.": [
-    "bc9e92ef10.aac",
-    5.7
+  "인천 관제소|GARAM 320, descend to nine thousand feet, Jeju QNH one zero one three.": [
+    "5b689e9d6a.aac",
+    4.8
   ],
   "나(조종사)|Descend nine thousand feet, QNH one zero one three, GARAM 320.": [
     "7de746ddfe.aac",
     5.7
+  ],
+  "나(조종사)|Nine thousand, set.": [
+    "1f25a24034.aac",
+    1.1
+  ],
+  "부기장|Transition level.": [
+    "faa42de750.aac",
+    1
+  ],
+  "부기장|Approaching one zero thousand feet.": [
+    "c9d59aa1aa.aac",
+    1.9
   ],
   "인천 관제소|GARAM 320, contact Jeju Approach, one two one decimal two.": [
     "3a2cb20e5f.aac",
@@ -424,11 +616,15 @@ const VOX = {
     "bdba9985d0.aac",
     3.5
   ],
+  "나(조종사)|Seven thousand, set.": [
+    "8a235c9469.aac",
+    1.3
+  ],
   "나(조종사)|Approach checklist.": [
     "7095226203.aac",
     1.2
   ],
-  "동료 조종사|Minimum.": [
+  "부기장|Minimum.": [
     "d8a4e4e2b7.aac",
     0.7
   ],
@@ -436,7 +632,7 @@ const VOX = {
     "0058d3dcee.aac",
     1
   ],
-  "동료 조종사|Auto brake.": [
+  "부기장|Auto brake.": [
     "b99d4d76a8.aac",
     0.8
   ],
@@ -444,7 +640,7 @@ const VOX = {
     "f1faf304ec.aac",
     0.7
   ],
-  "동료 조종사|Approach checklist complete.": [
+  "부기장|Approach checklist complete.": [
     "85b75a9e61.aac",
     1.3
   ],
@@ -456,6 +652,18 @@ const VOX = {
     "bacc94346a.aac",
     9.4
   ],
+  "나(조종사)|Three thousand, set.": [
+    "e4022fcc36.aac",
+    1.1
+  ],
+  "나(조종사)|Flaps one.": [
+    "c61735b2d5.aac",
+    0.9
+  ],
+  "부기장|Speed checked. Flaps one.": [
+    "de8a3eb11e.aac",
+    1.5
+  ],
   "접근 관제|GARAM 320, one two miles from touchdown, maintain three thousand feet until established, cleared ILS approach runway zero seven.": [
     "4a1029424b.aac",
     8.2
@@ -464,9 +672,37 @@ const VOX = {
     "6e088fc771.aac",
     7.9
   ],
+  "나(조종사)|Flaps two.": [
+    "e63b3d3203.aac",
+    0.9
+  ],
+  "부기장|Speed checked. Flaps two.": [
+    "5a2814593c.aac",
+    1.5
+  ],
   "나(조종사)|Gear down.": [
     "efb360288e.aac",
     0.9
+  ],
+  "부기장|Gear down. Three green.": [
+    "59fc72a6c5.aac",
+    1.2
+  ],
+  "나(조종사)|Flaps three.": [
+    "2090a15db3.aac",
+    1
+  ],
+  "부기장|Speed checked. Flaps three.": [
+    "555bffd50c.aac",
+    1.5
+  ],
+  "나(조종사)|Flaps full.": [
+    "b4b573fdf8.aac",
+    0.9
+  ],
+  "부기장|Speed checked. Flaps full.": [
+    "aca97523ea.aac",
+    1.5
   ],
   "객실 승무원|Cabin is ready for landing.": [
     "7a06882462.aac",
@@ -480,7 +716,7 @@ const VOX = {
     "ba5864f418.aac",
     1.2
   ],
-  "동료 조종사|Landing checklist complete.": [
+  "부기장|Landing checklist complete.": [
     "29c0d724e2.aac",
     1.3
   ],
@@ -503,6 +739,14 @@ const VOX = {
   "나(조종사)|Runway zero seven, cleared to land, GARAM 320.": [
     "5fdfcb9bd8.aac",
     4
+  ],
+  "부기장|Runway in sight.": [
+    "9e698d3772.aac",
+    1
+  ],
+  "나(조종사)|Autopilot off.": [
+    "a423232fec.aac",
+    1.2
   ],
   "관제탑|GARAM 320, vacate right, contact Jeju Ground one two one decimal six seven five.": [
     "4c1220703a.aac",
@@ -528,35 +772,43 @@ const VOX = {
     "6c72fa5a9a.aac",
     1.4
   ],
-  "동료 조종사|After landing checklist complete.": [
+  "부기장|After landing checklist complete.": [
     "621a7fd3cd.aac",
     1.5
+  ],
+  "지상 직원|Cockpit, ground. Chocks are in place.": [
+    "6067a34f56.aac",
+    2
+  ],
+  "나(조종사)|Chocks in place. Thank you.": [
+    "9e9c657828.aac",
+    1.7
   ],
   "나(조종사)|Parking checklist.": [
     "88452c3fe6.aac",
     1.1
   ],
-  "동료 조종사|Park brake or chocks.": [
+  "부기장|Park brake or chocks.": [
     "2fc4705afd.aac",
     1.2
   ],
-  "동료 조종사|Engines.": [
+  "부기장|Engines.": [
     "26eed2fab6.aac",
     0.7
   ],
-  "동료 조종사|Wing lights.": [
+  "부기장|Wing lights.": [
     "b6109966a7.aac",
     0.7
   ],
-  "동료 조종사|Fuel pumps.": [
+  "부기장|Fuel pumps.": [
     "babdaeb3ef.aac",
     0.8
   ],
-  "동료 조종사|Yellow electric pump.": [
+  "부기장|Yellow electric pump.": [
     "e13c885775.aac",
     1.2
   ],
-  "동료 조종사|Parking checklist complete.": [
+  "부기장|Parking checklist complete.": [
     "1eef5316b1.aac",
     1.4
   ],
@@ -564,21 +816,53 @@ const VOX = {
     "b7d25137e4.aac",
     1.9
   ],
-  "동료 조종사|Oxygen.": [
+  "부기장|Oxygen.": [
     "781d8534e1.aac",
     0.8
   ],
-  "동료 조종사|Emergency exit light.": [
+  "부기장|Emergency exit light.": [
     "8bf78ed42b.aac",
     1.3
   ],
-  "동료 조종사|Batteries.": [
+  "부기장|Batteries.": [
     "3366326a2b.aac",
     0.7
   ],
-  "동료 조종사|Securing the aircraft checklist complete.": [
+  "부기장|Securing the aircraft checklist complete.": [
     "4ada86a4ba.aac",
     1.9
+  ],
+  "부기장|Engine one fire!": [
+    "1227bd635e.aac",
+    1.1
+  ],
+  "나(조종사)|ECAM actions.": [
+    "a76c2120d0.aac",
+    1.2
+  ],
+  "부기장|Thrust lever one, confirm?": [
+    "b9ab1b9348.aac",
+    1.3
+  ],
+  "나(조종사)|Confirmed.": [
+    "89f5e925b8.aac",
+    0.8
+  ],
+  "부기장|Engine master one, confirm?": [
+    "943aafe0e8.aac",
+    1.5
+  ],
+  "부기장|Engine one fire push button, confirm?": [
+    "7ee9049b63.aac",
+    2.1
+  ],
+  "부기장|Agent one, discharged.": [
+    "7c58ca601d.aac",
+    1.3
+  ],
+  "부기장|Fire light is out.": [
+    "cd055985ca.aac",
+    0.9
   ],
   "나(조종사)|Mayday, mayday, mayday, Gimpo Ground, GARAM 320, engine fire, number one engine, now extinguished, on taxiway Romeo, request fire service, one five six persons on board.": [
     "da44029b25.aac",
@@ -587,6 +871,10 @@ const VOX = {
   "지상 관제|GARAM 320, roger mayday, fire service on the way.": [
     "d41ba98c90.aac",
     4
+  ],
+  "부기장|APU fire!": [
+    "005d5aeca7.aac",
+    0.9
   ],
   "기내방송(객실 승무원)|손님 여러분, 안녕하십니까.": [
     "131dc49b46.aac",
@@ -620,13 +908,41 @@ const VOX = {
     "dc402a5f4a.aac",
     2
   ],
+  "기내방송(객실 승무원)|승무원은 탑승구 안전장치를 팽창 위치로 바꾸고, 서로 확인해 주십시오.": [
+    "2562594fee.aac",
+    4.7
+  ],
+  "기내방송(객실 승무원)|승무원은 탑승구 안전장치를 정상 위치로 바꾸고, 서로 확인해 주십시오.": [
+    "32f10201b4.aac",
+    4.7
+  ],
+  "기내방송(기장)|Ladies and gentlemen, good day. This is your captain speaking.": [
+    "b3f0788e13.aac",
+    3.8
+  ],
+  "기내방송(기장)|Welcome aboard GARAM 320 to Jeju. Our flight time today will be about one hour.": [
+    "814a764865.aac",
+    6.5
+  ],
+  "기내방송(기장)|We will be leaving the gate shortly. Please sit back, relax, and enjoy the flight.": [
+    "5c337fe369.aac",
+    5.2
+  ],
   "기내방송(객실 승무원)|손님 여러분, 비행기가 안전한 높이에 오를 때까지 좌석벨트를 계속 매 주시기 바랍니다.": [
     "148c66f40c.aac",
     5.8
   ],
-  "기내방송(객실 승무원)|좌석벨트 표시등이 꺼진 뒤에도 갑자기 흔들릴 수 있으니, 자리에서는 항상 좌석벨트를 매 주십시오.": [
-    "34ea6c8947.aac",
-    6.4
+  "기내방송(객실 승무원)|손님 여러분, 방금 좌석벨트 표시등이 꺼졌습니다.": [
+    "b7370caab6.aac",
+    3.3
+  ],
+  "기내방송(객실 승무원)|비행 중에는 갑자기 흔들릴 수 있으니, 자리에 앉아 계실 때는 좌석벨트를 계속 매 주시기 바랍니다.": [
+    "812f991fab.aac",
+    6.1
+  ],
+  "기내방송(객실 승무원)|잠시 후 음료를 준비해 드리겠습니다.": [
+    "ababce6b54.aac",
+    2.1
   ],
   "기내방송(기장)|Ladies and gentlemen, this is your captain speaking.": [
     "549e7d1068.aac",
@@ -639,6 +955,34 @@ const VOX = {
   "기내방송(기장)|Please keep your seat belt fastened while you are seated. Thank you for flying with us.": [
     "36f187ec11.aac",
     5
+  ],
+  "기내방송(기장)|Ladies and gentlemen, this is the captain again.": [
+    "16ec00c73d.aac",
+    3.2
+  ],
+  "기내방송(기장)|We have just started our descent, and we expect to land in Jeju in about twenty minutes.": [
+    "ba51126786.aac",
+    5.4
+  ],
+  "기내방송(기장)|The wind at the airport is light, from the northeast.": [
+    "5dd7788ea8.aac",
+    2.9
+  ],
+  "기내방송(기장)|The seat belt sign will come on shortly. Please return to your seat and fasten your seat belt. Thank you.": [
+    "6be6f1ed3b.aac",
+    6.4
+  ],
+  "기내방송(기장)|Cabin crew, prepare for landing.": [
+    "0c93dd9f49.aac",
+    1.9
+  ],
+  "기내방송(기장)|Attention. Crew at stations.": [
+    "9722c22bdf.aac",
+    1.7
+  ],
+  "기내방송(기장)|Ladies and gentlemen, this is your captain. We have stopped on the taxiway to deal with a technical problem. Please stay in your seats and follow the instructions of the cabin crew.": [
+    "79cfad042f.aac",
+    11.2
   ],
   "기내방송(객실 승무원)|손님 여러분, 이 비행기는 잠시 후 제주국제공항에 착륙하겠습니다.": [
     "1037f0a490.aac",
@@ -672,6 +1016,426 @@ const VOX = {
     "f2b20b4b21.aac",
     4
   ],
+  "다른 비행기|Gimpo Apron, HANBIT 214, stand one two, request start-up.": [
+    "face5c70ac.aac",
+    4
+  ],
+  "계류장 관제|HANBIT 214, start-up approved.": [
+    "1fd6724ff8.aac",
+    2.2
+  ],
+  "다른 비행기|Start-up approved, HANBIT 214.": [
+    "2ea4846979.aac",
+    2.4
+  ],
+  "계류장 관제|NARAE 508, hold position, company traffic pushing back behind you.": [
+    "e5a71b0a43.aac",
+    4.8
+  ],
+  "다른 비행기|Holding position, NARAE 508.": [
+    "11ba6b51b2.aac",
+    2.5
+  ],
+  "다른 비행기|Gimpo Apron, MIRU 731, request pushback.": [
+    "df0ab68f2c.aac",
+    3.6
+  ],
+  "계류장 관제|MIRU 731, stand by, one aircraft passing behind.": [
+    "6f283a9951.aac",
+    3.9
+  ],
+  "다른 비행기|Standing by, MIRU 731.": [
+    "40f4f51c38.aac",
+    2.5
+  ],
+  "다른 비행기|Gimpo Apron, SORA 126, stand two three, we need five more minutes, one passenger missing.": [
+    "0a430fde06.aac",
+    5.2
+  ],
+  "계류장 관제|SORA 126, roger, call when ready.": [
+    "6188254b5e.aac",
+    2.4
+  ],
+  "다른 비행기|Gimpo Tower, NARAE 417, ILS runway three two left.": [
+    "2e367d764e.aac",
+    4.1
+  ],
+  "관제탑|NARAE 417, continue approach, number two.": [
+    "7c5366c6dd.aac",
+    3.5
+  ],
+  "다른 비행기|Continue approach, number two, NARAE 417.": [
+    "0ea2bff5b5.aac",
+    2.8
+  ],
+  "다른 비행기|Gimpo Tower, HANBIT 362, ready for departure.": [
+    "7156c27609.aac",
+    3.2
+  ],
+  "관제탑|HANBIT 362, hold short of runway three two right, number two for departure.": [
+    "c1d62c4a98.aac",
+    5.2
+  ],
+  "다른 비행기|Holding short runway three two right, HANBIT 362.": [
+    "2ea273ae6b.aac",
+    3.2
+  ],
+  "관제탑|SORA 645, contact Gimpo Apron, one three zero decimal eight seven five.": [
+    "e21fe7a8dc.aac",
+    6
+  ],
+  "다른 비행기|One three zero decimal eight seven five, SORA 645, good day.": [
+    "760bc761b0.aac",
+    4.1
+  ],
+  "다른 비행기|Seoul Departure, MIRU 283, passing two thousand, climbing five thousand feet.": [
+    "ecb0e0fe90.aac",
+    5.6
+  ],
+  "출발 관제|MIRU 283, radar contact, maintain five thousand feet.": [
+    "ee0c6a42ec.aac",
+    3.8
+  ],
+  "다른 비행기|Maintain five thousand, MIRU 283.": [
+    "6b3ffa72e6.aac",
+    2.8
+  ],
+  "출발 관제|HANBIT 905, turn left heading one eight zero, vectors for spacing.": [
+    "6ff93b1046.aac",
+    4.6
+  ],
+  "다른 비행기|Left heading one eight zero, HANBIT 905.": [
+    "60ae4469af.aac",
+    3.2
+  ],
+  "다른 비행기|Seoul Departure, NARAE 156, request left ten degrees to avoid weather.": [
+    "15272a7bc9.aac",
+    5.4
+  ],
+  "출발 관제|NARAE 156, approved, report clear of weather.": [
+    "6162f83adc.aac",
+    3.2
+  ],
+  "다른 비행기|Left ten degrees, will report, NARAE 156.": [
+    "b355dfb912.aac",
+    3.5
+  ],
+  "다른 비행기|Incheon Control, SORA 318, maintaining flight level two four zero.": [
+    "574322907b.aac",
+    4.7
+  ],
+  "인천 관제소|SORA 318, Incheon Control, radar contact.": [
+    "a35aabc295.aac",
+    3
+  ],
+  "인천 관제소|HANBIT 472, descend to flight level one six zero.": [
+    "d8b5091a2b.aac",
+    3.2
+  ],
+  "다른 비행기|Descend flight level one six zero, HANBIT 472.": [
+    "9eda51c63d.aac",
+    3.6
+  ],
+  "인천 관제소|MIRU 590, reduce speed to two five zero knots, traffic ahead is slower.": [
+    "95197177b0.aac",
+    4.3
+  ],
+  "다른 비행기|Speed two five zero, MIRU 590.": [
+    "11fe852ced.aac",
+    3.2
+  ],
+  "다른 비행기|Incheon Control, NARAE 824, light to moderate turbulence at flight level three two zero, request flight level three six zero.": [
+    "fca0ac8a18.aac",
+    7.4
+  ],
+  "인천 관제소|NARAE 824, climb to flight level three six zero.": [
+    "88072a4f71.aac",
+    3.1
+  ],
+  "다른 비행기|Climb flight level three six zero, thank you, NARAE 824.": [
+    "172c0b9fb1.aac",
+    3.7
+  ],
+  "다른 비행기|Incheon Control, HANBIT 651, any ride reports ahead?": [
+    "6c8d4c9c6d.aac",
+    3.9
+  ],
+  "인천 관제소|HANBIT 651, one aircraft reported light turbulence near MANGI, smooth after that.": [
+    "dd4611feda.aac",
+    4.7
+  ],
+  "다른 비행기|Thank you, HANBIT 651.": [
+    "b2f04f07ba.aac",
+    2
+  ],
+  "인천 관제소|SORA 207, traffic, one o'clock, one zero miles, opposite direction, flight level three zero zero.": [
+    "d6f141ee24.aac",
+    5.6
+  ],
+  "다른 비행기|Looking for traffic, SORA 207.": [
+    "adcfb6cafe.aac",
+    2.7
+  ],
+  "다른 비행기|Traffic in sight, SORA 207.": [
+    "39fb24adaa.aac",
+    2.8
+  ],
+  "인천 관제소|MIRU 439, contact Incheon Control, one two three decimal seven two five.": [
+    "12406348e5.aac",
+    4.4
+  ],
+  "다른 비행기|One two three decimal seven five two, MIRU 439.": [
+    "562ab70aa6.aac",
+    3.6
+  ],
+  "인천 관제소|MIRU 439, negative, one two three decimal seven two five.": [
+    "736ca0052d.aac",
+    3.7
+  ],
+  "다른 비행기|One two three decimal seven two five, sorry, MIRU 439.": [
+    "45903574ea.aac",
+    4
+  ],
+  "다른 비행기|Incheon Control, HANBIT 118, request direct DALSU.": [
+    "40145793fa.aac",
+    3.7
+  ],
+  "인천 관제소|HANBIT 118, stand by.": [
+    "939ae49e5f.aac",
+    1.9
+  ],
+  "인천 관제소|HANBIT 118, proceed direct DALSU.": [
+    "56373d1fea.aac",
+    2.5
+  ],
+  "다른 비행기|Direct DALSU, HANBIT 118.": [
+    "11b2b60a7b.aac",
+    2.4
+  ],
+  "인천 관제소|NARAE 376, Incheon Control, how do you read?": [
+    "cdbfbfde2a.aac",
+    3
+  ],
+  "다른 비행기|Incheon Control, NARAE 376, reading you five, go ahead.": [
+    "6d96f9a46f.aac",
+    3.7
+  ],
+  "인천 관제소|NARAE 376, maintain flight level three four zero.": [
+    "53a5300822.aac",
+    3.5
+  ],
+  "다른 비행기|Maintain flight level three four zero, NARAE 376.": [
+    "41fb1a9199.aac",
+    3.8
+  ],
+  "인천 관제소|SORA 562, turn right ten degrees for spacing.": [
+    "1565c56529.aac",
+    3.1
+  ],
+  "다른 비행기|Right ten degrees, SORA 562.": [
+    "969c3e684c.aac",
+    2.5
+  ],
+  "다른 비행기|Incheon Control, MIRU 885, with you, flight level three two zero.": [
+    "072e69fa8b.aac",
+    4.9
+  ],
+  "인천 관제소|MIRU 885, Incheon Control, radar contact.": [
+    "abb2eb5803.aac",
+    2.8
+  ],
+  "다른 비행기|Incheon Control, HANBIT 733, request descent.": [
+    "53525e2939.aac",
+    3.3
+  ],
+  "인천 관제소|HANBIT 733, unable due to traffic, expect descent in two minutes.": [
+    "a4a2bfea9a.aac",
+    3.9
+  ],
+  "다른 비행기|Roger, standing by, HANBIT 733.": [
+    "8c551814cb.aac",
+    2.6
+  ],
+  "인천 관제소|SORA 491, say Mach number.": [
+    "c1d2125897.aac",
+    2.2
+  ],
+  "다른 비행기|Mach decimal seven eight, SORA 491.": [
+    "9e82fba462.aac",
+    2.7
+  ],
+  "인천 관제소|SORA 491, maintain Mach decimal seven six or less.": [
+    "c83ba41592.aac",
+    3.6
+  ],
+  "다른 비행기|Mach decimal seven six or less, SORA 491.": [
+    "ea8976aaa4.aac",
+    3.3
+  ],
+  "다른 비행기|Incheon Control, NARAE 260, smooth ride at flight level three four zero.": [
+    "8191bb9d59.aac",
+    4.9
+  ],
+  "인천 관제소|NARAE 260, thank you for the report.": [
+    "5e169d8387.aac",
+    2.3
+  ],
+  "다른 비행기|Incheon Control, MIRU 154, request ten miles right of track due to weather.": [
+    "c8935a0f89.aac",
+    4.8
+  ],
+  "인천 관제소|MIRU 154, approved, report back on track.": [
+    "7bfe19dd3d.aac",
+    2.7
+  ],
+  "다른 비행기|Approved ten miles right, will report, MIRU 154.": [
+    "d33b9b3da1.aac",
+    3.3
+  ],
+  "인천 관제소|HANBIT 947, contact Incheon Control, one two four decimal five two five, good day.": [
+    "781ff0175e.aac",
+    4.9
+  ],
+  "다른 비행기|One two four decimal five two five, HANBIT 947, good day.": [
+    "a40665b5bb.aac",
+    4.3
+  ],
+  "인천 관제소|SORA 830, climb to flight level three zero zero, expedite passing two nine zero.": [
+    "901e211ead.aac",
+    5.1
+  ],
+  "다른 비행기|Climb flight level three zero zero, expediting, SORA 830.": [
+    "2040c93da3.aac",
+    5
+  ],
+  "인천 관제소|NARAE 612, Incheon Control.": [
+    "001b2a6afc.aac",
+    2.3
+  ],
+  "인천 관제소|NARAE 612, Incheon Control, do you read?": [
+    "ced58bd3a7.aac",
+    2.7
+  ],
+  "다른 비행기|Incheon Control, NARAE 612, sorry, go ahead.": [
+    "d15da8bd51.aac",
+    3.1
+  ],
+  "인천 관제소|NARAE 612, proceed direct DOTOL.": [
+    "a25bc81957.aac",
+    2.6
+  ],
+  "다른 비행기|Direct DOTOL, NARAE 612.": [
+    "f66a782c5c.aac",
+    2.2
+  ],
+  "인천 관제소|MIRU 372, reduce speed to two eight zero knots, number three for Jeju.": [
+    "1848c54bc1.aac",
+    4.3
+  ],
+  "다른 비행기|Speed two eight zero, number three, MIRU 372.": [
+    "3a18069553.aac",
+    3.1
+  ],
+  "다른 비행기|Incheon Control, HANBIT 586, passing one two thousand, climbing flight level two four zero.": [
+    "7499036561.aac",
+    6
+  ],
+  "인천 관제소|HANBIT 586, radar contact.": [
+    "4aa1bfaac1.aac",
+    2.2
+  ],
+  "인천 관제소|SORA 149, contact Jeju Approach, one two one decimal two.": [
+    "08cdcf3fe4.aac",
+    3.9
+  ],
+  "다른 비행기|One two one decimal two, SORA 149.": [
+    "dc62ea94cc.aac",
+    3
+  ],
+  "접근 관제|NARAE 703, reduce speed to one eight zero knots.": [
+    "99e0d3ed94.aac",
+    3.8
+  ],
+  "다른 비행기|Speed one eight zero, NARAE 703.": [
+    "c37efdb63f.aac",
+    2.8
+  ],
+  "접근 관제|HANBIT 295, turn left heading zero nine zero, you are number two.": [
+    "00ee45953d.aac",
+    4.4
+  ],
+  "다른 비행기|Left heading zero nine zero, number two, HANBIT 295.": [
+    "0f1696e6fa.aac",
+    4.3
+  ],
+  "다른 비행기|Jeju Approach, MIRU 618, airport in sight.": [
+    "96f832433f.aac",
+    3.5
+  ],
+  "접근 관제|MIRU 618, roger, contact Jeju Tower, one one eight decimal five five.": [
+    "c8d83cdffc.aac",
+    5.2
+  ],
+  "다른 비행기|One one eight decimal five five, MIRU 618.": [
+    "74770d0b60.aac",
+    3.5
+  ],
+  "다른 비행기|Jeju Approach, SORA 754, maintaining eight thousand feet.": [
+    "3b0e10ec97.aac",
+    4.4
+  ],
+  "접근 관제|SORA 754, expect one zero minutes delay, one aircraft ahead checking the runway wind.": [
+    "72be628526.aac",
+    5.6
+  ],
+  "다른 비행기|Roger, one zero minutes, SORA 754.": [
+    "fc377aeba6.aac",
+    3.1
+  ],
+  "다른 비행기|Jeju Tower, HANBIT 824, ready for departure.": [
+    "25f8fedc9f.aac",
+    3
+  ],
+  "관제탑|HANBIT 824, hold short of runway zero seven, landing traffic.": [
+    "cf29dd6b71.aac",
+    4.8
+  ],
+  "다른 비행기|Holding short runway zero seven, HANBIT 824.": [
+    "6e0b720571.aac",
+    3.2
+  ],
+  "다른 비행기|Jeju Tower, NARAE 139, ILS runway zero seven.": [
+    "a1fd20f523.aac",
+    4
+  ],
+  "관제탑|NARAE 139, continue approach, number two, traffic ahead on short final.": [
+    "3f9fdda0b1.aac",
+    5.2
+  ],
+  "다른 비행기|Continue approach, number two, NARAE 139.": [
+    "7345628307.aac",
+    2.9
+  ],
+  "지상 관제|SORA 476, give way to the Airbus from your right, then continue taxi.": [
+    "c459bee0c0.aac",
+    5
+  ],
+  "다른 비행기|Giving way to the Airbus, SORA 476.": [
+    "b4f9a463ce.aac",
+    2.9
+  ],
+  "다른 비행기|Jeju Ground, MIRU 927, request taxi.": [
+    "0eafbee6b3.aac",
+    3.5
+  ],
+  "지상 관제|MIRU 927, stand by, one aircraft vacating the runway.": [
+    "842ba5c9ec.aac",
+    4.5
+  ],
+  "다른 비행기|Standing by, MIRU 927.": [
+    "3658e9dc2e.aac",
+    2.3
+  ],
   "CALL|One hundred knots": [
     "0e6ed70830.aac",
     1
@@ -688,6 +1452,14 @@ const VOX = {
     "08b9a089ed.aac",
     1
   ],
+  "CALL|Localizer captured": [
+    "20a0ae36f0.aac",
+    1.2
+  ],
+  "CALL|Glideslope captured": [
+    "d31a15fae0.aac",
+    1.1
+  ],
   "CALL|Spoilers, reverse green, decel": [
     "ef5571e3c1.aac",
     1.6
@@ -699,6 +1471,14 @@ const VOX = {
   "CALL|Top of descent": [
     "3d6b63114b.aac",
     0.9
+  ],
+  "CALL|One thousand to go": [
+    "00053f7cb5.aac",
+    1.1
+  ],
+  "나(조종사)|Continue.": [
+    "501af72a02.aac",
+    0.8
   ],
   "AIR|Thirty": [
     "d7069fda01.aac",
