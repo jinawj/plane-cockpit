@@ -667,7 +667,7 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   {
     const rim = poly(inset(vent, -0.003), 0.022);
     rim.holes.push(hole(inset(vent, 0.009), 0.014));
-    solid(rim, FACE - 0.006, FACE + 0.005, RM.pale, 0.0025);
+    solid(rim, FACE - 0.006, FACE + 0.001, RM.pale, 0.0025);
     solid(poly(inset(vent, 0.005), 0.014), 0.026, FACE - 0.01, M0.navy, 0.002);
   }
   const ribs = [...Array(16)].map((_, i) => {
@@ -681,11 +681,9 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       p.position.set(0, i ? -0.0515 : -0.0225, 0.0008);
       return p;
     });
-  spotA(
-    0.2,
-    U - 0.158,
-    0.4255,
-    FACE - 0.01,
+  // 판 안에 테두리와 겹치지 않게 들어가도록 한 덩어리로 줄여 가운데에 놓는다
+  const dials = new X3.Group();
+  dials.add(
     Cy(0.015, 0.017, 0.014, mBlk, 0, 0.022, 0.007, 32).rotateX(Math.PI / 2),
     ...ribs,
     ...[0.01, 0.0068, 0.0036].map((r) => mesh(new X3.TorusGeometry(r, 0.001, 8, 28), mMet, 0, 0.022, 0.0145)),
@@ -695,6 +693,9 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     Bx(0.011, 0.008, 0.006, mGls, 0, -0.0335, 0.005),
     ...onoff,
   );
+  dials.scale.set(0.76, 0.76, 1);
+  dials.position.y = 0.003;
+  spotA(0.2, U - 0.158, 0.4255, FACE - 0.01, dials);
 }
 /* ── 조종사 좌석 ── */
 function seats() {
