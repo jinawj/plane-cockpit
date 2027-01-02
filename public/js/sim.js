@@ -530,7 +530,7 @@ function mcduKey(k) {
   const p = S.page;
   if (k[0] === 'a') {
     const i = +k[2];
-    if (p === 'FPLN') S.fpo = Math.max(0, Math.min(5, S.fpo + (i === 1 ? 1 : i === 3 ? -1 : 0)));
+    if (p === 'FPLN') S.fpo = Math.max(0, Math.min(RT.length - 6, S.fpo + (i === 1 ? 1 : i === 3 ? -1 : 0)));
     else if (i % 2 === 0 && /^INIT/.test(p)) S.page = p === 'INIT' ? 'INITB' : 'INIT';
     else note('이 페이지는 한 쪽뿐입니다.');
     return;
@@ -1009,6 +1009,8 @@ function step(dt0) {
       e.n2 = 60.2 + Math.max(0, e.n1 - 19.4) * 0.47;
       e.egt += (422 + Math.max(0, e.n1 - 30) * 5.6 - e.egt) * Math.min(1, dt0 * 0.5);
       e.ff = 305 + Math.pow(Math.max(0, e.n1 - 19.4) / 75, 2) * 4300;
+      // 높이 오를수록 공기가 옅어 연료도 덜 쓴다(어림)
+      if (air()) e.ff *= Math.pow(atm(fltAlt()).d, 0.75);
       if (Math.abs(o - e.n1) > 1e-3) busy = true;
       continue;
     }

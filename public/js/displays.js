@@ -23,26 +23,7 @@ function Ln(g, p, c = W_, w = 2) {
 }
 const f1 = (x) => x.toFixed(1);
 /* ── MCDU 페이지 ──
-   출발 절차 BULTI 2T, 항로 Y711과 구간 거리는 AIP(2026-12-23판), 무게와 시간과 연료는 예시 */
-const LEG = [
-  ['TD040', 8],
-  ['TD050', 6],
-  ['TD100', 9],
-  ['TD120', 5],
-  ['TD130', 6],
-  ['TD180', 13],
-  ['TD200', 7],
-  ['BULTI', 12],
-  ['MEKIL', 10],
-  ['GONAX', 10],
-  ['BEDES', 14],
-  ['ELPOS', 15],
-  ['MANGI', 24],
-  ['DALSU', 23],
-  ['DOTOL', 52],
-  ['RKPC07', 46],
-];
-const DIST = LEG.reduce((a, l) => a + l[1], 0);
+   지점과 구간 거리는 항로 표(route.js의 RT, AIP 2026-12-23판), 무게와 시간과 연료는 예시 */
 const MT = {
   MENU: 'MCDU MENU',
   INIT: 'INIT',
@@ -62,8 +43,38 @@ const irs = () => (S.al[1] >= 1 ? 'IRS ALIGNED' : S.al[1] > 0 ? 'ALIGNING' : 'IR
 // 도착까지 남은 거리(해리)
 const togo = () => {
   const f = S.fl;
+  if (f.rt && !f.cap && /^(enr|app)$/.test(f.ph)) return f.togo;
   if (f.ap === 'pc') return Math.max(0, f.z / 1852);
-  return f.alt > 50 ? Math.max(0, DIST - Math.hypot(f.x, f.z) / 1852) : DIST;
+  return f.alt > 50 ? Math.max(0, RLEN - Math.hypot(f.x, f.z) / 1852) : RLEN;
+};
+// 지금 향하는 지점(RT의 번호)
+const wpTo = () => {
+  const f = S.fl;
+  return f.rt && f.wi ? f.wi : f.ap === 'pc' ? RT.length - 1 : Math.min(8, (f.wpi || 0) + 1);
+};
+// 김포에서 d 해리 지점까지 걸리는 시간(분)과 그때의 고도, 속도. 시험 비행에서 잰 값에 맞춘 어림
+const PLN = [
+  [0, 0, 50, 0],
+  [8, 3, 5000, 250],
+  [14, 4.4, 8500, 250],
+  [25, 6.6, 13000, 300],
+  [55, 11.5, 22000, 300],
+  [85, 16, 28000, 300],
+  [173, 27.6, 28000, 300],
+  [190, 29.9, 22500, 290],
+  [230, 36.2, 10000, 250],
+  [250, 40, 7000, 220],
+  [268, 44.5, 4000, 195],
+  [282.1, 48.5, 118, 137],
+];
+const plnAt = (d, k) => {
+  const i = Math.max(
+      1,
+      PLN.findIndex((p) => p[0] >= d),
+    ),
+    a = PLN[i - 1],
+    b = PLN[i];
+  return a[k] + ((b[k] - a[k]) * (d - a[0])) / (b[0] - a[0]);
 };
 const MP = {
   MENU: () => [
@@ -95,34 +106,36 @@ const MP = {
     ['THR RED/ACC', '1500/1500', 'ENG OUT', '1500'],
     ['', '', 'NEXT', 'PHASE>'],
   ],
+  // 맨 윗줄은 지나온 지점, 그 아래 흰 글자가 지금 향하는 지점이다
   FPLN: () => {
-    let d = 0,
-      z = 0;
-    const L = [['FROM', 'RKSS32R', 'TIME', '0000']].concat(
-      LEG.map(([w, l]) => {
-        d += l;
-        z = Math.round((d / DIST) * 48 + 2);
-        const a = w === 'RKPC07' ? '137/ 118' : d < 30 ? '250/ 5000' : d > 205 ? '280/FL150' : '.78/FL280';
+    const n = S.fl.on && S.fl.alt > 50 ? wpTo() - 1 : 0,
+      L = RT.slice(n).map((p, i) => {
+        const t = '00' + String(Math.round(plnAt(p.d, 1))).padStart(2, '0'),
+          h = Math.round(plnAt(p.d, 2) / 100) * 100,
+          m = h >= 27900;
+        if (!p.v) return ['FROM', 'RKSS32R', 'TIME', '0000'];
+        if (p.n === 'RKPC07') return ['DEST ' + Math.round(p.l) + 'NM', p.n, t, '137/ 118'];
         return [
-          (w === 'RKPC07' ? 'DEST ' : /^TD|^BULTI/.test(w) ? 'BULTI2T ' : 'Y711 ') + l + 'NM',
-          w,
-          '00' + String(z).padStart(2, '0'),
-          a,
+          (i ? p.v + ' ' + Math.round(p.l) + 'NM' : 'FROM ' + p.v).trim(),
+          p.n,
+          t,
+          (m ? '.78' : Math.round(plnAt(p.d, 3) / 10) * 10) + '/' + (h > 14000 ? 'FL' + Math.round(h / 100) : ' ' + h),
         ];
       }),
-    );
-    return L.slice(S.fpo, S.fpo + 6);
+      k = Math.min(S.fpo, Math.max(0, L.length - 6));
+    return L.slice(k, k + 6);
   },
   PROG: () => [
-    ['CRZ', 'FL280', 'REC MAX', 'FL390'],
+    [S.fl.dsc ? 'DES' : S.fl.rt && S.fl.alt < CRZ - 200 ? 'CLB' : 'CRZ', 'FL280', 'REC MAX', 'FL390'],
     ['', '<REPORT', 'DIST TO DEST', togo().toFixed(0) + ' NM'],
     ['ALT', Math.round(S.fl.alt / 10) * 10 + ' FT', '', 'GPS>'],
     ['GS', Math.round((S.fl.gs || 0) * 1.944) + ' KT', 'ACCUR', 'HIGH'],
+    ['TO', RT[wpTo()].n, 'TIME TO DEST', Math.round(48.5 - plnAt(Math.max(0, RLEN - togo()), 1)) + ' MIN'],
   ],
   FUEL: () => [
     ['AT', 'RKPC', 'EFOB', '3.9'],
     ['ALTN', 'RKPK', 'EFOB', '2.5'],
-    ['GW/CG', '58.6/27.4', 'FOB', '6.4'],
+    ['GW/CG', f1((58600 - S.fu[1] - S.fu[2]) / 1000) + '/27.4', 'FOB', f1((6400 - S.fu[1] - S.fu[2]) / 1000)],
     ['FINAL/TIME', '1.1/0030', 'EXTRA', '1.3'],
   ],
   RAD: () => {
@@ -1425,6 +1438,76 @@ const SDP = {
     } else T(g, 'NORMAL', 256, 230, G, 26, 'center');
     if (!(Q.aligned(1) && Q.aligned(2) && Q.aligned(3))) T(g, 'ADIRS NOT ALIGNED', 20, 420, W_, 18);
   },
+  CRUISE(g) {
+    sdT(g, 'ENG');
+    const dash = (y) => {
+      Ln(
+        g,
+        [
+          [150, y + 1],
+          [176, y - 1],
+        ],
+        GY,
+        2,
+      );
+      Ln(
+        g,
+        [
+          [336, y - 1],
+          [362, y + 1],
+        ],
+        GY,
+        2,
+      );
+    };
+    [50, 122, 158, 184].forEach(dash);
+    T(g, 'F.USED', 256, 44, W_, 18, 'center');
+    T(g, 'KG', 256, 88, CY, 17, 'center');
+    T(g, String(fuelUsed(1) + fuelUsed(2)), 256, 66, G, 21, 'center');
+    T(g, 'OIL', 256, 112, W_, 18, 'center');
+    T(g, 'QT', 256, 133, CY, 17, 'center');
+    T(g, 'VIB  (N1)', 256, 158, W_, 17, 'center');
+    T(g, 'VIB  (N2)', 256, 184, W_, 17, 'center');
+    [1, 2].forEach((n) => {
+      const x = n === 1 ? 104 : 408,
+        e = S.eng[n];
+      T(g, fuelUsed(n) + '', x, 52, G, 22, 'center');
+      sdN(g, f1(15.5 - e.n2 * 0.03), x + 24, 122, 22);
+      sdN(g, f1(e.n1 / 60), x + 20, 158, 21);
+      sdN(g, f1(e.n2 / 130), x + 20, 184, 21);
+    });
+    Ln(
+      g,
+      [
+        [6, 210],
+        [506, 210],
+      ],
+      W_,
+      2,
+    );
+    sdT(g, 'AIR', 12, 232, 22);
+    const man = !V('pmode');
+    T(g, 'LDG ELEV', 196, 236, W_, 18);
+    T(g, V('ldgelev') > 0.4 ? 'MAN' : 'AUTO', 306, 236, G, 18);
+    T(g, String(ldgElev()), 440, 236, G, 20, 'right');
+    T(g, 'FT', 448, 236, CY, 17);
+    [
+      ['ΔP', f1(Math.max(0, psi(S.cz) - psi(fltAlt()))), 'PSI', 276],
+      ['CAB V/S', String(Math.round(S.cvs / 50) * 50), 'FT/MN', 308],
+      ['CAB ALT', String(Math.round(S.cz / 50) * 50), 'FT', 340],
+    ].forEach(([t, v, u, y]) => {
+      T(g, t, 250, y, W_, 18);
+      v.includes('.') ? sdN(g, v, 424, y, 22) : T(g, v, 424, y, S.cz > 9550 && t === 'CAB ALT' ? RD : G, 21, 'right');
+      T(g, u, 432, y, CY, 16);
+    });
+    if (man) T(g, 'MAN', 210, 308, G, 18, 'right');
+    sdBox(g, 12, 352, 236, 436);
+    ['CKPT', 'FWD', 'AFT'].forEach((t, i) => {
+      T(g, t, 48 + i * 74, 372, W_, 17, 'center');
+      T(g, S.tz[i].toFixed(0), 48 + i * 74, 404, G, 22, 'center');
+    });
+    T(g, '°C', 256, 404, CY, 17);
+  },
   DOOR(g) {
     sdT(g, 'DOOR/OXY', 200, 20, 22);
     const cl = S.eng[1].n2 > 5 || S.eng[2].n2 > 5 || V('beacon') || air(),
@@ -2111,7 +2194,8 @@ const DR = {
     if (w) return acts(w).sd;
     if (S.fire.A) return 'APU';
     if (S.fire[1] || S.fire[2] || Math.max(V('thr1'), V('thr2')) > 3) return 'ENG';
-    if (S.fl.on && air()) return 'WHEEL';
+    // 플랩과 바퀴를 올리고 나면 CRUISE, 내려오면서 바퀴를 내리면 WHEEL
+    if (S.fl.on && air()) return S.gr || V('flap') || S.fl.alt < 1500 ? 'WHEEL' : 'CRUISE';
     if (S.eng[1].sv || S.eng[2].sv || V('mode') !== 1) return 'ENG';
     if (V('apum') && !(S.apu.avail && S.apu.egt < 385)) return 'APU';
     if (S.eng[1].run && S.eng[2].run && S.fct > 0) return 'F/CTL';
@@ -2151,7 +2235,7 @@ const DR = {
       3,
     );
     const sat = 15 - (1.98 * fltAlt()) / 1000,
-      mach = ((air1 ? S.fl.ias : 0) * (1 + fltAlt() / 60000)) / 661,
+      mach = air1 ? machOf(S.fl.ias, fltAlt()) : 0,
       dg = (t) => (t < 0 ? '-' : '+') + Math.abs(Math.round(t));
     [
       ['TAT', (sat + 273) * (1 + 0.2 * mach * mach) - 273, 466],
@@ -2361,7 +2445,7 @@ const DR = {
         else if (y > bot) T(g, tg + '', 84, bot + 13, tc, 18, 'right');
         else ln(tc, 2.4, [61, y], [80, y - 9], [80, y + 9], [61, y]);
       }
-      const mc = f.ias / (661 * Math.sqrt(Math.max(0.2, 1 - al / 46000)));
+      const mc = machOf(f.ias, al);
       if (mc > 0.5) T(g, mc.toFixed(2).slice(1), 52, bot + 32, G, 21, 'right');
     } else {
       ln(RD, 2, [8, top], [60, top]);
@@ -2522,18 +2606,20 @@ const DR = {
   },
   trd: {},
   nd(g, sd = 'L') {
+    let ndHi = -1;
     const ok = Q.aligned(srcOf(sd, 'swatt')),
       f = S.fl,
       m = V('ndm' + sd),
       r = [10, 20, 40, 80, 160, 320][V('ndr' + sd)],
       YE = '#ffe11a',
       MG = '#ff6bd6',
-      gs = Math.round(f.ias * (1 + f.alt / 60000)),
+      tas = Math.round(tasOf(f.ias, Math.max(0, f.alt))),
+      gs = Math.round((f.gs || 0) * 1.944),
       ln = (c, w, ...p) => Ln(g, p, c, w);
     T(g, 'GS', 10, 18, W_, 15);
     T(g, gs + '', 70, 18, G, 19, 'right');
     T(g, 'TAS', 84, 18, W_, 15);
-    T(g, f.ias > 60 ? gs + '' : '---', 152, 18, G, 19, 'right');
+    T(g, f.ias > 60 ? tas + '' : '---', 152, 18, G, 19, 'right');
     T(g, '---/---', 10, 40, G, 17);
     if (!ok) {
       T(g, 'HDG', 256, 200, RD, 30, 'center', 1);
@@ -2556,29 +2642,49 @@ const DR = {
       } else g.rect(0, 56, 512, 420);
       g.clip();
     };
+    // 지도는 위도·경도로 그린다. PLAN은 북쪽이 위
     const h = D(f.yaw),
-      pt = (x, z) => {
-        const dx = (x - f.x) / 1852,
-          dz = (z - f.z) / 1852,
-          q = m === 4 ? D(0) : h,
-          px = dx * Math.cos(q) - dz * Math.sin(q),
-          pz = dx * Math.sin(q) + dz * Math.cos(q);
-        return [256 + (px / r) * R, c + (pz / r) * R];
+      [la, lo] = posLL(),
+      q = m === 4 ? 0 : D(ORG[f.ap].b - f.yaw),
+      pt = (lat, lon) => {
+        const e = ((lon - lo) * ME_((lat + la) / 2)) / 1852,
+          n = ((lat - la) * MN) / 1852,
+          px = e * Math.cos(q) - n * Math.sin(q),
+          pz = e * Math.sin(q) + n * Math.cos(q);
+        return [256 + (px / r) * R, c - (pz / r) * R];
       };
     const ter = V('terr' + sd),
       wx = !ter && m < 4 && V('wxsys') !== 1;
     g.save();
     field();
     if (ter && m < 4) {
-      // 지형: 가상의 언덕을 점무늬로
-      for (let i = 0; i < 900; i++) {
-        const a = D(-50 + ((i * 37) % 1000) / 10),
-          d = R * (0.3 + ((i * 53) % 700) / 1000),
-          v = Math.sin(a * 6 + d / 70) + Math.sin(a * 11 - d / 45) * 0.5;
-        if (v < 0.1) continue;
-        g.fillStyle = v > 1.1 ? '#c9b21f' : '#1f8a30';
-        g.fillRect(...at(a, d), 3, 3);
-      }
+      // 지형: 지도의 실제 땅 높이를 내 고도와 견주어 점무늬로. 색은 높이 차이에 따른다
+      let hi = -1;
+      const px = R / 46;
+      for (let j = 1; j <= 46; j++)
+        for (let i = -46; i <= 46; i++) {
+          const d = Math.hypot(i, j);
+          if (d > 46 || (arc && Math.abs(i) > j * 1.25)) continue;
+          const e = ((i * Math.cos(q) + j * Math.sin(q)) / 46) * r * 1852,
+            n = ((j * Math.cos(q) - i * Math.sin(q)) / 46) * r * 1852,
+            a = groundAt(la + n / MN, lo + e / ME_(la));
+          if (a === null) continue;
+          if (a > hi) hi = a;
+          const v = a - f.alt,
+            k = (i * 7 + j * 13) & 3;
+          if (a < 0) {
+            if (!((i + j * 3) & 7)) ((g.fillStyle = '#1b8fa8'), g.fillRect(256 + i * px, c - j * px, 2, 2));
+            continue;
+          }
+          // 많이 낮은 땅은 드문 점, 가까울수록 촘촘한 점. 공항 둘레의 낮은 땅은 비운다
+          if (a < 400 || v < -2000) {
+            if (a < 900 || k) continue;
+            g.fillStyle = '#15702a';
+          } else g.fillStyle = v > 2000 ? '#f0321e' : v > -500 ? '#d9b81c' : '#1f9a38';
+          const w = v > -500 && v < 1000 && k > 1 ? 2.5 : v > -2000 ? px * 0.72 : 3;
+          g.fillRect(256 + i * px, c - j * px, w, w);
+        }
+      ndHi = hi;
     }
     if (wx) {
       // 레이더: 비구름 무리는 땅 위 한곳에 있고, 감도와 안테나 각도에 따라 보이는 정도가 달라진다
@@ -2671,46 +2777,51 @@ const DR = {
       }
     g.save();
     field();
-    const AP = APT[f.ap],
-      way =
-        f.ap === 'pc'
-          ? [
-              ['D10', 0, 10 * 1852],
-              ['D5', 0, 5 * 1852],
-            ]
-          : AP.wp,
-      has = f.ap === 'pc' || S.fms.FPLN;
-    // 다음 지점: 앞쪽에 있는 것 가운데 가장 가까운 곳
+    const has = f.ap === 'pc' || S.fms.FPLN,
+      wi = wpTo();
+    // 다음 지점. 이어서 나는 중이 아니면 이미 지나친 곳은 빼고 본다
     let to = null;
-    if (has)
-      for (const w of f.ap === 'pc' ? way.concat([['RW' + AP.rw, 0, 0]]) : way) {
-        const dx = (w[1] - f.x) / 1852,
-          dz = (w[2] - f.z) / 1852,
-          fw = -dx * Math.sin(h) - dz * Math.cos(h),
-          sx = dx * Math.cos(h) - dz * Math.sin(h),
-          d = Math.hypot(dx, dz);
-        if ((fw > 0.2 || !f.on) && (!to || d < to.d))
-          to = { n: w[0], d, b: (f.hdg + (Math.atan2(sx, fw) * 180) / Math.PI + 360) % 360 };
-      }
+    if (has) {
+      const w = RT[wi],
+        v = legOf({ lat: la, lon: lo }, w),
+        b = v.t + (f.ph === 'enr' ? magVar(la) : APT[f.ap].hdg - ORG[f.ap].b);
+      if (v.l > 0.2 && (f.rt || !f.on || f.ap === 'ss' || f.z > 0))
+        to = { n: w.n.replace(/^RKPC/, 'RW'), d: v.l, b: (b + 360) % 360 };
+    }
     if (m >= 2) {
-      const A = f.ap === 'pc' ? way.concat([['', 0, 0]]) : [['', 0, -AP.len], ...way];
       if (has) {
-        ln(G, 2.6, ...A.map((w) => pt(w[1], w[2])));
-        way.forEach((w) => {
-          const q = pt(w[1], w[2]),
-            k = to && to.n === w[0] ? W_ : G;
-          ln(k, 2, [q[0] - 7, q[1]], [q[0], q[1] - 7], [q[0] + 7, q[1]], [q[0], q[1] + 7], [q[0] - 7, q[1]]);
-          T(g, w[0], q[0] + 12, q[1] + 10, k, 15);
+        const A = RT.slice(f.ap === 'pc' && !f.rt ? RT.length - 2 : Math.max(0, wi - 1)).map((w) => [
+          w,
+          pt(w.lat, w.lon),
+        ]);
+        ln(G, 2.6, ...A.map((w) => w[1]));
+        A.forEach(([w, p], i) => {
+          if (!/^RK/.test(w.n) && Math.hypot(p[0] - 256, p[1] - c) < R * 1.1 && (i || wi < 2 || !f.on)) {
+            const k = w === RT[wi] ? W_ : G;
+            ln(k, 2, [p[0] - 7, p[1]], [p[0], p[1] - 7], [p[0] + 7, p[1]], [p[0], p[1] + 7], [p[0] - 7, p[1]]);
+            T(g, w.n, p[0] + 12, p[1] + 10, k, 15);
+          }
         });
+        // 내려가기 시작하는 곳(T/D): 꺾인 흰 화살표
+        if (f.rt && !f.dsc && f.ph === 'enr') {
+          const w = rtAt(RLEN - TDG),
+            p = pt(w.lat, w.lon);
+          ln(W_, 2.4, [p[0] - 16, p[1]], [p[0], p[1]], [p[0] + 12, p[1] + 12], [p[0] + 12, p[1] + 5]);
+          ln(W_, 2.4, [p[0] + 12, p[1] + 12], [p[0] + 5, p[1] + 12]);
+        }
       }
       // 활주로는 두 줄로 그린다
-      const a = pt(0, 0),
-        b = pt(0, -AP.len),
-        L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
-        n = [(-(b[1] - a[1]) / L) * Math.max(2.5, 24 / r), ((b[0] - a[0]) / L) * Math.max(2.5, 24 / r)];
-      for (const e of [-1, 1]) ln(W_, 2, [a[0] + e * n[0], a[1] + e * n[1]], [b[0] + e * n[0], b[1] + e * n[1]]);
-      T(g, { ss: 'RKSS', pc: 'RKPC' }[f.ap] || '', a[0] + 12, a[1] + 8, W_, 14);
-      T(g, AP.rw, a[0] + 12, a[1] + 23, W_, 14);
+      for (const k of ['ss', 'pc']) {
+        const AP = APT[k],
+          a = pt(...toLL(k, 0, 0)),
+          b = pt(...toLL(k, 0, -AP.len)),
+          L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+          n = [(-(b[1] - a[1]) / L) * Math.max(2.5, 24 / r), ((b[0] - a[0]) / L) * Math.max(2.5, 24 / r)];
+        if (Math.abs(a[0] - 256) > 300 || Math.abs(a[1] - c) > 400) continue;
+        for (const e of [-1, 1]) ln(W_, 2, [a[0] + e * n[0], a[1] + e * n[1]], [b[0] + e * n[0], b[1] + e * n[1]]);
+        T(g, { ss: 'RKSS', pc: 'RKPC' }[k], a[0] + 12, a[1] + 8, W_, 14);
+        T(g, AP.rw, a[0] + 12, a[1] + 23, W_, 14);
+      }
     } else {
       const k = m ? CY : MG,
         d = f.on === 'ld' ? 0 : 30;
@@ -2779,9 +2890,14 @@ const DR = {
       T(g, '°', 502, 18, CY, 17, 'right');
       T(g, to.d.toFixed(to.d < 20 ? 1 : 0), 474, 40, G, 17, 'right');
       T(g, 'NM', 502, 40, CY, 15, 'right');
+      // 그 지점을 지날 시각(UTC)
+      if (f.gs > 60) T(g, utc(((to.d * 1852) / f.gs) * 1000).slice(0, 5), 502, 62, G, 17, 'right');
     } else if (m < 2) T(g, ['ILS1', 'VOR1'][m], 502, 18, m ? W_ : MG, 17, 'right');
-    if (ter) T(g, 'TERR', 502, 440, CY, 15, 'right');
-    else if (wx) {
+    if (ter) {
+      T(g, 'TERR', 502, 440, CY, 15, 'right');
+      // 화면 안에서 가장 높은 땅(100 ft 단위)
+      if (ndHi > 0) T(g, String(Math.round(ndHi / 100)).padStart(3, '0'), 502, 460, G, 17, 'right');
+    } else if (wx) {
       T(g, 'TILT', 440, 440, W_, 14, 'right');
       const a = ((V('wxtilt') ?? 5) - 5) * 3;
       T(g, V('wxms') === 1 ? 'AUTO' : (a < 0 ? '-' : '+') + Math.abs(a).toFixed(1) + '°', 502, 440, CY, 15, 'right');
@@ -2892,7 +3008,7 @@ const DR = {
     }
     g.restore();
     T(g, S.sel.stdL ? 'STD' : 1008 + V('isbaro') + '', 250, 474, CY, 36, 'center');
-    const mc = f.ias / (661 * Math.sqrt(Math.max(0.2, 1 - f.alt / 46000)));
+    const mc = machOf(f.ias, f.alt);
     if (mc > 0.5) T(g, mc.toFixed(2).slice(1), 20, 474, G, 32);
   },
   clock(g) {
@@ -2947,8 +3063,8 @@ const DR = {
     T(g, S.scratch || '', 16, 490, W_, 27);
   },
 };
-const utc = () => {
-  const d = new Date();
+const utc = (add = 0) => {
+  const d = new Date(Date.now() + add);
   return [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()].map((x) => String(x).padStart(2, '0')).join(':');
 };
 /* 이 자리가 지금 몇 번 장비의 자료를 쓰는가. 전환 스위치를 돌리면 3번으로 바뀐다 */

@@ -286,4 +286,4 @@ const posLL = () => {
   const f = S.fl;
   return f.rt && f.ph === 'enr' ? [f.lat, f.lon] : toLL(f.ap, f.x || 0, f.z || 0);
 };
-mapLoad();
+if (typeof Image !== 'undefined') mapLoad();
