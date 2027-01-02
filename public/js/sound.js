@@ -676,7 +676,7 @@ function ptuWave(sr, long) {
     SND.paHush();
     if (!SND.on || !SND.voice || !A) return 0;
     const v = vox({ who }, text);
-    if (!v) return synth(text, { ko: 1, rate: 1 }) * text.length * 0.17;
+    if (!v) return synth(text, { ko: /[가-힣]/.test(text), rate: 1 }) * text.length * 0.17;
     if (!paOut) {
       // 작은 천장 스피커: 낮은 소리와 아주 높은 소리가 빠진다
       const hi = A.createBiquadFilter(),

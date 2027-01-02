@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { aac, secs } from './aac.mjs';
 import { voiceLines } from './voice-lines.mjs';
+import { odd, shape } from './tone.mjs';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('kokoro-js를 깐 폴더를 적어 주세요');
@@ -28,11 +29,14 @@ const WHO = {
   '출발 관제': ['af_sarah', 1.12],
   '접근 관제': ['bm_fable', 1.12],
   CALL: ['am_puck', 1.1],
-  // 한국어 기내방송
-  '기내방송(객실 승무원)': ['ko:F4', 1],
-  '기내방송(기장)': ['ko:M4', 1],
+  '기내방송(객실 승무원)': ['ko:F2', 0.94],
+  '기내방송(기장)': ['am_michael', 1],
   // 비행기 음성: 높낮이가 가장 고른 목소리를 고르고, 아래 TUNE과 tin()으로 더 또렷하고 기계답게 만든다
   AIR: ['am_onyx', 1.08],
+};
+// 기내방송 말투(tone.mjs의 shape). 사용자가 고른 목소리 높이에 맞추고, 쉼표에서만 살짝 올린다
+const TONE = {
+  '기내방송(객실 승무원)': { hz: 228, wide: 0.85, top: 3.5, mid: 1, end: -2.5, hold: 1.2, gap: 0.32, stop: 0.5 },
 };
 // 빨리 틀어 목소리 높이를 올린다. 사용자 녹음에서 잰 목소리(약 115Hz)에 맞춘 값
 const TUNE = { AIR: 1.17 };
@@ -95,7 +99,7 @@ const lines = voiceLines().map(([who, en]) => {
     say,
     f:
       createHash('sha1')
-        .update(v + sp + say)
+        .update(v + sp + say + (TONE[who] ? JSON.stringify(TONE[who]) : ''))
         .digest('hex')
         .slice(0, 10) + '.aac',
   };
@@ -114,9 +118,37 @@ if (todo.length) {
     if (!d) throw new Error('기내방송을 만들려면 supertonic 폴더를 둘째 인자로 적어 주세요');
     const h = await import(pathToFileURL(d + '/helper.js'));
     const m = await h.loadTextToSpeech(d + '/onnx');
+    const one = async (l, say, steps) => {
+      const r = await m.call(say, 'ko', h.loadVoiceStyle([`${d}/voice_styles/${l.v.slice(3)}.json`]), steps, l.sp);
+      return Float32Array.from(r.wav.slice(0, Math.floor(m.sampleRate * r.duration[0])));
+    };
+    // 말투를 입힐 때는 만들 때마다 억양이 달라지므로, 엉뚱하게 올라간 곳이 없는 것이 나올 때까지 여섯 번까지 만든다
+    const toned = async (l, say) => {
+      let best;
+      for (let n = 0; n < 6 && !(best?.q.bad < 0.25); n++) {
+        const y = shape(await one(l, say, 12), m.sampleRate, say, TONE[l.who]),
+          q = y && odd(y, m.sampleRate, say);
+        if (q && (!best || q.bad < best.q.bad)) best = { y, q };
+        if (!y && n > 1 && !best) break;
+      }
+      if (best) console.log('  억양', JSON.stringify(best.q));
+      return best?.y;
+    };
     st3 = async (l) => {
-      const r = await m.call(l.say, 'ko', h.loadVoiceStyle([`${d}/voice_styles/${l.v.slice(3)}.json`]), 8, l.sp),
-        w = r.wav.slice(0, Math.floor(m.sampleRate * r.duration[0]));
+      let w;
+      if (!TONE[l.who]) w = await one(l, l.say, 8);
+      else if (!(w = await toned(l, l.say))) {
+        // 쉼표에서 쉬지 않고 붙여 읽으면 나눠 만들어 잇는다
+        const o = [];
+        for (const s of l.say.match(/[^,.]+[,.]/g)) {
+          const y = await toned(l, s.trim());
+          if (!y) throw new Error('억양을 재지 못함: ' + s);
+          const on = (q) => Math.abs(q) > 0.012;
+          o.push(...y.slice(Math.max(0, y.findIndex(on) - 900), y.findLastIndex(on) + 1800));
+          o.push(...new Float32Array(Math.round(m.sampleRate * 0.16)));
+        }
+        w = Float32Array.from(o);
+      }
       // 아래에서 두 배로 늘리므로 24kHz로 맞춘다. 천장 스피커 소리라 높은 소리는 필요 없다
       const k = m.sampleRate / 24000,
         x = new Float32Array(Math.floor(w.length / k) - 2);

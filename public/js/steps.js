@@ -542,7 +542,7 @@ const clRow = (s) => Math.min(s.cl.length - 1, Math.max(0, (s.rd || 0) - 1) >> 1
 const baroOK = () => ['baroL', 'baroR'].every((k) => V(k) === 5);
 
 /* 기내방송. 단계의 pa가 가리키면 그 단계가 시작될 때 뒤에서 흘러나오고, 절차는 기다리지 않는다.
-   지어낸 예시 문구다. 문구를 바꾸면 scripts/voices.mjs를 다시 돌린다 */
+   지어낸 예시 문구다. 영어 방송은 셋째 칸에 한국어 뜻을 적는다. 문구를 바꾸면 scripts/voices.mjs를 다시 돌린다 */
 const PAC = '기내방송(객실 승무원)',
   PAF = '기내방송(기장)';
 const PAS = {
@@ -563,7 +563,7 @@ const PAS = {
       '이륙을 위해 등받이와 테이블을 제자리로 해 주시고, 창문 덮개를 열어 주시기 바랍니다.',
     ],
   ],
-  takeoff: [PAF, ['승무원 여러분, 곧 이륙합니다. 자리에 앉아 주십시오.']],
+  takeoff: [PAF, ['Cabin crew, prepare for takeoff.'], ['승무원 여러분, 이륙을 준비해 주십시오.']],
   climb: [
     PAC,
     [

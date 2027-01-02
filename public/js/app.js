@@ -896,7 +896,7 @@
       pa.left = (SND.pa(pa.who, x) || x.length * 0.13) + 0.55;
     }
     // 무전과 호출 자막이 먼저다
-    if (pa.i >= 0 && $('sub').hidden && st.tab === 'proc') sub(pa.who, pa.l[pa.i], '', pa.left * 1000);
+    if (pa.i >= 0 && $('sub').hidden && st.tab === 'proc') sub(pa.who, pa.l[pa.i], pa.ko?.[pa.i] || '', pa.left * 1000);
   }
   /* 0.25초마다: 자막, 저절로 나오는 무전, 다음 단계로 넘기기 */
   let callWas = null,
@@ -1189,7 +1189,12 @@
   };
   const paHTML = (s) =>
     s.pa
-      ? `<h3>이때 나오는 기내방송</h3><ul class="rad"><li><b>${esc(PAS[s.pa][0])}</b>${PAS[s.pa][1].map((x) => `<span>${esc(x)}</span>`).join('')}<small>지어낸 예시 문구이고, 목소리는 AI로 만들었습니다.</small></li></ul>`
+      ? `<h3>이때 나오는 기내방송</h3><ul class="rad"><li><b>${esc(PAS[s.pa][0])}</b>${PAS[s.pa][1]
+          .map((x, i) => {
+            const k = PAS[s.pa][2]?.[i];
+            return k ? `<span lang="en">${esc(x)}</span><small>${esc(k)}</small>` : `<span>${esc(x)}</span>`;
+          })
+          .join('')}<small>지어낸 예시 문구이고, 목소리는 AI로 만들었습니다.</small></li></ul>`
       : '';
   const rlName = (s) => {
     const me = s.radio[s.rd][0] === ME;
@@ -1520,7 +1525,7 @@
       if (s.pa && !s.paGo) {
         s.paGo = 1;
         SND.paHush();
-        pa = { s, who: PAS[s.pa][0], l: PAS[s.pa][1], i: -1, left: 0 };
+        pa = { s, who: PAS[s.pa][0], l: PAS[s.pa][1], ko: PAS[s.pa][2], i: -1, left: 0 };
         for (const x of pa.l) SND.pre(pa.who, x);
       }
     } else if (was) finish();
