@@ -23,6 +23,11 @@ jobs:
         with:
           node-version: 22
       - run: npm run check
+      # 파일 주소에 버전 번호를 붙인다. 안 그러면 브라우저가 저장해 둔 옛 파일을 10분 동안 쓴다
+      - name: 버전 번호 붙이기
+        run: |
+          sed -i -E "s#(<script src=\"(js|vendor|voice)/[^\"?]+)\"#\1?v=${GITHUB_SHA::8}\"#" public/index.html
+          test "$(grep -c '<script src=' public/index.html)" = "$(grep -c '<script src=.*?v=' public/index.html)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
