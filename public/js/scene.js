@@ -3634,11 +3634,12 @@ function buildMover(p, c, grp) {
     A = (q) => (pv.position.z = q[0]);
   } else if (/^stick/.test(id)) {
     // 계단처럼 쌓인 고무 주름 다섯 단과 네모난 검은 받침. 그립은 앞쪽 안으로 기울었다
+    // 고무는 바닥에 붙은 채 위로 갈수록 스틱을 따라 기운다(아래 flex). 그래서 받침이 고무를 뚫지 않는다
     const sd = id === 'stickL' ? 1 : -1;
     // 사진에서 잰 크기. 더 크면 기장석에서 스피커 판과 창틀 앞부분을 가린다
     o.scale.set(0.88, 0.88, 0.74);
     [0, 1, 2, 3, 4].forEach((i) => {
-      const w = 0.134 - i * 0.014;
+      const w = 0.134 - i * 0.0105;
       o.add(tile(w, w, 0.0105, 0.015 - i * 0.001, mBel, 0, i * 0.001, i * 0.0098));
     });
     pv.add(
@@ -3695,14 +3696,50 @@ function buildMover(p, c, grp) {
     pv.add(mesh(new X3.SphereGeometry(0.009, 16, 12).scale(0.8, 0.8, 1.6), mBlk, sd * 0.01, 0.064, 0.15));
     T = () => {
       const v = V(id),
-        ap = id === 'stickL' || V(id) ? 1 : 0,
+        ap = S.stkS === id[5] ? 1 : 0, // 지금 끌고 있는 쪽만 움직인다
         hd = id === 'stickL' ? S.hand : [0, 0];
       return [
         (S.stk[1] * ap || (v === 1 ? -1 : v === 2 ? 1 : hd[1])) * 0.32,
         (S.stk[0] * ap || (v === 3 ? -1 : v === 4 ? 1 : hd[0])) * 0.32,
       ];
     };
-    A = (q) => pv.rotation.set(q[0], q[1], 0);
+    const H = 0.0497; // 고무 윗면 높이. 여기서 받침과 똑같이 기운다
+    let bel, p0, n0;
+    const flex = (rx, ry) => {
+      if (!bel) {
+        bel = o.children.find((m) => m.material === mBel);
+        p0 = bel.geometry.attributes.position.array.slice();
+        n0 = bel.geometry.attributes.normal.array.slice();
+        bel.geometry.computeBoundingSphere();
+        bel.geometry.boundingSphere.radius += 0.03;
+      }
+      const P1 = bel.geometry.attributes.position,
+        N1 = bel.geometry.attributes.normal;
+      for (let i = 0; i < p0.length; i += 3) {
+        const u = Math.min(1, Math.max(0, p0[i + 2] / H)),
+          cx = Math.cos(rx * u),
+          sx = Math.sin(rx * u),
+          cy = Math.cos(ry * u),
+          sy = Math.sin(ry * u);
+        for (const [a, b] of [
+          [p0, P1.array],
+          [n0, N1.array],
+        ]) {
+          const x = a[i],
+            y = a[i + 1],
+            z = a[i + 2],
+            w = z * cy - x * sy;
+          b[i] = x * cy + z * sy;
+          b[i + 1] = y * cx - w * sx;
+          b[i + 2] = y * sx + w * cx;
+        }
+      }
+      P1.needsUpdate = N1.needsUpdate = true;
+    };
+    A = (q) => {
+      pv.rotation.set(q[0], q[1], 0);
+      flex(q[0], q[1]);
+    };
   } else if (/^(rud|toe)[LR]$/.test(id)) {
     // 따로 서 있는 페달 두 장이 반대로 움직인다. 윗부분을 누르면 발끝 브레이크(toe)다
     const who = id[3],

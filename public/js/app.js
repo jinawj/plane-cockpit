@@ -1836,10 +1836,12 @@
   for (const k of ['pointerup', 'keydown']) document.addEventListener(k, () => SND.start(), true);
   /* 카드 안의 스틱 판 */
   let padOn = null;
-  const stickTo = (x, y) => {
+  const stickTo = (x, y, sd = 'L') => {
     const c = (q) => Math.max(-1, Math.min(1, q));
     S.stk = [c(x), c(y)];
+    S.stkS = sd;
     movers.stickL();
+    movers.stickR();
     const i = document.querySelector('#pad i');
     if (i) i.style.transform = `translate(${S.stk[0] * 40}px, ${S.stk[1] * 40}px)`;
     need = true;
@@ -2366,7 +2368,7 @@
       dx = e.clientX - hold.x,
       dy = e.clientY - hold.y;
     hold.mv = 1;
-    if (/^stick/.test(id)) return stickTo(dx / 70, dy / 70);
+    if (/^stick/.test(id)) return stickTo(dx / 70, dy / 70, id[5]);
     if (NEEDPULL.test(id) && !hold.up) {
       if (!hold.told) toast(NEEDMSG[id.slice(0, 3)]);
       hold.told = 1;
@@ -2431,7 +2433,7 @@
       delete LIFT[j + 'y'];
       movers[j]();
     }
-    if (/^stick/.test(h.id)) stickTo(0, 0);
+    if (/^stick/.test(h.id)) stickTo(0, 0, h.id[5]);
     need = true;
     const s = cur();
     if (h.mv && s && s.watch && targets(s).includes(h.id) && acted2(s)) later(() => cur() === s && goAt(s.watch), 650);
@@ -2921,7 +2923,7 @@
     stepPress(dt);
     if (!sim.pause) wipeStep(dt);
     if (!sim.pause && surfStep(dt)) {
-      ['rudL', 'rudR', 'toeL', 'toeR', 'stickL', 'tillerL'].forEach((k) => movers[k]());
+      ['rudL', 'rudR', 'toeL', 'toeR', 'stickL', 'stickR', 'tillerL'].forEach((k) => movers[k]());
       rudUI();
       need = true;
       if (duT > 0.1) {
