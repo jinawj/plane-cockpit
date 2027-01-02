@@ -1,36 +1,53 @@
 /* 시동 절차. do: [조작장치, 목표값] / press: 누르는 버튼 / chk: 눈으로 확인만 하는 단계 */
 'use strict';
-let order = [1, 2];
+let order = [1, 2],
+  late = 0; // 1이면 1번만 켜고 활주하다가 활주로 가까이에서 2번을 켠다
 const PH0 = ['전원 넣기', '조종석 준비', '시동 직전', '엔진 시동', '시동 후'];
 const fill = (p) => {
   S.page = p;
   mcduKey('lsL0');
 };
+const bleedOff = (ph) => ({
+  ph,
+  t: 'APU BLEED',
+  a: 'OFF',
+  do: [['apubl', 0]],
+  v: 1,
+  d: '이제 엔진이 직접 공기를 만듭니다. APU 배기가스가 객실로 들어오는 것도 막습니다.',
+});
+const apuOff = (ph) => ({
+  ph,
+  t: 'APU MASTER SW',
+  a: 'OFF',
+  do: [['apum', 0]],
+  v: 1,
+  d: '엔진 발전기가 전기를 맡으므로 APU를 끕니다. 공기를 쓰고 있었다면 60초 식힌 뒤 멈춥니다.',
+});
+const engStep = (n, first, ph = 3) => ({
+  ph,
+  t: `ENG MASTER ${n}`,
+  a: 'ON',
+  do: [['mst' + n, 1]],
+  watch: ['ewd', 'sd'],
+  need: () => S.eng[n].run,
+  v: 1,
+  d: first
+    ? `${n}번 엔진 마스터를 올리면 나머지는 FADEC(엔진 컴퓨터)이 합니다. 조종사는 아래 순서대로 숫자가 움직이는지 지켜봅니다. 연료가 들어간 뒤 최대 15초 안에 EGT와 N1이 올라야 합니다.`
+    : `첫 엔진이 안정되면 같은 방법으로 ${n}번을 켭니다. 이때 PTU 자체 시험이 이루어집니다.`,
+  live: () => {
+    const L = sim.log[n] || {};
+    return [
+      ['스타터 밸브가 열리고 N2 상승', L.sv],
+      ['N2 16%: 점화(IGN A 표시)', L.ign],
+      ['N2 22%: 연료 공급(FF 상승)', L.fuel],
+      ['EGT와 N1 상승', L.egt],
+      ['N2 50%: 스타터 차단', L.cut],
+      ['N2 약 60%: 아이들 안정', L.idle],
+    ];
+  },
+});
 const mk = () => {
   const [a, b] = order;
-  const engStep = (n, first) => ({
-    ph: 3,
-    t: `ENG MASTER ${n}`,
-    a: 'ON',
-    do: [['mst' + n, 1]],
-    watch: ['ewd', 'sd'],
-    need: () => S.eng[n].run,
-    v: 1,
-    d: first
-      ? `${n}번 엔진 마스터를 올리면 나머지는 FADEC(엔진 컴퓨터)이 합니다. 조종사는 아래 순서대로 숫자가 움직이는지 지켜봅니다. 연료가 들어간 뒤 최대 15초 안에 EGT와 N1이 올라야 합니다.`
-      : `첫 엔진이 안정되면 같은 방법으로 ${n}번을 켭니다. 이때 PTU 자체 시험이 이루어집니다.`,
-    live: () => {
-      const L = sim.log[n] || {};
-      return [
-        ['스타터 밸브가 열리고 N2 상승', L.sv],
-        ['N2 16%: 점화(IGN A 표시)', L.ign],
-        ['N2 22%: 연료 공급(FF 상승)', L.fuel],
-        ['EGT와 N1 상승', L.egt],
-        ['N2 50%: 스타터 차단', L.cut],
-        ['N2 약 60%: 아이들 안정', L.idle],
-      ];
-    },
-  });
   return [
     {
       ph: 0,
@@ -250,23 +267,27 @@ const mk = () => {
       d: '팩 밸브가 닫혀 공기가 스타터로 몰리고, 아래쪽 ECAM에 엔진 화면이 뜹니다. 위쪽 ECAM의 주황 XX가 숫자로 바뀝니다.',
     },
     engStep(a, 1),
-    engStep(b, 0),
+    ...(late ? [] : [engStep(b, 0)]),
     {
       ph: 4,
       t: 'ENG MODE',
       a: 'NORM',
       do: [['mode', 1]],
       v: 1,
-      d: '두 엔진이 안정됐으니 선택기를 되돌립니다. 닫혔던 팩이 다시 열립니다.',
+      d: late
+        ? '1번 엔진이 안정됐으니 선택기를 되돌립니다. 2번은 활주로 가까이에서 켭니다. 그때 쓸 공기가 필요해 APU는 그대로 둡니다.'
+        : '두 엔진이 안정됐으니 선택기를 되돌립니다. 닫혔던 팩이 다시 열립니다.',
     },
-    {
-      ph: 4,
-      t: 'APU BLEED',
-      a: 'OFF',
-      do: [['apubl', 0]],
-      v: 1,
-      d: '이제 엔진이 직접 공기를 만듭니다. APU 배기가스가 객실로 들어오는 것도 막습니다.',
-    },
+    late
+      ? {
+          ph: 4,
+          t: 'YELLOW ELEC PUMP',
+          a: 'ON',
+          do: [['hye', 1]],
+          v: 1,
+          d: '2번 엔진이 멈춰 있어 노랑 유압이 비어 있습니다. 전기 펌프로 채워 두면 PTU가 거의 돌지 않습니다. 켜지 않고 주차 브레이크를 풀면 PTU가 계속 도는 소리가 납니다.',
+        }
+      : bleedOff(4),
     {
       ph: 4,
       t: 'GND SPOILERS',
@@ -308,14 +329,7 @@ const mk = () => {
       v: 1,
       d: '10 ℃ 아래에서 안개, 비, 눈처럼 눈에 보이는 습기가 있으면 켭니다. 날씨가 맑으면 그대로 둡니다.',
     },
-    {
-      ph: 4,
-      t: 'APU MASTER SW',
-      a: 'OFF',
-      do: [['apum', 0]],
-      v: 1,
-      d: '엔진 발전기가 전기를 맡으므로 APU를 끕니다. 공기를 쓰고 있었다면 60초 식힌 뒤 멈춥니다.',
-    },
+    ...(late ? [] : [apuOff(4)]),
     {
       ph: 4,
       t: 'RUDDER CHECK',
@@ -561,6 +575,7 @@ const mkTaxi = () => [
     v: 1,
     d: '굴러가는 동안 사이드스틱을 잡고 네 방향으로 끝까지 밀어 봅니다. 아래쪽 ECAM의 F/CTL 화면에서 조종면이 같이 움직이는지 봅니다.',
   },
+  ...(late ? mkLate() : []),
   {
     ph: 1,
     t: 'ND, 창밖',
@@ -605,6 +620,46 @@ const mkTaxi = () => [
     v: 1,
     d: '이륙 추력을 넣었다고 가정하고 설정이 맞는지 비행기에게 물어보는 버튼입니다. 플랩을 빠뜨렸거나 스피드 브레이크가 펴져 있으면 경고가 울립니다. 이상이 없으면 위쪽 ECAM 목록이 모두 초록이 됩니다.',
   },
+];
+
+/* 엔진 하나로 활주하다가 활주로 가까이에서 2번을 켜는 단계. 순서는 쉽게 줄였고 항공사마다 다르다 */
+const mkLate = () => [
+  {
+    ph: 1,
+    t: 'ND, 창밖',
+    a: '활주로 가까이까지',
+    out: 1,
+    need: () => S.fl.did === 'taxi' || (S.fl.run === 'taxi' && ROUTE.taxi.p.length - S.fl.d < 700),
+    fly: 1,
+    nx: 1,
+    d: '엔진 하나만으로 굴러갑니다. 연료를 아끼려고 이렇게 하는 항공사가 있습니다. 이륙 전에 2번 엔진을 켜고 데울 시간이 있어야 하므로 활주로에 닿기 전에 시동을 겁니다. 오래 걸리면 빨리 감기를 누르세요.',
+  },
+  {
+    ph: 1,
+    t: 'YELLOW ELEC PUMP',
+    a: 'OFF',
+    ...put({ hye: 0 }),
+    d: '곧 2번 엔진이 노랑 유압을 맡으므로 전기 펌프를 끕니다. 노랑 압력이 떨어지면 초록 유압이 PTU로 노랑을 돕습니다. 승객이 활주로 앞에서 듣는 ‘위이잉, 웅 웅 웅’이 이 소리입니다.',
+  },
+  {
+    ph: 1,
+    t: 'ENG MODE',
+    a: 'IGN/START',
+    ...put({ mode: 2 }),
+    v: 1,
+    d: '주기장에서 1번을 켤 때와 같습니다. APU 공기로 2번 엔진을 돌릴 준비를 합니다.',
+  },
+  engStep(2, 0, 1),
+  {
+    ph: 1,
+    t: 'ENG MODE',
+    a: 'NORM',
+    ...put({ mode: 1 }),
+    v: 1,
+    d: '두 엔진이 모두 안정됐습니다. 초록과 노랑 유압을 저마다의 엔진이 맡아 PTU가 멎습니다.',
+  },
+  bleedOff(1),
+  apuOff(1),
 ];
 
 const mkTO = () => [
@@ -1407,7 +1462,11 @@ const PROCS = {
     mk,
     pre: 'cold',
     h: '시동이 끝났습니다',
-    e: '두 엔진이 아이들로 돌고, 전기와 유압과 공기를 엔진이 직접 만들고 있습니다. 이제 지상 활주로 이어 가 보세요.',
+    get e() {
+      return late
+        ? '1번 엔진만 돌고 있습니다. 2번은 활주하다가 활주로 가까이에서 켭니다. 이제 지상 활주로 이어 가 보세요.'
+        : '두 엔진이 아이들로 돌고, 전기와 유압과 공기를 엔진이 직접 만들고 있습니다. 이제 지상 활주로 이어 가 보세요.';
+    },
     nx: 'taxi',
   },
   taxi: {
@@ -1486,10 +1545,17 @@ const PROCS = {
 /* 누가 하는 일인가. 자료에서 확인한 단계만 붙이고 나머지는 비운다(SOURCES.md). 항공사마다 다를 수 있다
    C 기장, F 부기장, PF 조종 담당, PM 감시 담당, B 둘 다. 무전과 주파수 맞추기는 모두 PM */
 const WHO = {
-  start: { 'BAT 1 + 2': 'F', 'EXT PWR': 'F', 'APU FIRE TEST': 'F', 'ADIRS 1, 2, 3': 'F', 'APU MASTER SW': 'F', 'APU START': 'F' },
+  start: {
+    'BAT 1 + 2': 'F',
+    'EXT PWR': 'F',
+    'APU FIRE TEST': 'F',
+    'ADIRS 1, 2, 3': 'F',
+    'APU MASTER SW': 'F',
+    'APU START': 'F',
+  },
   taxi: { 'FLIGHT CONTROLS': 'B' },
   to: { ROTATE: 'PF', 'LDG GEAR': 'PM', FLAPS: 'PM' },
-  ld: { FLAPS: 'PM', 'LDG GEAR': 'PM', 'AP': 'PF', FLARE: 'PF', 'THR LEVERS': 'PF', BRAKES: 'PF' },
+  ld: { FLAPS: 'PM', 'LDG GEAR': 'PM', AP: 'PF', FLARE: 'PF', 'THR LEVERS': 'PF', BRAKES: 'PF' },
   off: { 'ADIRS 1, 2, 3': 'C', 'EMER EXIT LT, NO SMOKING': 'F', 'BAT 1 + 2': 'F' },
   fire: { ECAM: 'PM', MAYDAY: 'PM' },
 };

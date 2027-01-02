@@ -45,7 +45,7 @@
   const keepRun = () => {
     mem.run =
       st.step > 0 && st.step < STEPS.length
-        ? { S, proc, full: st.full, step: st.step, order, log: sim.log, tested: S.tested }
+        ? { S, proc, full: st.full, step: st.step, order, late, log: sim.log, tested: S.tested }
         : null;
     keep();
   };
@@ -972,6 +972,13 @@
       };
     if (pre === 'ready') {
       Object.assign(v, ready);
+      if (late) {
+        // 1번 엔진만 돌고, APU와 노랑 전기 펌프가 켜져 있다
+        Object.assign(v, { mst2: 0, hye: 1, apum: 1, apubl: 1 });
+        Object.assign(S.eng[2], { n1: 0, n2: 0, egt: 90, ff: 0, fuel: 0, run: 0 });
+        sim.log[2] = {};
+        S.apu = { n: 100, egt: 380, on: 0, avail: 1, t: 0, cool: 0 };
+      }
       flSet('taxi', '', { ap: 'ss', ...onPath('push') });
     } else if (pre === 'hold') {
       Object.assign(v, ready, { abmax: 1, nose: 1, rwyt: 1, wxsys: 0, pws: 1 });
@@ -1020,10 +1027,12 @@
       const d = S;
       S = { ...d, ...from.S, v: { ...d.v, ...from.S.v } };
       order = from.order || order;
+      late = from.late || 0;
       sim.log = from.log || {};
       setProc(from.proc);
       lastATC = S.fl.atc || '';
     } else {
+      if (k !== 'taxi') late = 0;
       setProc(k);
       prep(PROCS[k].pre);
     }
@@ -1234,7 +1243,9 @@
             return `<button class="chip ${k ? 'ok' : ''}" data-tgt="${id}">${esc(C[id].n)}</button>`;
           }).join('')}</div>`;
         if (proc === 'start' && s.ph === 3)
-          h += `<div class="row" role="group" aria-label="시동 순서"><button class="chip" data-ord="1" aria-pressed="${order[0] === 1}">1번 먼저(2025년 개정)</button><button class="chip" data-ord="2" aria-pressed="${order[0] === 2}">2번 먼저(예전 절차)</button></div>`;
+          h += `<div class="row" role="group" aria-label="시동 순서"><button class="chip" data-ord="1" aria-pressed="${order[0] === 1 && !late}">1번 먼저(2025년 개정)</button><button class="chip" data-ord="2" aria-pressed="${order[0] === 2}">2번 먼저(예전 절차)</button><button class="chip" data-ord="3" aria-pressed="${!!late}">1번만 켜고 활주(2번은 활주로 가까이에서)</button></div>`;
+        if (proc === 'taxi' && !st.step && !st.full)
+          h += `<div class="row" role="group" aria-label="활주할 때 켜 둘 엔진"><button class="chip" data-late="0" aria-pressed="${!late}">엔진 둘 다 켜고 활주</button><button class="chip" data-late="1" aria-pressed="${!!late}">1번만 켜고 활주(활주로 가까이에서 PTU 소리)</button></div>`;
         if (s.live && !s.f && !S.fl.ph && !s.rud && !/^MCDU|FLIGHT CONTROLS/.test(s.t))
           h += `<div class="row" role="group" aria-label="시간 배속">${[1, 4, 10].map((k) => `<button class="chip" data-spd="${k}" aria-pressed="${sim.speed === k}">시간 ${k}배</button>`).join('')}<button class="chip" data-watch="1">ECAM 보기</button></div>`;
         const rl = s.radio && s.out && !s.fly && s.rd < s.radio.length;
@@ -1438,6 +1449,7 @@
     paintDU(1);
   }
   function hot() {
+    late = 0;
     prep('ready');
     S.fl.on = 0;
     repaint(true);
@@ -1544,12 +1556,16 @@
       sim.speed = +D.spd;
       render();
     } else if (D.watch) goAt(['ewd', 'sd'], 1);
-    else if (D.ord) {
+    else if (D.late) {
+      late = +D.late;
+      startProc('taxi');
+    } else if (D.ord) {
       if ([1, 2].some((n) => S.eng[n].n2 > 1 || V('mst' + n)))
         return toast(
           '이미 시동을 시작했습니다. 순서를 바꾸려면 마스터를 끄고 엔진이 멈출 때까지 기다리거나 처음부터 하세요.',
         );
-      order = D.ord === '1' ? [1, 2] : [2, 1];
+      order = D.ord === '2' ? [2, 1] : [1, 2];
+      late = D.ord === '3' ? 1 : 0;
       const sn = STEPS.map((q) => q.seen);
       STEPS = mk();
       STEPS.forEach((q, i) => (q.seen = sn[i]));

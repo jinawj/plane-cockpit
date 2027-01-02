@@ -1,6 +1,164 @@
 /* 소리: 음성 말고는 녹음 파일 없이 웹 오디오로 흉내 낸다. 브라우저 규칙 때문에 화면을 한 번 건드린 뒤부터 난다 */
 'use strict';
 const SND = { on: true, vol: 0.6, voice: true, ctx: null };
+/* PTU 소리의 파형. 사용자가 준 객실 녹음에서 잰 값(띠마다의 크기, 미끄러지는 길, 떨림)으로 계산한다. 음원을 넣은 것이 아니다.
+   맞물린 이들이 서로 부딪히는 떨림과, 이가 지날 때마다 세기가 다른 마찰음이 '갈리는' 결을 만든다 */
+const PTUW = {
+  L: 3.3, // 처음 긴 소리의 길이(초)
+  D: 0.377, // 그 뒤 '웅'의 평균 간격(초)
+  P: 0.14, // '웅' 조각의 시작부터 가장 큰 곳까지(초)
+  F: 285, // 첫 띠의 가운데 높이(Hz). 띠마다 1/6 옥타브씩 올라간다
+  // 띠마다의 크기(1000분의 1): 처음 미끄러지는 소리, 이어지는 '우웅', '웅'
+  G: [
+    [
+      0.318, 206, 129, 187, 306, 118, 0.0471, 30.4, 12, 192, 320, 295, 0.13, 2.84, 23, 155, 39.7, 168, 108, 103, 85.1,
+      110, 0.456, 59.9, 0.0361,
+    ],
+    [
+      0.212, 4.76, 174, 124, 260, 311, 313, 280, 302, 306, 145, 123, 76.4, 28.5, 3.33, 5.09, 0.546, 0.935, 24.2, 10.9,
+      0.959, 2.42, 0.118, 0.0299, 1.34,
+    ],
+    [
+      2.52, 277, 333, 78, 10.3, 319, 382, 480, 393, 584, 416, 301, 160, 124, 157, 88.1, 0.312, 0.545, 13, 2.44, 0.433,
+      0.426, 0.0623, 0.014, 0.0189,
+    ],
+  ],
+};
+function ptuWave(sr, long) {
+  const { L: LEN, P, F, G } = PTUW,
+    TAU = Math.PI * 2,
+    R = Math.random;
+  // 꺾은선 [초, 값]
+  const line = (p) => {
+    let i = 1;
+    return (t) => {
+      while (i < p.length - 1 && t > p[i][0]) i++;
+      const [a, x] = p[i - 1],
+        [b, y] = p[i];
+      return x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a)));
+    };
+  };
+  // 천천히 헤매는 값(-1~1, 초당 f번쯤 방향이 바뀐다)
+  const wander = (f) => {
+    let a = 0,
+      b = R() * 2 - 1,
+      p = R();
+    return () => {
+      if ((p += f / sr) >= 1) ((p -= 1), (a = b), (b = R() * 2 - 1));
+      return a + (b - a) * p * p * (3 - 2 * p);
+    };
+  };
+  const M = Math.round((long ? LEN : 0.4) * sr),
+    y = new Float32Array(M),
+    x = new Float32Array(M),
+    r = 1 + (R() - 0.5) * 0.06,
+    // 축의 빠르기(초당 바퀴 수). 긴 소리는 95에서 35로 떨어진다
+    W = line(
+      long
+        ? [
+            [0, 84],
+            [0.1, 94],
+            [0.16, 95.5],
+            [0.24, 94],
+            [0.32, 89],
+            [0.4, 81],
+            [0.48, 72],
+            [0.56, 66.5],
+            [0.64, 64],
+            [0.72, 55],
+            [0.8, 49.5],
+            [0.88, 44.5],
+            [0.96, 40],
+            [1.04, 34.8],
+          ]
+        : [
+            [0, 30],
+            [P - 0.05, 35.4],
+            [0.25, 34.8],
+            [0.4, 31],
+          ],
+    ),
+    E = line(
+      long
+        ? [
+            [0, 0],
+            [0.08, 0.5],
+            [0.16, 1],
+            [1, 0.9],
+            [1.3, 0.85],
+            [2.2, 0.7],
+            [LEN - 0.25, 1],
+            [LEN - 0.08, 0.5],
+            [LEN, 0],
+          ]
+        : [
+            [0, 0],
+            [P - 0.1, 0.16],
+            [P - 0.06, 0.42],
+            [P - 0.02, 0.95],
+            [P, 1],
+            [P + 0.04, 0.8],
+            [P + 0.08, 0.58],
+            [P + 0.12, 0.33],
+            [P + 0.16, 0.16],
+            [P + 0.2, 0.06],
+            [0.4, 0],
+          ],
+    ),
+    // [축 한 바퀴에 몇 번, 처음 세기, 나중 세기]: 9개와 11개가 맞물려 서로 부딪히며 떤다
+    H = [
+      [9, 1, 1],
+      [11, 0.9, 0.3],
+      [13, 0.3, 0.45],
+      [15.7, 0.2, 0.35],
+      [18, 0.35, 0.3],
+      [20.7, 0.2, 0.5],
+      [22, 0.4, 0.2],
+      [33, 0.3, 0.2],
+    ].map(([h, a, b]) => ({ h, a, b, p: R() * TAU, w: wander(50), v: wander(25 + R() * 70) })),
+    slow = wander(20),
+    gust = wander(24);
+  let tooth = 0,
+    hit = 1;
+  for (let i = 0; i < M; i++) {
+    const t = i / sr,
+      k = long ? Math.min(1, Math.max(0, (t - 0.6) / 0.35)) : 1,
+      w = W(t) * r * (1 + (0.02 + 0.045 * k) * slow());
+    let s = 0;
+    for (const o of H) {
+      o.p += ((TAU * o.h * w) / sr) * (1 + 0.03 * o.w());
+      s += (o.a + (o.b - o.a) * k) * (1 + 0.85 * o.v()) * Math.sin(o.p);
+    }
+    // 이가 하나 지날 때마다 세기가 다른 마찰음이 터진다
+    tooth += (9 * w) / sr;
+    if (tooth >= 1) ((tooth -= 1), (hit = 0.2 + R() * 1.6));
+    x[i] =
+      (Math.tanh(1.5 * s) * 0.5 + (R() * 2 - 1) * hit * Math.exp(-2 * tooth) * (0.35 + 0.75 * k)) * (1 + 0.45 * gust());
+  }
+  // 1/6 옥타브 띠로 나눠 녹음에서 잰 크기로 다시 더한다(띠마다 두 번 걸러 옆 띠로 새지 않게 한다)
+  G[0].forEach((_, n) => {
+    const f = (TAU * F * 2 ** (n / 6)) / sr,
+      a = Math.sin(f) / 2 / 5,
+      c = -2 * Math.cos(f),
+      g0 = (long ? G[0] : G[2])[n],
+      g1 = (long ? G[1] : G[2])[n],
+      z = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < M; i++) {
+      const u = (a * (x[i] - z[1]) - c * z[2] - (1 - a) * z[3]) / (1 + a),
+        v = (a * (u - z[3]) - c * z[4] - (1 - a) * z[5]) / (1 + a);
+      z[1] = z[0];
+      z[0] = x[i];
+      z[3] = z[2];
+      z[2] = u;
+      z[5] = z[4];
+      z[4] = v;
+      const k = Math.min(1, Math.max(0, (i / sr - 0.6) / 0.35));
+      y[i] += v * (g0 + (g1 - g0) * k);
+    }
+  });
+  for (let i = 0; i < M; i++) y[i] *= E(i / sr) / 1000;
+  return y;
+}
 {
   let A,
     out,
@@ -229,67 +387,36 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
     L.flapM = osc('sawtooth', 120, L.flapF);
     L.flapW = osc('triangle', 300, L.flapF);
     L.flapN = noise('bandpass', 700, 0.8, L.flapF);
-    // PTU: 겹친 음과 잡음(ptE가 크기를 끊는다) → 벽을 지난 먹먹함(ptF) → 켜고 끄기(ptG)
-    L.ptE = A.createGain();
+    // PTU: 계산해 둔 조각 → 벽을 지난 먹먹함(ptF) → 켜고 끄기(ptG)
     L.ptF = A.createBiquadFilter();
     L.ptG = A.createGain();
-    L.ptE.gain.value = L.ptG.gain.value = 0;
+    L.ptG.gain.value = 0;
     L.ptF.type = 'lowpass';
-    L.ptE.connect(L.ptF).connect(L.ptG).connect(out);
-    for (const [f, v] of [
-      [313, 0.4],
-      [453, 0.13],
-      [522, 0.13],
-      [656, 0.12],
-      [719, 0.2],
-      [845, 0.08],
-      [1086, 0.05],
-    ])
-      osc('sine', f, L.ptE).g.gain.value = v;
-    noise('bandpass', 470, 1.2, L.ptE).g.gain.value = 2.1;
+    L.ptF.connect(L.ptG).connect(out);
+    ptuBuild();
     L.trim = osc('triangle', 210);
   }
-  /* PTU 소리. 높이, 길이, 간격은 사용자가 준 객실 녹음에서 쟀다(음원을 넣은 것이 아니라 잰 값으로 만든 소리).
-     처음: 1060Hz에서 310Hz로 1초 동안 미끄러지는 '위이이잉', 이어서 2초쯤 '우웅' */
-  const PTL = 3.25, // 처음 긴 소리의 길이(초)
-    PTD = 0.377; // 그 뒤 '웅'이 되풀이되는 간격(초)
-  const ptuLong = (t0) => {
-    [
-      [0.34, [1060, 0], [990, 0.16], [720, 0.45], [540, 0.62], [400, 0.75], [313, 0.95]],
-      [0.26, [860, 0], [780, 0.16], [590, 0.48], [450, 0.65], [313, 0.95]],
-      [0.05, [2120, 0], [1980, 0.16], [1440, 0.45], [1080, 0.62], [800, 0.75], [626, 0.95]],
-    ].forEach(([v, ...path]) => {
-      const o = A.createOscillator(),
-        g = A.createGain();
-      path.forEach(([f, t], i) =>
-        i ? o.frequency.linearRampToValueAtTime(f, t0 + t) : o.frequency.setValueAtTime(f, t0),
-      );
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(v, t0 + 0.1);
-      g.gain.setValueAtTime(v, t0 + 0.5);
-      g.gain.linearRampToValueAtTime(0, t0 + 1);
-      o.connect(g).connect(L.ptF);
-      o.start(t0);
-      o.stop(t0 + 1.05);
-    });
-    const e = L.ptE.gain;
-    e.setValueAtTime(0, t0);
-    e.linearRampToValueAtTime(0.15, t0 + 0.3);
-    e.linearRampToValueAtTime(0.46, t0 + 1);
-    e.linearRampToValueAtTime(0.36, t0 + 2.2);
-    e.linearRampToValueAtTime(0.46, t0 + PTL - 0.35);
-    e.linearRampToValueAtTime(0.2, t0 + PTL);
+  // 조각을 한 번에 하나씩 만든다(한꺼번에 만들면 화면이 잠깐 멈춘다). 0번은 처음 긴 소리, 나머지는 '웅'
+  const PTB = [],
+    PTR = 24000;
+  const ptuBuild = () => {
+    const w = ptuWave(PTR, !PTB.length),
+      b = A.createBuffer(1, w.length, PTR);
+    b.getChannelData(0).set(w);
+    PTB.push(b);
+    if (PTB.length < 7) setTimeout(ptuBuild, 120);
   };
-  // '웅' 한 번: 0.1초 만에 커졌다가 0.2초쯤에 걸쳐 잦아든다
-  const ptuBark = (t0, v) =>
-    [
-      [0.1, 1],
-      [0.15, 0.8],
-      [0.2, 0.5],
-      [0.25, 0.2],
-      [0.3, 0.08],
-      [PTD, 0.04],
-    ].forEach(([t, k]) => L.ptE.gain.linearRampToValueAtTime(k * v, t0 + t));
+  let ptS = []; // 걸어 둔 조각. 멎을 때 함께 끊는다
+  const ptuPlay = (b, t, v) => {
+    const s = A.createBufferSource(),
+      g = A.createGain();
+    s.buffer = b;
+    g.gain.value = v;
+    s.connect(g).connect(L.ptF);
+    s.start(t);
+    s.onended = () => (ptS = ptS.filter((q) => q !== s));
+    ptS.push(s);
+  };
   const set = (p, v, tc = 0.12) => p.setTargetAtTime(v, now(), tc);
   let pw,
     gr0 = null,
@@ -406,29 +533,23 @@ const SND = { on: true, vol: 0.6, voice: true, ctx: null };
      언제 도는지는 sim.js의 Q.ptu가 정한다. 오래 돌 때는 열두 번쯤 짖고 잠깐 쉰다(쉬는 길이는 어림).
      조종석은 실제로 객실보다 훨씬 작게 들린다고 하지만, 알아듣도록 조금 키웠다 */
   function ptuRun(t) {
-    if (!Q.ptu()) {
-      if (ptI >= 0) (set(L.ptG.gain, 0, 0.07), L.ptE.gain.cancelScheduledValues(t + 0.4));
+    if (!Q.ptu() || PTB.length < 7) {
+      if (ptI >= 0) (set(L.ptG.gain, 0, 0.07), ptS.forEach((s) => s.stop(t + 0.4)));
       return void (ptI = -1);
     }
     if (ptI < 0) {
       ptI = 0;
-      ptN = t + 0.05;
-      L.ptE.gain.cancelScheduledValues(t);
-      ptuLong(ptN);
-      ptN += PTL;
+      ptuPlay(PTB[0], t + 0.05, 1);
+      ptN = t + 0.05 + PTUW.L + 0.12;
     }
-    set(L.ptG.gain, SND.ext ? 0.5 : 0.3, 0.02);
-    set(L.ptF.frequency, SND.ext ? 3500 : 1500);
-    // tick은 0.25초마다 온다. 간격이 흔들리지 않게 조금 먼저 건다
+    set(L.ptG.gain, SND.ext ? 1.3 : 0.85, 0.02);
+    set(L.ptF.frequency, SND.ext ? 9000 : 4500);
+    // tick은 0.25초마다 온다. 간격이 흔들리지 않게 조금 먼저 건다. 간격은 녹음처럼 0.34~0.41초로 조금씩 다르다
     while (ptN < t + 0.6) {
       if (ptN < t) ptN = t + 0.02;
-      L.ptE.gain.setValueAtTime(ptI ? 0.04 : 0.2, ptN);
-      ptuBark(ptN, 0.92 + Math.random() * 0.16);
-      ptN += PTD;
-      if (++ptI % 12 === 0) {
-        L.ptE.gain.linearRampToValueAtTime(0, ptN + 0.05);
-        ptN += 1.5 + Math.random() * 2.5;
-      }
+      ptuPlay(PTB[1 + Math.floor(Math.random() * 6)], ptN, 0.88 + Math.random() * 0.24);
+      ptN += PTUW.D + (Math.random() - 0.5) * 0.07;
+      if (++ptI % 12 === 0) ptN += 1.5 + Math.random() * 2.5;
     }
   }
   /* 기어 잠금 소리. end: 다 움직여 잠기는 쿵(왼쪽, 오른쪽, 앞이 조금씩 어긋난다) */
