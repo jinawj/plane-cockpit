@@ -1,5 +1,8 @@
 /* 무전 음성 파일 만들기. 문구를 바꿨을 때만 다시 돌린다.
    빈 폴더에서 `npm i kokoro-js`를 한 뒤: node scripts/voices.mjs <그 폴더>
+   기내방송(한국어)은 Supertonic 3로 만든다. 모델의 onnx, voice_styles와 공식 예제 helper.js를 한 폴더에 두고
+   그 폴더를 둘째 인자로 준다: node scripts/voices.mjs <kokoro 폴더> <supertonic 폴더>. 모델은 저장소에 넣지 않는다
+   개발 서버가 5173이 아니면 환경 변수 DEV에 주소를 적는다
    크롬(환경 변수 CHROME)으로 AAC로 줄여 public/voice에 넣고 목록 list.js를 만든다. 이미 있는 문구는 건너뛴다 */
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +28,9 @@ const WHO = {
   '출발 관제': ['af_sarah', 1.12],
   '접근 관제': ['bm_fable', 1.12],
   CALL: ['am_puck', 1.1],
+  // 한국어 기내방송
+  '기내방송(객실 승무원)': ['ko:F4', 1],
+  '기내방송(기장)': ['ko:M4', 1],
   // 비행기 음성: 높낮이가 가장 고른 목소리를 고르고, 아래 TUNE과 tin()으로 더 또렷하고 기계답게 만든다
   AIR: ['am_onyx', 1.08],
 };
@@ -73,6 +79,10 @@ const speak = (t) =>
     .replace(/^V 1$/, 'V one!')
     .replace(/decel/, 'dee-sell')
     .replace(/^Retard$/, 'Ree-tard.')
+    .replace(/\bT CAS\b/g, 'Tee-cass')
+    .replace(/\bADIRS\b/g, 'Ay-deers')
+    .replace(/\bECAM\b/g, 'Ee-cam')
+    .replace(/\bBULTI\b/g, 'Bool-tee')
     .replace(/([a-z])$/, '$1.');
 const lines = voiceLines().map(([who, en]) => {
   const [v, sp] = WHO[who],
@@ -92,14 +102,42 @@ const lines = voiceLines().map(([who, en]) => {
 });
 const todo = lines.filter((l) => !existsSync(new URL(l.f, OUT)));
 if (todo.length) {
-  const req = createRequire(pathToFileURL(dir + '/package.json'));
-  const { KokoroTTS } = await import(pathToFileURL(req.resolve('kokoro-js')));
-  const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' });
+  const ko = (l) => l.v.startsWith('ko:');
+  let tts, st3;
+  if (todo.some((l) => !ko(l))) {
+    const req = createRequire(pathToFileURL(dir + '/package.json'));
+    const { KokoroTTS } = await import(pathToFileURL(req.resolve('kokoro-js')));
+    tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' });
+  }
+  if (todo.some(ko)) {
+    const d = process.argv[3];
+    if (!d) throw new Error('기내방송을 만들려면 supertonic 폴더를 둘째 인자로 적어 주세요');
+    const h = await import(pathToFileURL(d + '/helper.js'));
+    const m = await h.loadTextToSpeech(d + '/onnx');
+    st3 = async (l) => {
+      const r = await m.call(l.say, 'ko', h.loadVoiceStyle([`${d}/voice_styles/${l.v.slice(3)}.json`]), 8, l.sp),
+        w = r.wav.slice(0, Math.floor(m.sampleRate * r.duration[0]));
+      // 아래에서 두 배로 늘리므로 24kHz로 맞춘다. 천장 스피커 소리라 높은 소리는 필요 없다
+      const k = m.sampleRate / 24000,
+        x = new Float32Array(Math.floor(w.length / k) - 2);
+      for (let j = 0; j < x.length; j++) {
+        // 그 칸에 드는 값을 고르게 섞어 꺾임 잡음을 막는다
+        let a = 0;
+        for (let q = 0; q < 4; q++) {
+          const t = (j + q / 4) * k,
+            i = Math.floor(t);
+          a += w[i] + (w[i + 1] - w[i]) * (t - i);
+        }
+        x[j] = a / 4;
+      }
+      return { audio: x, sampling_rate: 24000 };
+    };
+  }
   const b = await chromium.launch({ executablePath: process.env.CHROME });
   const p = await b.newPage();
-  await p.goto('http://localhost:5173/favicon.ico').catch(() => {});
+  await p.goto((process.env.DEV || 'http://localhost:5173') + '/favicon.ico').catch(() => {});
   for (const [i, l] of todo.entries()) {
-    const a = await tts.generate(l.say, { voice: l.v, speed: l.sp });
+    const a = ko(l) ? await st3(l) : await tts.generate(l.say, { voice: l.v, speed: l.sp });
     let x = a.audio,
       s = 0,
       e = x.length - 1;

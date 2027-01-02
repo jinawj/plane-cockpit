@@ -431,6 +431,7 @@ function ptuWave(sr, long) {
   /* 화면과 같은 상태값(S)을 보고 계속 나는 소리의 크기와 높이를 맞춘다 */
   function tick() {
     if (!A || A.state !== 'running') return;
+    duck();
     const f = S.fl,
       ac = Q.ac();
     if (pw !== undefined && Q.pwr() !== pw) snd('relay');
@@ -602,7 +603,7 @@ function ptuWave(sr, long) {
   SND.set = (on, vol = SND.vol) => {
     SND.on = on;
     SND.vol = vol;
-    if (!on) hush();
+    if (!on) (hush(), SND.paHush());
     if (!on && window.speechSynthesis) speechSynthesis.cancel();
     if (on) start();
     if (A) {
@@ -638,12 +639,57 @@ function ptuWave(sr, long) {
         /* 이미 끝난 소리 */
       }
     talk = null;
+    duck();
+  };
+  /* 기내방송: 무전과 따로 흐르고, 조종실에서는 작게 들린다. 누가 말하는 동안에는 더 줄인다 */
+  let paOut = null,
+    paNow = null;
+  const duck = () => {
+    if (paOut) paOut.gain.setTargetAtTime(talk && (!talk.end || talk.end > now()) ? 0.14 : 0.5, now(), 0.08);
+  };
+  SND.paHush = () => {
+    try {
+      paNow?.q?.stop();
+    } catch (e) {
+      /* 이미 끝난 소리 */
+    }
+    paNow = null;
+  };
+  SND.pa = (who, text) => {
+    SND.paHush();
+    if (!SND.on || !SND.voice || !A) return 0;
+    const v = vox({ who }, text);
+    if (!v) return synth(text, { ko: 1, rate: 1 }) * text.length * 0.17;
+    if (!paOut) {
+      // 작은 천장 스피커: 낮은 소리와 아주 높은 소리가 빠진다
+      const hi = A.createBiquadFilter(),
+        lo = A.createBiquadFilter(),
+        g = A.createGain();
+      hi.type = 'highpass';
+      hi.frequency.value = 260;
+      lo.type = 'lowpass';
+      lo.frequency.value = 4800;
+      g.gain.value = 0.5;
+      hi.connect(lo).connect(g).connect(out);
+      paOut = { in: hi, gain: g.gain };
+    }
+    const me = (paNow = {});
+    clip(v[0]).then((b) => {
+      if (paNow !== me || !b) return;
+      me.q = A.createBufferSource();
+      me.q.buffer = b;
+      me.q.connect(paOut.in);
+      duck();
+      me.q.start();
+    });
+    return v[1];
   };
   function play(buf, radio) {
     const t = now() + 0.02,
       q = A.createBufferSource();
     q.buffer = buf;
-    talk = { src: [q] };
+    talk = { src: [q], end: t + buf.duration + 0.3 };
+    duck();
     const g = A.createGain();
     g.connect(out);
     // 스피커 음량 노브와 VHF1 수신 버튼을 그대로 따른다
@@ -706,6 +752,7 @@ function ptuWave(sr, long) {
   // 처음으로 돌아갈 때: 하던 말을 끊는다
   SND.hush = () => {
     hush();
+    SND.paHush();
     window.speechSynthesis && speechSynthesis.cancel();
   };
   SND.pre = (who, text) => {
@@ -730,11 +777,11 @@ function ptuWave(sr, long) {
     const sp = window.speechSynthesis;
     if (!SND.on || !SND.voice || !sp || !A) return 0;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
+    u.lang = o.ko ? 'ko-KR' : 'en-US';
     u.rate = o.rate || 1.05;
     u.pitch = o.pitch || 1;
     u.volume = Math.min(1, SND.vol * 1.4);
-    const en = sp.getVoices().filter((v) => /^en/i.test(v.lang)),
+    const en = sp.getVoices().filter((v) => (o.ko ? /^ko/i : /^en/i).test(v.lang)),
       good = en.filter((v) => /natural|neural|premium|enhanced|google/i.test(v.name)),
       vs = good.length ? good : en; // 자연스러운 목소리가 있으면 그것만 쓴다
     if (vs.length) u.voice = vs[(o.v || 0) % vs.length];

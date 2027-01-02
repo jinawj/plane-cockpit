@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { serve } from '../scripts/serve.mjs';
 import { voiceLines } from '../scripts/voice-lines.mjs';
-const server = await serve(5199, '127.0.0.1');
+const PORT = +process.env.PORT || 5199; // 다른 세션이 시험 중이면 PORT로 다른 번호를 준다
+const server = await serve(PORT, '127.0.0.1');
 const shots = fileURLToPath(new URL('./shots/', import.meta.url));
 mkdirSync(shots, { recursive: true });
 const gpu =
@@ -36,7 +37,7 @@ const open = async () => {
       return f.call(this, t, ...a);
     };
   });
-  await page.goto('http://127.0.0.1:5199/', { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction('window.__t', null, { timeout: 90000 });
   return page;
 };
@@ -111,7 +112,7 @@ const jobs = [
   },
   async (p) => (await run(p, 'taxi', 'day'), await run(p, 'fire', 'night')),
   async (p) => (await run(p, 'to', 'dusk'), await run(p, 'afire', 'day')),
-  async (p) => (await run(p, 'ld', 'day'), await run(p, 'park', 'dusk'), await run(p, 'off', 'night')),
+  async (p) => await run(p, 'ld', 'day'),
   async (p) => {
     await p.evaluate('__t.hot()');
     const v = (id) => p.evaluate(`V('${id}')`);
@@ -334,24 +335,38 @@ const jobs = [
     const tk = await ev('S.fl.tk');
     ok('견인차가 다가와 붙음', tk > 0 && tk < 1, String(tk));
     // 무전 주파수
-    await ev("__t.setTab('proc'); __t.gotoStep(1)");
+    await ev(
+      "__t.hot(); setProc('start'); __t.setTab('proc'); window.__n = STEPS.findIndex((s) => s.f === '130.875'); __t.gotoStep(__n)",
+    );
     await wait(1200);
-    ok('주파수를 맞추기 전에는 넘어가지 않음', await ev("S.rf.L.a === '121.975' && !done(STEPS[1])"));
+    ok('주파수를 맞추기 전에는 넘어가지 않음', await ev("S.rf.L.a === '121.975' && !done(STEPS[__n])"));
     for (let i = 0; i < 9; i++) await p.click('[data-tune="1,1"]');
     for (let i = 0; i < 15; i++) await p.click('[data-tune="0,1"]');
-    ok('대기 칸만 바뀜', await ev("S.rf.L.b === '130.875' && !done(STEPS[1])"), await ev('S.rf.L.b'));
+    ok('대기 칸만 바뀜', await ev("S.rf.L.b === '130.875' && !done(STEPS[__n])"), await ev('S.rf.L.b'));
     await p.click('[data-tune=x]');
-    ok('전환하면 사용 주파수가 됨', await ev("S.rf.L.a === '130.875' && done(STEPS[1])"));
+    ok('전환하면 사용 주파수가 됨', await ev("S.rf.L.a === '130.875' && done(STEPS[__n])"));
     await drag(p, 'rfqL', 40, 0);
     ok('주파수 노브를 잡고 끌면 대기 주파수가 바뀜', await ev("S.rf.L.b !== '121.975'"), await ev('S.rf.L.b'));
     // 자동조종 중에는 스틱이 가만히 있다
-    await ev("__t.startProc('ld'); __t.skip()");
+    await ev("__t.startProc('ld'); __t.gotoStep(STEPS.findIndex((s) => s.t === 'LS, APPR')); __t.skip()");
     let mv = 0;
     for (let i = 0; i < 8; i++) {
       await wait(150);
       mv = Math.max(mv, await ev('V("ap1") ? Math.abs(S.hand[0]) + Math.abs(S.hand[1]) : 0'));
     }
     ok('자동조종 중에는 스틱이 움직이지 않음', mv < 0.01, String(mv));
+    // 체크리스트: 장치가 답과 다르면 답할 수 없고, 맞추면 넘어간다
+    await ev("__t.setTab('proc'); __t.startProc('ld'); __t.gotoStep(STEPS.findIndex((s) => s.cl))");
+    const at = (n) => p.waitForFunction(`STEPS[__t.st.step].rd === ${n}`, null, { timeout: 9000 });
+    await p.click('[data-go=radio]');
+    await at(2);
+    await ev('S.v.baroL = 7');
+    await p.click('[data-go=radio]');
+    const bad = await ev('STEPS[__t.st.step].rd');
+    await ev('S.v.baroL = 5');
+    await p.click('[data-go=radio]');
+    await at(4);
+    ok('체크리스트는 장치가 맞아야 답할 수 있고 다음 항목은 저절로 읽음', bad === 2, String(bad));
     // 감속이 늦어 활주가 길어져도 유도로로 바로 빠져나가고(정상 42도), 지상 이동 중에는 페달이 움직인다
     const [trn, pdl, did] = await ev(`(() => {
       __t.startProc('ld');
@@ -397,6 +412,7 @@ const jobs = [
       // 노브 위에서 마우스 휠을 굴려 끝에서 끝까지 돌린다
       await ev(`__t.goCtl(['${id}'])`);
       await wait(1600);
+      await settle(p);
       const [x, y] = await ev(
         `(() => { const r = document.getElementById('gl').getBoundingClientRect(), c = C.${id}, q = P[c.p], v = PW[c.p].grp.localToWorld(new X3.Vector3((c.x - q.w / 2) / 1000, (q.h / 2 - c.y) / 1000, 0.01)).project(cam3); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; })()`,
       );
@@ -538,12 +554,22 @@ const jobs = [
     ok('바깥 시점에서는 흔들리지 않음', (await go(60, 0, 10)) === 0);
     await ev('__t.sit(1)');
   },
+  async (p) => (await run(p, 'park', 'dusk'), await run(p, 'off', 'night')),
+  async (p) => {
+    // 1번만 켜고 활주: 2번을 늦게 켜도 체크리스트까지 이어진다
+    await p.evaluate('late = 1');
+    await run(p, 'taxi', 'day');
+    ok('활주로 가까이에서 2번 엔진을 켬', await p.evaluate('late === 1 && !!S.eng[2].run'));
+  },
 ];
 try {
-  await Promise.all(
-    jobs.map(async (job, i) => {
-      if (process.env.ONLY && +process.env.ONLY !== i + 1) return; // ONLY=11이면 그 묶음만
-      const page = await open();
+  // 창을 한꺼번에 다 열면 느려져서 조작 시험이 엉뚱하게 실패한다. 여섯 개씩 돌린다
+  const todo = jobs.map((job, i) => [job, i]).filter(([, i]) => !process.env.ONLY || +process.env.ONLY === i + 1); // ONLY=11이면 그 묶음만
+  const worker = async () => {
+    for (let n; (n = todo.shift());) {
+      const [job, i] = n,
+        t0 = Date.now(),
+        page = await open();
       try {
         await job(page);
       } catch (e) {
@@ -552,8 +578,11 @@ try {
       const ko = await page.evaluate('[...__ko]').catch(() => []);
       ok(`묶음 ${i + 1}: 패널 글자에 한글 없음`, !ko.length, ko.join(' | '));
       ok(`묶음 ${i + 1}: 스크립트 오류 없음`, !page.errors.length, page.errors.slice(0, 3).join(' | '));
-    }),
-  );
+      console.log(`통과  묶음 ${i + 1} 마침: ${Math.round((Date.now() - t0) / 1000)}초`);
+      await page.context().close();
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
 } catch (e) {
   failed++;
   console.error('검사 중단:', e.message);

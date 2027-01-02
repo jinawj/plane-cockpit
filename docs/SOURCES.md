@@ -30,6 +30,13 @@
 
 - [음성 기호](https://en.wikipedia.org/wiki/NATO_phonetic_alphabet), [테네리페 참사](https://en.wikipedia.org/wiki/Tenerife_airport_disaster), [Mayday](https://en.wikipedia.org/wiki/Mayday), [Pan-pan](https://en.wikipedia.org/wiki/Pan-pan), [항공교통관제](https://en.wikipedia.org/wiki/Air_traffic_control), [비행고도](https://en.wikipedia.org/wiki/Flight_level)
 
+## 체크리스트와 기내방송
+
+- 체크리스트 10개의 항목과 답: [FlyByWire A32NX 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf)(2024-04-01판, 원문 읽음). 모의비행용이고 에어버스 공식 자료가 아니다. 공식 매뉴얼과는 대조하지 못했다. 이 사이트에 없는 장치의 항목은 줄이거나 뺐다.
+- 김포에서 시동과 밀기 허가를 130.875에 호출부호와 주기장 번호를 대며 요청하고, 32R·32L을 쓸 때 남동쪽으로 밀며, 비행 허가는 121.975에서 받는다: [김포 AIP 2022-12-15판](https://aim.koca.go.kr/eaipPub/Package/2022-12-15/html/eAIP/KR-AD-2.RKSS-en-GB.html). 계류장 규칙은 2026-12-23판에서 다시 확인하지 않았다.
+- 기내방송의 문구와 시점은 지어낸 예시다. 공식 순서 자료는 찾지 못했다.
+- 한국어 음성: [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)(모델 OpenRAIL, 예제 코드 MIT). AI 음성이라고 화면에 밝히고, 남을 사칭하는 데 쓰지 않는다. 모델 파일은 저장소와 사이트에 올리지 않는다.
+
 ## 개별 사실
 
 | 내용 | 출처 | 믿을 만한 정도 |
@@ -90,6 +97,8 @@
 ## 찾지 못한 것
 
 - ENG MASTER와 엔진 화재 조치를 누가 하는지(화면에서 비워 두었다)
+
+- 기내방송을 언제 어떤 순서로 하는지의 공식 자료(화면의 것은 예시)
 
 - 화재 경고음의 공식 음높이와 간격, 조명 노브를 돌릴 때의 소리
 

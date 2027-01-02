@@ -1,5 +1,5 @@
 // 패널 정의 검사: 중복 id, 구역 밖으로 나간 장치, 서로 겹친 장치, 설명 누락, 절차가 가리키는 장치
-import { P, C, PROCS, targets } from './load.mjs';
+import { P, C, PROCS, PAS, targets } from './load.mjs';
 const bad = [];
 let n = 0;
 for (const p of Object.values(P)) {
@@ -30,10 +30,11 @@ let sn = 0;
 for (const q of Object.values(PROCS))
   q.mk().forEach((s, i) => {
     sn++;
-    for (const id of targets(s).concat(s.watch || []))
+    for (const id of targets(s).concat(s.watch || [], ...(s.cl || []).map((r) => r[4] || [])))
       C[id] || bad.push(`${q.n} ${i + 1}단계가 없는 장치를 가리킴: ${id}`);
     for (const [id, v] of s.do || [])
       if (C[id] && C[id].pos && !C[id].pos[v]) bad.push(`${q.n} ${i + 1}단계의 자리 값이 없음: ${id}=${v}`);
+    if (s.pa && !PAS[s.pa]) bad.push(`${q.n} ${i + 1}단계의 기내방송이 없음: ${s.pa}`);
     if (s.ph >= q.ph.length) bad.push(`${q.n} ${i + 1}단계의 구간 번호가 틀림`);
   });
 const v = Object.values(C).filter((c) => c.v).length;

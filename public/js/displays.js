@@ -2064,7 +2064,7 @@ const DR = {
       [
         ['LDG LDG GEAR', S.gr === 1, 'DN'],
         ['    SIGNS', V('seatb') && V('nosmk'), 'ON'],
-        ['    CABIN', 1, 'READY'],
+        ['    CABIN', S.cab, 'READY'],
         ['    SPLRS', V('spd') === 1, 'ARM'],
         V('gf3') ? ['    FLAPS', V('flap') >= 3, 'CONF 3'] : ['    FLAPS', V('flap') === 4, 'FULL'],
       ].forEach((m) => L.push(m[1] ? [m[0] + ' ' + m[2], G] : [(m[0] + '........').slice(0, 17) + m[2], CY]));

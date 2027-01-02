@@ -1000,6 +1000,44 @@
           color: var(--mut);
           font-size: 14px;
         }
+        .cl {
+          list-style: none;
+          margin: 0 0 12px;
+          padding: 0;
+        }
+        .cl li {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0 12px;
+          padding: 7px 10px;
+          border-left: 3px solid transparent;
+          color: var(--mut);
+        }
+        .cl li + li {
+          border-top: 1px solid var(--soft);
+        }
+        .cl span,
+        .cl small:last-child {
+          text-align: right;
+        }
+        .cl small {
+          font-size: 14px;
+        }
+        .cl b {
+          font-weight: 500;
+        }
+        .cl li.y span {
+          color: var(--ok);
+        }
+        .cl li.now {
+          background: var(--soft);
+          border-left-color: var(--act);
+          border-radius: 0 10px 10px 0;
+          color: inherit;
+        }
+        .cl li.now b {
+          font-weight: 700;
+        }
         .ok {
           color: var(--ok);
         }
@@ -1125,6 +1163,11 @@
         </li>
         <li>뒤쪽 회로차단기 패널의 배치는 일반 지식으로 놓은 것이고, 일부 차단기만 계통과 연결했습니다.</li>
         <li>소리는 모두 계산해서 만든 흉내입니다. 실제 녹음이 아닙니다.</li>
+        <li>
+          무전, 체크리스트, 기내방송의 목소리는 AI가 만들었습니다. 실제 사람이나 항공사의 목소리가 아닙니다. 기내방송의
+          문구와 나오는 때는 지어낸 예시입니다.
+        </li>
+        <li>체크리스트 항목은 모의비행용 공개 자료를 따랐습니다. 에어버스 공식 자료가 아니고 항공사마다 다릅니다.</li>
       </ul>
       <h3>참고한 곳</h3>
       <ul>
@@ -1133,14 +1176,26 @@
         </li>
         <li>
           항공정보간행물:
-          <a href="https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKSS-en-GB.html">김포(RKSS)</a>,
-          <a href="https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKPC-en-GB.html">제주(RKPC)</a>,
+          <a href="https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKSS-en-GB.html"
+            >김포(RKSS)</a
+          >,
+          <a href="https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKPC-en-GB.html"
+            >제주(RKPC)</a
+          >,
           <a href="https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-ENR-3.3-en-GB.html">항로</a>
         </li>
         <li>
           <a href="https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-beginner-guide/landing/"
             >FlyByWire 착륙 안내</a
+          >,
+          <a
+            href="https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf"
+            >체크리스트</a
           >
+        </li>
+        <li>
+          AI 음성: <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a>(영어),
+          <a href="https://huggingface.co/Supertone/supertonic-3">Supertonic 3</a>(한국어)
         </li>
         <li>
           <a href="https://docs.flybywiresim.com/pilots-corner/a32nx/a32nx-briefing/flight-deck/"
