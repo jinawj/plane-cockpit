@@ -367,6 +367,13 @@ function blocks() {
     mz = 0;
   const o = {
     face: (...a) => face(...a),
+    tri: (col, k, ...p) => {
+      c.set(col).multiplyScalar(0.94 + (k - 0.85) * 0.12);
+      for (const q of p) {
+        P3.push(q[0] * mx + mc, q[1], q[2] + mz);
+        K.push(c.r, c.g, c.b);
+      }
+    },
     // 좌우 뒤집고 옮기기: x' = m*x + c, z' = z + oz
     flip: (m, c, oz = 0) => ((mx = m), (mc = c), (mz = oz)),
     box: (col, x, y, z, w, h, d) => {
@@ -2346,6 +2353,7 @@ function scenery(k, A, R, tw) {
       return c.multiplyScalar(y > 40 && y < 1500 && R() < 0.3 ? 0.74 + R() * 0.12 : 1);
     };
   let hy = () => 0;
+  const peaks = []; // [x, z, 반지름, 높이 함수]. 실제 건물과 길을 산비탈에 얹을 때 쓴다
   A.pk.forEach(([x, z, h], i) => {
     if (!ss && i === 0)
       return (hy = cone(
@@ -2367,7 +2375,7 @@ function scenery(k, A, R, tw) {
       ));
     if (!ss && Math.hypot(x - A.pk[0][0], z - A.pk[0][1]) < 6500) return;
     const r = ss ? h * 2.1 + 500 : 420 + h * 0.5;
-    cone(
+    const top = cone(
       x,
       z,
       [
@@ -2379,8 +2387,13 @@ function scenery(k, A, R, tw) {
       ss ? '#4d6f49' : '#5d8550',
       26,
     );
+    peaks.push([x, z, r * 1.25, top]);
   });
-  // 도시와 시골: 산, 강, 해안선, 공항 말고는 지어낸 것
+  const bx = CITY[k].box,
+    hyP = peaks.filter(([x, z, r]) => inPoly(bx, x, z) || bx.some((q, i) => sd(bx[(i || 4) - 1], q, x, z) < r));
+  const hyC = (x, z) =>
+    hyP.reduce((m, p) => (Math.hypot(p[0] - x, p[1] - z) < p[2] ? Math.max(m, p[3](x, z)) : m), hy(x, z));
+  // 도시와 시골: 받은 범위(CITY의 box) 안은 실제 도로와 건물, 그 밖은 지어낸 것
   const bins = new Map();
   if (!ss)
     W.land.forEach((p, i) => {
@@ -2404,7 +2417,8 @@ function scenery(k, A, R, tw) {
       ss
         ? A.river.some((l) => l.some((p, i) => i && sd(p, l[i - 1], x, z) < 640))
         : !inLand(x - 60, z) || !inLand(x + 60, z),
-    off = (x, z) => inAp(x, z) || wet(x, z),
+    inBox = (x, z) => inPoly(CITY[k].box, x, z),
+    off = (x, z) => inAp(x, z) || wet(x, z) || inBox(x, z),
     // 이륙과 착륙 길 아래는 활주로 끝에서 멀어지는 만큼만 높아질 수 있다(2%)
     cap = (x, z, h) => (Math.abs(x) < 700 ? Math.min(h, 5 + Math.max(z, -A.len - z, 0) * 0.02) : h);
   // 돌려 놓은 상자. ang: 긴 쪽(w)이 +x에서 +z로 돈 각
@@ -2448,7 +2462,7 @@ function scenery(k, A, R, tw) {
       const p = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n],
         q = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n],
         m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      if (inAp(...m) || (!ss && !inLand(...m))) continue;
+      if (inAp(...m) || inBox(...m) || (!ss && !inLand(...m))) continue;
       const c = [
           [p[0] + nx, p[1] + nz],
           [q[0] + nx, q[1] + nz],
@@ -2460,26 +2474,29 @@ function scenery(k, A, R, tw) {
       else ct.face(col, 1.06, ...c.map((o, j) => [o[0], y[j] + 4, o[1]]));
     }
   };
-  // 시가지: [x, z, 반지름, 아파트 단지 수, 낮은 건물이 찬 정도, 블록 간격]
-  const towns = ss
-    ? [
-        [2600, -1200, 1700, 7, 0.5, 62],
-        [1800, 2600, 2300, 11, 0.45, 70],
-        [-2600, 1400, 2000, 8, 0.4, 70],
-        [6500, 7500, 3600, 26, 0.55, 95],
-        [-5200, -2600, 1900, 9, 0.25, 80],
-        [4200, -7200, 2400, 12, 0.35, 85],
-        [-5000, -12000, 2200, 8, 0.25, 90],
-      ]
-    : [
-        [900, -4900, 1900, 2, 0.75, 52],
-        [1900, -2400, 1300, 1, 0.7, 48],
-        [3300, -4600, 1600, 3, 0.6, 58],
-        [1500, 700, 1300, 1, 0.5, 55],
-        [800, 1900, 1200, 0, 0.25, 70],
-        [1500, -9000, 2000, 1, 0.3, 75],
-        [700, 7000, 2200, 0, 0.15, 85],
-      ];
+  const real = city(k, A, R, { ct, vl, rd, b, tw, hyC, cap, inLand });
+  // 시가지: [x, z, 반지름, 아파트 단지 수, 낮은 건물이 찬 정도, 블록 간격]. 받은 범위 안의 것은 짓지 않는다
+  const towns = (
+    ss
+      ? [
+          [2600, -1200, 1700, 7, 0.5, 62],
+          [1800, 2600, 2300, 11, 0.45, 70],
+          [-2600, 1400, 2000, 8, 0.4, 70],
+          [6500, 7500, 3600, 26, 0.55, 95],
+          [-5200, -2600, 1900, 9, 0.25, 80],
+          [4200, -7200, 2400, 12, 0.35, 85],
+          [-5000, -12000, 2200, 8, 0.25, 90],
+        ]
+      : [
+          [900, -4900, 1900, 2, 0.75, 52],
+          [1900, -2400, 1300, 1, 0.7, 48],
+          [3300, -4600, 1600, 3, 0.6, 58],
+          [1500, 700, 1300, 1, 0.5, 55],
+          [800, 1900, 1200, 0, 0.25, 70],
+          [1500, -9000, 2000, 1, 0.3, 75],
+          [700, 7000, 2200, 0, 0.15, 85],
+        ]
+  ).filter((t) => !inBox(t[0], t[1]));
   // 남쪽: 김포는 활주로 방향에서 135도, 제주는 31.5도 오른쪽. 아파트는 남향이 많다
   const east = ss ? Math.PI / 4 : -1.02;
   for (const [cx, cz, r, apt, fill, gap] of towns) {
@@ -2556,6 +2573,7 @@ function scenery(k, A, R, tw) {
   // 낮은 언덕과 오름. 이륙과 착륙 길 아래, 강, 시가지는 비운다
   const hills = A.pk.map(([x, z, h], i) => [x, z, ss ? h * 2.1 + 500 : i ? 420 + h * 0.5 : 0]),
     free = (x, z, m) =>
+      !(inBox(x, z) && real.near(x, z)) &&
       !towns.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + m) &&
       !hills.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2] + m);
   for (let i = 0, made = 0; i < 400 && made < (ss ? 22 : 14); i++) {
@@ -2598,7 +2616,7 @@ function scenery(k, A, R, tw) {
       const x = i * S9 + (R() - 0.5) * S9 * 0.7,
         z = j * S9 + (R() - 0.5) * S9 * 0.7;
       if (R() < 0.18 || (!ss && (x < -1500 || !inLand(x, z) || hy(x, z) > 330))) continue;
-      if (!inAp(x, z) && !wet(x, z) && free(x, z, 100)) nodes.set(i + ',' + j, [x, z]);
+      if (!off(x, z) && free(x, z, 100)) nodes.set(i + ',' + j, [x, z]);
     }
   for (const [key, [x, z]] of nodes) {
     const [i, j] = key.split(',').map(Number);
@@ -2615,7 +2633,7 @@ function scenery(k, A, R, tw) {
     const ang = R() * 3.14,
       c = Math.cos(ang),
       n = Math.sin(ang),
-      many = 18 + R() * 34;
+      many = 12 + R() * 20;
     for (let k = 0; k < many; k++) {
       const u = (R() - 0.5) * 420,
         v = (R() - 0.5) * 170,
@@ -2680,7 +2698,7 @@ function scenery(k, A, R, tw) {
       x = s > 0 ? 860 + R() * 900 : (ss ? -640 : -230) - R() * 900,
       z = 900 - R() * 5200,
       h = 7 + R() * 9;
-    if (!wet(x, z)) {
+    if (!wet(x, z) && !real.busy(x, z)) {
       b.tube('#5b4a38', x, 0, z, 0.35, 0.3, h * 0.3, 1, 4);
       b.tube(tr[i % 3], x, h * 0.22, z, h * 0.34, h * 0.3, h * 0.3, 1, 7);
       b.tube(tr[(i + 1) % 3], x, h * 0.52, z, h * 0.3, 0.1, h * 0.48, 1, 7);
@@ -2695,6 +2713,210 @@ function scenery(k, A, R, tw) {
   g.setIndex(HI);
   g.computeVertexNormals();
   W.g.add(new X3.Mesh(g, wMat({ vertexColors: true, side: X3.DoubleSide }, 'HILL')));
+}
+/* 실제 도로와 건물(city.js). 자리와 크기는 OpenStreetMap, 색과 창문과 불빛은 지어낸 것.
+   높이가 적히지 않은 건물(김포 약 2/3, 제주 대부분)의 높이는 어림이고, 먼 곳의 작은 건물은 몇 채를 하나로 묶었다 */
+function city(k, A, R, { ct, vl, rd, b, tw, hyC, cap, inLand }) {
+  const ss = k === 'ss',
+    bytes = (t) => Uint8Array.from(atob(t), (q) => q.charCodeAt(0)),
+    // 0.5m 단위의 두 바이트를 m로
+    half = (v, i) => (((v[i] | (v[i + 1] << 8)) << 16) >> 16) / 2,
+    pick = (a) => a[(R() * a.length) | 0],
+    river = (x, z) => {
+      let m = 1e9;
+      if (ss) for (const l of A.river) for (let i = 1; i < l.length; i++) m = Math.min(m, sd(l[i - 1], l[i], x, z));
+      return m;
+    },
+    dry = (x, z) => ss || inLand(x, z), // 한강 위의 건물은 city.mjs가 뺐다
+    // 활주로 연장선 옆으로 벗어나면 벗어난 만큼 높아질 수 있다(옆 경사 1:7)
+    lid = (x, z, h) => {
+      const c = cap(x, z, h),
+        side = Math.abs(x) - 150 - Math.max(z, -A.len - z, 0) * 0.15;
+      return side > 0 ? Math.min(h, c + side * 0.143) : c;
+    },
+    // 벽 색: 그 밖, 아파트, 집, 상가·사무실, 공장·창고, 학교·공공, 비닐하우스, 지어낸 집
+    WALL = [
+      ['#c4c0b6', '#b9b3a8', '#cbc8c0', '#b3a292', '#a98f7e'],
+      ['#d9d6cc', '#cdd0cd', '#d6cbb8', '#c9cdcf'],
+      ['#b08f7c', '#b9a999', '#c9c3b7', '#a58474', '#c2b3a2'],
+      ['#b4bbbd', '#c6c8c5', '#a9b0b3', '#cfcac0'],
+      ['#b9c0c2', '#aeb9bd', '#c6c8c4'],
+      ['#cfc8ba', '#c8b9a6', '#d3d1c9'],
+      ['#aeb5b0'],
+      ['#b9a999', '#c9c3b7', '#a58474', '#c4c0b6'],
+    ],
+    roof = (t) => {
+      const r = R();
+      if (t === 6) return '#c6ccc7';
+      if (t === 1) return '#8d908c';
+      if (t === 4) return r < 0.5 ? '#7f8f98' : r < 0.7 ? '#6f8a80' : '#a3a8a8';
+      return r < 0.3 ? '#5f8270' : r < 0.38 ? '#8a6156' : r < 0.7 ? '#a3a59f' : '#8f928e';
+    },
+    PAD = ['#989a8e', '#9c9b91', '#94978b'],
+    grid = new Set(), // 24m 칸: 건물이나 길이 있는 곳(나무를 비킨다)
+    wide = new Set(), // 400m 칸(지어낸 언덕을 비킨다)
+    mark = (x, z) => {
+      if (x > -2600 && x < 2600 && z > -5000 && z < 1300) grid.add(Math.round(x / 24) * 4096 + Math.round(z / 24));
+      wide.add(Math.round(x / 400) * 4096 + Math.round(z / 400));
+    },
+    lamp = (t, x, y, z, h) => {
+      if (R() < (t === 1 ? 0.25 : h > 20 ? 0.2 : 0.08)) tw.push([x, y + h * (0.2 + R() * 0.7), z]);
+    };
+  // 상자로 줄인 건물
+  const B = bytes(CITY[k].b);
+  for (let i = 0; i < B.length; i += 9) {
+    const x = half(B, i),
+      z = half(B, i + 2);
+    if (!dry(x, z)) continue;
+    const [w, d] = [(B[i + 4] / 16) ** 2, (B[i + 5] / 16) ** 2],
+      an = (B[i + 6] / 256) * Math.PI,
+      t = B[i + 8],
+      y = hyC(x, z),
+      h = lid(x, z, B[i + 7]),
+      [c, n] = [Math.cos(an), Math.sin(an)],
+      P = (u, v, e) => [x + u * c - v * n, e, z + u * n + v * c],
+      wall = pick(WALL[t]),
+      [u, v, o, e] = [w / 2, d / 2, y > 0.5 ? y - 6 : 0, y + h],
+      // 작은 건물(김포는 먼 것도)은 화질 '낮음'에서 감춘다
+      q = t === 7 || (h < 24 && (w * d < (ss ? 1000 : 420) || (ss && Math.hypot(x, z + 1800) > 6500))) ? vl : ct;
+    q.face(roof(t), 1.06, P(-u, v, e), P(u, v, e), P(u, -v, e), P(-u, -v, e));
+    q.face(wall, 0.98, P(-u, -v, o), P(-u, v, o), P(-u, v, e), P(-u, -v, e));
+    q.face(wall, 0.66, P(u, v, o), P(u, -v, o), P(u, -v, e), P(u, v, e));
+    q.face(wall, 0.78, P(-u, v, o), P(u, v, o), P(u, v, e), P(-u, v, e));
+    q.face(wall, 0.88, P(u, -v, o), P(-u, -v, o), P(-u, -v, e), P(u, -v, e));
+    // 건물 둘레의 포장된 터. 이웃끼리 겹쳐 시가지 바닥이 된다
+    if (y < 0.5 && t !== 6) {
+      const m = t === 1 ? 24 : 13,
+        g = (a, f) => [x + a * c - f * n, z + a * n + f * c];
+      rd.quad(PAD[(i / 9) % 3], g(-u - m, v + m), g(u + m, v + m), g(u + m, -v - m), g(-u - m, -v - m));
+    }
+    for (let a = -u; a <= u; a += 20) for (let f = -v; f <= v; f += 20) mark(x + a * c - f * n, z + a * n + f * c);
+    lamp(t, x, y, z, h);
+  }
+  // 윤곽을 살린 건물
+  const G = bytes(CITY[k].p);
+  for (let i = 0; i < G.length;) {
+    const n = G[i],
+      t = G[i + 2],
+      p = Array.from({ length: n }, (_, j) => [half(G, i + 3 + j * 4), half(G, i + 5 + j * 4)]),
+      [x, z] = p.reduce((s, q) => [s[0] + q[0] / n, s[1] + q[1] / n], [0, 0]),
+      H = G[i + 1];
+    i += 3 + n * 4;
+    if (!dry(x, z)) continue;
+    const y = hyC(x, z),
+      h = lid(x, z, H),
+      o = y > 0.5 ? y - 6 : 0,
+      e = y + h,
+      wall = pick(WALL[t]),
+      top = roof(t),
+      T = tris(p.concat([p[0]]));
+    for (const [a, c, d] of T) ct.tri(top, 1.06, [a[0], e, a[1]], [c[0], e, c[1]], [d[0], e, d[1]]);
+    p.forEach((a, j) => {
+      const c = p[(j + 1) % n];
+      ct.face(wall, 0.84, [a[0], o, a[1]], [c[0], o, c[1]], [c[0], e, c[1]], [a[0], e, a[1]]);
+      for (let s = 0, l = Math.hypot(c[0] - a[0], c[1] - a[1]); s <= l; s += 20)
+        mark(a[0] + ((c[0] - a[0]) * s) / l, a[1] + ((c[1] - a[1]) * s) / l);
+    });
+    if (y < 0.5)
+      for (const q of T)
+        rd.tri(
+          PAD[n % 3],
+          ...q.map((a) => {
+            const l = Math.hypot(a[0] - x, a[1] - z) || 1;
+            return [a[0] + ((a[0] - x) / l) * 18, a[1] + ((a[1] - z) / l) * 18];
+          }),
+        );
+    lamp(t, x, y, z, h);
+  }
+  // 길: 좁은 것부터 그려 큰길이 위에 온다
+  const D = bytes(CITY[k].r),
+    ways = [];
+  for (let i = 0; i < D.length;) {
+    const n = D[i];
+    ways.push([
+      D[i + 1] & 15,
+      D[i + 1] >> 4,
+      D[i + 2] / 4,
+      Array.from({ length: n }, (_, j) => [half(D, i + 3 + j * 4), half(D, i + 5 + j * 4)]),
+    ]);
+    i += 3 + n * 4;
+  }
+  ways.sort((a, c) => c[0] - a[0]);
+  const COL = ['#6b7174', '#747a7b', '#82877f', '#8c8f89', '#94968e'];
+  for (const [cls, br, w, p0] of ways) {
+    // 강 위의 다리와 산비탈은 잘게 나눠 높이를 준다
+    const over = br && p0.some((q) => river(...q) < 620);
+    let p = p0;
+    if (over || p0.some((q) => hyC(...q) > 0.5)) {
+      p = [p0[0]];
+      for (let i = 1; i < p0.length; i++) {
+        const [a, c] = [p0[i - 1], p0[i]],
+          m = Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / (over ? 60 : 120));
+        for (let j = 1; j <= m; j++) p.push([a[0] + ((c[0] - a[0]) * j) / m, a[1] + ((c[1] - a[1]) * j) / m]);
+      }
+    }
+    // 꺾이는 곳은 두 변의 가운데 방향으로 맞춰 틈이 없게 한다
+    const E = p.map((q, i) => {
+      const a = p[Math.max(0, i - 1)],
+        c = p[Math.min(p.length - 1, i + 1)],
+        n = (s, t) => {
+          const l = Math.hypot(t[0] - s[0], t[1] - s[1]) || 1;
+          return [(t[1] - s[1]) / l, -(t[0] - s[0]) / l];
+        },
+        n0 = n(i ? a : q, i ? q : c),
+        n1 = n(i < p.length - 1 ? q : a, i < p.length - 1 ? c : q),
+        m = [n0[0] + n1[0], n0[1] + n1[1]],
+        l = Math.hypot(...m) || 1,
+        f = (w / 2) * Math.min(1.8, 2 / l) * (1 / l);
+      return [
+        [q[0] + m[0] * f, q[1] + m[1] * f],
+        [q[0] - m[0] * f, q[1] - m[1] * f],
+      ];
+    });
+    let s = 0;
+    for (let i = 1; i < p.length; i++) {
+      const [a, c] = [p[i - 1], p[i]],
+        m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2],
+        l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (!ss && !inLand(...m) && !br) continue;
+      const q = [E[i - 1][0], E[i][0], E[i][1], E[i - 1][1]];
+      if (over) {
+        const y = (v) => 10.1 * Math.max(0, Math.min(1, (600 - river(...v)) / 110)),
+          Y = [y(a), y(c), y(c), y(a)],
+          top = q.map((v, j) => [v[0], Y[j] + 0.1, v[1]]),
+          low = q.map((v, j) => [v[0], Math.max(0, Y[j] - 1.2), v[1]]);
+        ct.face(COL[cls], 1.06, ...top);
+        ct.face('#a9adab', 0.9, low[0], low[1], top[1], top[0]);
+        ct.face('#a9adab', 0.7, low[2], low[3], top[3], top[2]);
+        if (i % 2 && Y[0] > 9) b.tube('#9a9e9c', a[0], 0, a[1], 1.6, 1.6, 9, 1, 5);
+      } else {
+        const y = q.map((v) => hyC(...v));
+        if (Math.max(...y) < 0.5) rd.quad(COL[cls], ...q);
+        else ct.face(COL[cls], 1.06, ...q.map((v, j) => [v[0], y[j] + 3, v[1]]));
+      }
+      for (let f = 0; f < l; f += 15) mark(a[0] + ((c[0] - a[0]) * f) / l, a[1] + ((c[1] - a[1]) * f) / l);
+      // 가로등 불빛
+      for (const gap = [360, 360, 600, 800, 1500][cls]; s < l; s += gap) {
+        const [x, z] = [a[0] + ((c[0] - a[0]) * s) / l, a[1] + ((c[1] - a[1]) * s) / l];
+        if (over || (dry(x, z) && river(x, z) > 490)) tw.push([x, (over ? 10 : hyC(x, z)) + 9, z]);
+      }
+      s -= l;
+    }
+  }
+  return {
+    busy: (x, z) => {
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          if (grid.has((Math.round(x / 24) + i) * 4096 + Math.round(z / 24) + j)) return true;
+      return false;
+    },
+    near: (x, z) => {
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++)
+          if (wide.has((Math.round(x / 400) + i) * 4096 + Math.round(z / 400) + j)) return true;
+      return false;
+    },
+  };
 }
 /* 점에서 선분까지 거리 */
 function sd(a, b, x, z) {

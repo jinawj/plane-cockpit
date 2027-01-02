@@ -668,10 +668,7 @@
     snd('guard', sideOf(C[id]));
   };
   function setV(id, val) {
-    const c = C[id],
-      no = banned(id, val);
-    touchT = clk();
-    if (no) return refuse(no);
+    const c = C[id];
     st.last = [id, val, st.step];
     st.fx = fxMark(st.fx, id, st.tab === 'proc' ? st.step : null);
     if (c.g && !S.gd[id]) openG(id);
@@ -711,10 +708,7 @@
   let rtT = 0;
   const springT = {};
   function pushB(id) {
-    const c = C[id],
-      no = banned(id, 1);
-    touchT = clk();
-    if (no) return refuse(no);
+    const c = C[id];
     st.last = [id, null, st.step];
     st.fx = fxMark(st.fx, id, st.tab === 'proc' ? st.step : null);
     if (c.g && !S.gd[id]) openG(id);
@@ -909,7 +903,6 @@
     const sec = SND.say(en, { who, v: vo[0], pitch: vo[1], now: 1 });
     sub(who, en, ko, 6000 + en.length * 60);
     s.rt0 = clk() + (sec ? (air ? 900 : 350) + sec * 1000 : (air ? 2600 : 1200) + en.length * 55);
-    radioT = s.rt0;
     if (s.cl && row !== clRow(s)) showStep();
     render();
   }
@@ -945,227 +938,38 @@
   // 절차 카드를 보고 있는가. 아니면 시점과 열어 둔 설명을 건드리지 않는다
   const calm2 = () => !!cur() && !st.sel;
   /* 0.25초마다: 자막, 저절로 나오는 무전, 다음 단계로 넘기기 */
-  /* ── 항로 비행 ── 비행기는 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신하고,
-     길이나 높이를 벗어나게 하는 조작은 짚어 준 뒤 되돌린다. 하늘에서 하면 큰일 나는 조작은 아예 막는다 */
-  const cruise = () => proc === 'cr' && S.fl.ph === 'enr';
-  const ready = (s) => !s.wait || !!s.wait();
-  // 내 손이 필요한 것이 남았는가. 저절로 나오는 무전을 듣는 것은 할 일이 아니다
-  const mine = (s) =>
-    !!(s.radio && s.out && !heard(s)) ||
-    (s.chk ? !s.seen : s.do ? !s.do.every((d) => V(d[0]) === d[1]) : !!s.need && !(s.bare || s.need).call(s));
-  const needsMe = (s) => !!s && !s.fly && ready(s) && !done(s) && mine(s);
-  // 듣는 중인 무전이 있는가. 말은 빨리 감을 수 없다
-  let radioT = 0;
-  const talking = (s) => clk() < radioT || (!!s && !!autoRadio(s) && !heard(s) && ready(s));
-  let touchT = -1e9, // 마지막으로 장치를 만진 때. 만지는 동안에는 동료가 끼어들지 않는다
-    note = null, // 카드 위에 남기는 동료 조종사의 알림 {ko, warn, live, at}
-    bad = null; // 지금 잘못 놓인 것 {k, at: 처음 본 때, said: 짚어 준 때}
-  function mateSay(k, ko, o) {
-    const en = MATE_SAY[k];
-    note = { ko, at: clk(), ...o };
-    sub('동료 조종사', en, ko, 9000);
-    SND.say(en, { who: 'CALL', now: 1, rate: 1, pitch: 0.8 });
-  }
-  // 동료 조종사가 손대는 것: 소리와 움직임은 사람이 만진 것과 같게, 카드의 ‘방금 만진 것’은 건드리지 않는다
-  function mateSet(id, v) {
-    const c = C[id];
-    if (V(id) === v) return;
-    if (c.g && !S.gd[id]) openG(id);
-    if (/^thr/.test(id)) detent(v);
-    else snd(SNDOF(c), sideOf(c));
-    if (c.t === 'pb') pressAnim(id);
-    if (c.tgl && !c.gnd) S.v[id] = v;
-    else operate(id, v);
-    if (c.rad2 && v)
-      ['ablo', 'abmed', 'abmax'].forEach((k) => {
-        if (k !== id) S.v[k] = 0;
-      });
-  }
-  const altFt = (v) => ((v + 1) * 1000).toLocaleString('en');
-  const SAYT = {
-    'MCDU PROG': 'prog',
-    'FUEL CHECK': 'fuel',
-    'AUTO BRK': 'abrk',
-    'LAND, SEAT BELTS': 'signs',
-    FLAPS: 'flap',
-  };
-  const sayKey = (s) =>
-    s.t === 'ALT'
-      ? 'alt' + (s.do[0][1] + 1) * 1000
-      : s.f
-        ? 'tune'
-        : s.t === 'BARO REF'
-          ? /STD/.test(s.a)
-            ? 'std'
-            : 'qnh'
-          : SAYT[s.t] || (s.chk ? 'check' : s.radio && s.out ? 'radio' : 'have');
-  const MATE_T = 30000;
-  // 동료 조종사가 손대기까지 남은 시간. 다음 할 일까지 밀려 있으면 서두른다
-  const mateLeft = (s) => Math.max(s.mt + (STEPS[st.step + 1]?.wait?.() ? 9000 : MATE_T), touchT + 8000) - clk();
+  /* 항로 비행 중에는 비행기가 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신한다.
+     다음 할 일까지 밀려 있으면 서두른다 */
   function mate(s) {
-    if (!mine(s)) return (s.mt = 0);
+    const left = s.radio && s.out && !heard(s),
+      late = STEPS[st.step + 1]?.wait?.();
     s.mt = s.mt || clk();
-    if (mateLeft(s) > 0) return;
-    if (s.radio && s.out && !heard(s)) {
+    if (clk() < s.mt + (late ? 9000 : MATE_T)) return;
+    if (left) {
       // 한 마디씩 대신 주고받는다
       if (clk() < (s.rt0 || 0) + 1500) return;
       if (s.cl && clBad(s)) s.fix?.();
       if (!s.helped) helped(s);
       return radioNext(s);
     }
+    if (s.do ? s.do.every((d) => V(d[0]) === d[1]) : s.chk ? s.seen : s.need && !s.auto) return;
+    if (s.auto && s.radio && s.need && s.mtd) return; // 무전이 끝나기를 기다리는 중
+    s.mtd = 1;
     if (s.chk) s.seen = 1;
-    else if (s.do) s.do.forEach(([id, v]) => mateSet(id, v));
-    else s.auto?.();
+    else if (s.do) s.do.forEach(([id, v]) => (S.v[id] = v));
+    else if (s.auto) s.auto();
     helped(s);
     flush();
     after();
   }
-  function helped(s, say = 1) {
-    if (!s.helped) S.fl.mate = (S.fl.mate || 0) + 1;
+  const MATE_T = 30000;
+  const helped = (s) => {
     s.helped = 1;
-    if (say) mateSay(sayKey(s), `제가 대신 했습니다: ${s.t} ${s.a}`);
-  }
-  // 지나온 단계에서 놓기로 한 값. 아직 그런 단계가 없으면 처음 값
-  const cleared = (id, v) => {
-    for (const s of STEPS.slice(0, st.step)) for (const [k, x] of s.do || []) if (k === id) v = x;
-    return v;
+    S.fl.mate = (S.fl.mate || 0) + 1;
+    toast(`동료 조종사가 대신합니다: ${s.t} ${s.a}`);
+    // 알림은 금방 사라지므로 장치를 대신 맞춘 것은 자막으로도 남긴다
+    if (s.do) sub('동료 조종사', `제가 ${s.t}를 ${s.a}로 맞췄습니다.`, '', 8000);
   };
-  // 지금 단계에서 이 장치에 놓으라는 값(때가 되었을 때만)
-  const asked = (id) => {
-    const s = STEPS[st.step];
-    return s && ready(s) ? s.do?.find((q) => q[0] === id)?.[1] : undefined;
-  };
-  // 관제사의 말을 듣고 복창하는 동안에는, 바로 이어서 넣을 고도를 미리 돌려도 된다
-  const soon = (id) => {
-    const s = STEPS[st.step],
-      n = STEPS[st.step + 1];
-    return s?.radio && s.rd > 0 && n && !n.wait ? n.do?.find((q) => q[0] === id)?.[1] : undefined;
-  };
-  const stepAt = (t, a) => STEPS.findIndex((s) => s.t === t && s.a.includes(a));
-  // 지금 길이나 높이를 벗어나게 놓인 것. {k: 종류, say, ko: 짚는 말, fix: 되돌리기, did, done: 되돌린 말}
-  function wrongNow() {
-    if (!cruise() || st.step >= STEPS.length) return null;
-    const v = V('falt'),
-      was = cleared('falt', 4),
-      now = asked('falt');
-    // 처음 고도 단계 전에는 절차를 시작할 때 창에 있던 값도 둔다
-    if (v !== was && v !== now && v !== soon('falt') && !(was === 4 && v === S.fl.sel0)) {
-      const to = now ?? was,
-        h = (to + 1) * 1000;
-      return {
-        k: 'falt',
-        say: 'chk' + h,
-        ko: `ALT 창이 ${altFt(v)} ft입니다. 허가받은 고도는 ${altFt(to)} ft입니다.`,
-        fix: () => mateSet('falt', to),
-        did: 'alt' + h,
-        done: `ALT를 ${altFt(to)} ft로 맞췄습니다.`,
-      };
-    }
-    if (!V('ap1') && !V('ap2'))
-      return {
-        k: 'ap',
-        say: 'chkAp',
-        ko: '자동조종이 꺼져 있습니다. 항로에서는 AP1을 켜고 갑니다.',
-        fix: () => mateSet('ap1', 1),
-        did: 'ap',
-        done: 'AP1을 다시 켰습니다.',
-      };
-    if (!V('athr'))
-      return {
-        k: 'athr',
-        say: 'chkAthr',
-        ko: '자동추력(A/THR)이 꺼져 있습니다.',
-        fix: () => mateSet('athr', 1),
-        did: 'athr',
-        done: 'A/THR을 다시 켰습니다.',
-      };
-    if (V('thr1') !== 3 || V('thr2') !== 3)
-      return {
-        k: 'thr',
-        say: 'chkThr',
-        ko: '추력 레버가 CL 칸에 있지 않습니다. 항로에서는 두 레버 모두 CL에 둡니다.',
-        fix: () => (mateSet('thr1', 3), mateSet('thr2', 3)),
-        did: 'thr',
-        done: '추력 레버를 CL로 되돌렸습니다.',
-      };
-    if (!S.fl.dsc && V('spd') > 1)
-      return {
-        k: 'spd',
-        say: 'chkSpd',
-        ko: '스피드 브레이크가 나와 있습니다. 올라가거나 순항할 때는 넣어 둡니다.',
-        fix: () => mateSet('spd', 0),
-        did: 'spd',
-        done: '스피드 브레이크를 RET로 넣었습니다.',
-      };
-    if (st.step > stepAt('BARO REF', 'STD') && st.step < stepAt('BARO REF', 'QNH') && !(S.sel.stdL && S.sel.stdR))
-      return {
-        k: 'std',
-        say: 'chkStd',
-        ko: '전이고도 위에서는 두 기압 노브 모두 STD여야 합니다.',
-        fix: () => (std(1), snd('click')),
-        did: 'std',
-        done: '기압을 STD로 되돌렸습니다.',
-      };
-    return null;
-  }
-  /* 잘못 놓인 것을 3초 뒤에 짚어 주고, 그래도 두면 12초 뒤에 되돌린다 */
-  function guard() {
-    const w = wrongNow();
-    if (!w) return (bad = null);
-    if (!bad || bad.k !== w.k) bad = { k: w.k, at: clk(), said: 0 };
-    const idle = (ms) => clk() >= Math.max(touchT, bad.at) + ms;
-    if (!bad.said) {
-      if (!idle(3000)) return;
-      bad.said = clk();
-      mateSay(w.say, `${w.ko} 그대로 두면 제가 되돌립니다.`, { warn: 1, live: 1 });
-    } else if (clk() >= bad.said + 12000 && idle(6000)) {
-      const s = STEPS[st.step],
-        was = done(s);
-      w.fix();
-      bad = null;
-      // 되돌리면서 지금 단계까지 끝났으면 대신 한 일로 친다
-      if (!was && done(s)) helped(s, 0);
-      mateSay(w.did, w.done);
-      flush();
-      after();
-    }
-  }
-  // 하늘에서 하면 큰일 나는 조작은 막고 이유를 말한다
-  function banned(id, v) {
-    if (!cruise()) return '';
-    if (/^mst[12]$/.test(id) && !v) return '비행 중에 ENG MASTER를 OFF로 하면 그 엔진이 꺼집니다.';
-    if (/^fire[12A]$/.test(id)) return 'FIRE 버튼은 불이 났을 때만 누릅니다. 누르면 연료, 전기, 유압이 끊깁니다.';
-    if (id === 'gear' && v) return '이 속도에서 바퀴를 내리면 바퀴 덮개가 부서질 수 있습니다.';
-    if (id === 'flap' && v > Math.max(cleared('flap', 0), asked('flap') ?? 0))
-      return '이 속도와 높이에서는 플랩을 펴지 않습니다.';
-    return '';
-  }
-  let noT = 0;
-  function refuse(why) {
-    if (clk() > noT) {
-      noT = clk() + 3000;
-      mateSay('no', `${why} 그래서 움직이지 않게 막았습니다.`, { warn: 1 });
-    }
-    need = true;
-    after();
-  }
-  // 카드 위의 알림. 잘못 놓인 것을 짚는 말은 바로잡을 때까지 남는다
-  const noteHTML = () =>
-    proc === 'cr' && note && (note.live ? bad : clk() < note.at + 25000)
-      ? `<div class="mate${note.warn ? ' warn' : ''}" role="status"><b>동료 조종사</b><p>${esc(note.ko)}</p></div>`
-      : '';
-  // 대신하기까지 남은 시간은 카드를 다시 짓지 않고 글자만 바꾼다
-  function mateCount() {
-    const e = $('mateT');
-    if (!e) return;
-    const s = STEPS[st.step],
-      t =
-        !bad && cruise() && s && s.mt && !s.helped && needsMe(s)
-          ? `그대로 두면 ${Math.max(1, Math.ceil(mateLeft(s) / 1000))}초 뒤 동료 조종사가 대신합니다.`
-          : '';
-    e.textContent = t;
-    e.hidden = !t;
-  }
   let callWas = null,
     waitWas = '';
   function procTick() {
@@ -1185,21 +989,17 @@
       waitWas = w;
     }
     if (!s) return;
-    const go = ready(s);
-    if (autoRadio(s) && go && s.rd < s.radio.length && clk() > (s.rt0 || 0)) radioNext(s);
-    if (s.wait && go && !s.came) {
+    const ready = !s.wait || s.wait();
+    if (autoRadio(s) && ready && s.rd < s.radio.length && clk() > (s.rt0 || 0)) radioNext(s);
+    if (s.wait && ready && !s.came) {
       s.came = 1;
       if (!done(s) && (!bg || calm2())) showStep();
     }
-    if (bg) {
-      guard();
-      if (go && !done(s) && !s.fly) mate(s);
-    }
+    if (bg && ready && !done(s) && !s.fly) mate(s);
     if (s.nx && done(s) && (bg || !st.sel)) {
-      // 동료가 대신한 것은 바뀐 것을 보고 넘어가게 조금 더 둔다
-      s.nxT = s.nxT || clk() + (s.helped ? 3500 : 900);
+      s.nxT = s.nxT || clk() + 900;
       if (clk() > s.nxT) gotoStep(st.step + 1, false, calm2() ? 1 : 2);
-    } else s.nxT = 0;
+    }
   }
   /* 일시정지: 비행기, 계통, 절차, 무전과 소리가 그 자리에서 멈춘다. 둘러보기와 설명 읽기는 된다 */
   function pause(on = !sim.pause) {
@@ -1220,17 +1020,11 @@
     if (sim.pause) toast('일시정지 중입니다. ‘계속’을 누르면 이어집니다.');
     return !!sim.pause;
   };
-  /* 빨리 감기: 건너뛰지 않고 시간을 빠르게 흘린다. 할 일이 나오거나 구간이 끝나면 저절로 보통 속도로 돌아온다.
-     항로에서는 할 일이 없는 단계를 넘겨 가며 감고, 10배와 20배 가운데 고른다. 무전이 나오는 동안은 보통 속도다 */
-  let ffS = null,
-    ffx = 10;
-  function skip(on = !sim.ff, x = sim.ffx) {
-    // 잘못 놓은 것이 있으면 바로 멈추므로, 왜 안 감기는지 먼저 말한다
-    const w = on && wrongNow();
-    if (w) return toast(`먼저 바로잡으세요. ${w.ko}`);
+  /* 빨리 감기: 건너뛰지 않고 시간을 빠르게 흘린다. 할 일이 나오거나 구간이 끝나면 저절로 보통 속도로 돌아온다 */
+  let ffS = null;
+  function skip(on = !sim.ff) {
     ffS = on ? cur() : null;
-    ffx = x;
-    sim.ff = ffS ? ffx : 0;
+    sim.ff = ffS ? sim.ffx : 0;
     sim.skip = +!!ffS;
     need = true;
     if (!on) flush();
@@ -1238,32 +1032,10 @@
   }
   const ffEnd = () => {
     const s = cur();
-    if (!s || S.fl.wait || S.fl.stop) return true;
-    if (cruise()) return needsMe(s) || !!wrongNow();
-    return s !== ffS || (ready(s) && (s.fly ? !s.need || !!s.need() : true));
+    return (
+      !s || s !== ffS || S.fl.wait || S.fl.stop || (s.wait && !s.wait() ? false : s.fly ? !s.need || s.need() : true)
+    );
   };
-  // 빨리 감는 동안: 잘게 계산하면서 멈춰야 할 바로 그 순간을 살핀다
-  function ffRun(t) {
-    let b = false;
-    sim.ff = cruise() && talking(cur()) ? 1 : ffx;
-    for (let a = t * sim.ff; a > 0 && sim.ff; a -= 0.05) {
-      b = step(Math.min(0.05, a)) || b;
-      if (cruise()) {
-        const s = cur();
-        if (s && s.nx && !s.helped && done(s)) gotoStep(st.step + 1, false, calm2() ? 1 : 2);
-      }
-      if (ffEnd()) {
-        const s = cur(),
-          task = cruise() && needsMe(s);
-        skip(false);
-        if (task) {
-          toast(`할 일이 생겨 보통 속도로 돌아왔습니다: ${s.t} ${s.a}`);
-          if (calm2()) showStep();
-        }
-      } else if (sim.ff > 1 && cruise() && talking(cur())) break;
-    }
-    return b;
-  }
   /* 순항 건너뛰기: 내려가기 전이면 강하 준비를 할 자리로, 내려가는 중이면 활주로 18해리 앞으로 간다.
      [이어 갈 단계, 김포에서 온 거리] */
   function jumpTo() {
@@ -1291,7 +1063,6 @@
       s.gone = s.came = s.paGo = 1;
     }
     S.sd = null;
-    note = bad = null;
     paStop();
     rtPlace(f, d);
     const alt = down ? desAt(f.togo) : CRZ,
@@ -1470,8 +1241,6 @@
         S.cab = S.toOK = 0;
       } else prep(PROCS[k].pre);
       if (on) {
-        note = bad = null;
-        if (k === 'cr') S.fl.sel0 = V('falt');
         pause(false);
         if (!full) st.menu = 0;
         st.last = null;
@@ -1479,10 +1248,6 @@
       }
     }
     sim.speed = 4;
-    note = bad = null;
-    radioT = 0;
-    touchT = -1e9;
-    if (k === 'cr' && !from) S.fl.sel0 = V('falt');
     pause(false);
     st.menu = 0;
     view.mine = undefined;
@@ -1597,7 +1362,6 @@
   function turnRF(s, big, n) {
     if (!Q.pwr() || !V('ron' + s)) return toast('무선 조종 패널에 전원이 들어와야 합니다.');
     tune(s, big, n);
-    touchT = clk();
     snd('click');
     movers['rfq' + s]();
     flush();
@@ -1702,8 +1466,7 @@
           T0 = targets(s),
           early = s.wait && !s.wait(),
           wait = !ok && acted2(s) && s.live;
-        h = `${noteHTML()}<div class="bar"><i style="width:${((st.step + (ok ? 1 : 0)) / n) * 100}%"></i></div><div class="top"><p class="cap">${st.full ? `실제 비행 ${FULL.indexOf(proc) + 1}/${FULL.length} · ` : ''}${PROCS[proc].n} · ${PH[s.ph]} · ${st.step + 1}/${n}${whoOf(s) ? ` · <b class="who">담당 ${WHON[whoOf(s)]}</b>` : ''}</p><span><button class="lk" data-go="pv" aria-label="절차에서 장치를 보는 방식 바꾸기">시점: ${HOWN[mem.how][0]}</button><button class="lk" data-go="menu">절차 목록</button></span></div><div class="line"><span>${esc(s.t)}</span><i></i><span>${esc(s.a)}</span></div>`;
-        if (cruise()) h += '<p class="cap" id="mateT" hidden></p>';
+        h = `<div class="bar"><i style="width:${((st.step + (ok ? 1 : 0)) / n) * 100}%"></i></div><div class="top"><p class="cap">${st.full ? `실제 비행 ${FULL.indexOf(proc) + 1}/${FULL.length} · ` : ''}${PROCS[proc].n} · ${PH[s.ph]} · ${st.step + 1}/${n}${whoOf(s) ? ` · <b class="who">담당 ${WHON[whoOf(s)]}</b>` : ''}</p><span><button class="lk" data-go="pv" aria-label="절차에서 장치를 보는 방식 바꾸기">시점: ${HOWN[mem.how][0]}</button><button class="lk" data-go="menu">절차 목록</button></span></div><div class="line"><span>${esc(s.t)}</span><i></i><span>${esc(s.a)}</span></div>`;
         const lv = s.live
             ? `<ul class="live">${s
                 .live()
@@ -1734,9 +1497,7 @@
           h += `<div class="row" role="group" aria-label="활주할 때 켜 둘 엔진"><button class="chip" data-late="0" aria-pressed="${!late}">엔진 둘 다 켜고 활주</button><button class="chip" data-late="1" aria-pressed="${!!late}">1번만 켜고 활주(활주로 가까이에서 PTU 소리)</button></div>`;
         if (s.live && !s.f && !S.fl.ph && !s.rud && !/^MCDU|FLIGHT CONTROLS/.test(s.t))
           h += `<div class="row" role="group" aria-label="시간 배속">${[1, 4, 10].map((k) => `<button class="chip" data-spd="${k}" aria-pressed="${sim.speed === k}">시간 ${k}배</button>`).join('')}<button class="chip" data-watch="1">ECAM 보기</button></div>`;
-        // 항로에서는 때가 되기 전의 무전 버튼을 내지 않고 빨리 감게 한다
-        const rl = s.radio && s.out && !s.fly && s.rd < s.radio.length && !(cruise() && early);
-        const ffb = (x, p) => `<button class="b${p ? ' p' : ''}" data-go="skip" data-x="${x}">${x}배속</button>`;
+        const rl = s.radio && s.out && !s.fly && s.rd < s.radio.length;
         if (sim.pause) f = '<button class="b p" data-go="unpause">계속하기</button>';
         else
           f =
@@ -1747,15 +1508,11 @@
               ? `<button class="b p" data-go="next">다음</button>`
               : rl
                 ? `<button class="b p" data-go="radio">${rlName(s)}</button>`
-                : sim.ff
-                  ? `<button class="b" data-go="skip">${sim.ff > 1 ? `${sim.ff}배속 · 보통 속도로` : `무전 중 · ${ffx}배속 끄기`}</button>`
-                  : cruise() && !needsMe(s) && !S.fl.wait
-                    ? ffb(10) + ffb(20, 1)
-                    : (s.fly || early) && S.fl.on && !S.fl.wait
-                      ? `<button class="b p" data-go="skip">빨리 감기</button>`
-                      : wait || (s.fly && !S.fl.wait)
-                        ? `<button class="b p" disabled>기다리는 중</button>`
-                        : `<button class="b p" data-go="do">${s.chk ? '확인했어요' : '대신 해 주기'}</button>`);
+                : (s.fly || early) && S.fl.on && !S.fl.wait
+                  ? `<button class="b ${sim.ff ? '' : 'p'}" data-go="skip">${sim.ff ? `${sim.ff}배속 · 보통 속도로` : '빨리 감기'}</button>`
+                  : wait || (s.fly && !S.fl.wait)
+                    ? `<button class="b p" disabled>기다리는 중</button>`
+                    : `<button class="b p" data-go="do">${s.chk ? '확인했어요' : '대신 해 주기'}</button>`);
       }
     } else if (st.tab === 'free') {
       if (st.panel) {
@@ -1796,7 +1553,6 @@
       glossOpen(B, st.gl);
       if (fi >= 0) B.querySelectorAll('button')[fi]?.focus({ preventScroll: true });
     }
-    mateCount();
     B.scrollTop = keepY;
     st.shown = key;
     if (Ft.dataset.h !== f) {
@@ -1996,7 +1752,6 @@
     else if (D.full) startProc(D.full, null, 1);
     else if (D.pull !== undefined) {
       pull(st.sel, +D.pull);
-      touchT = clk();
       flush();
       after();
     } else if (D.gd) {
@@ -2016,11 +1771,9 @@
       showStep();
       render();
       toast(HOWN[mem.how][1]);
-    } else if (D.go === 'radio') {
-      touchT = clk();
-      radioNext(s);
-    } else if (D.go === 'jump') jump();
-    else if (D.go === 'skip') skip(!sim.ff, +D.x || undefined);
+    } else if (D.go === 'radio') radioNext(s);
+    else if (D.go === 'jump') jump();
+    else if (D.go === 'skip') skip();
     else if (D.go === 'snd') sound(!SND.on);
     else if (D.go === 'voice') {
       SND.voice = mem.voice = !SND.voice;
@@ -3164,8 +2917,12 @@
     if (acc > (mvg ? 0.01 : 0.066)) {
       let b = false;
       duT += acc;
-      if (sim.ff) b = ffRun(acc);
-      else for (let a = acc; a > 0; a -= 0.025) b = step(Math.min(0.025, a)) || b;
+      if (sim.ff) {
+        for (let a = acc * sim.ff; a > 0 && sim.ff; a -= 0.05) {
+          b = step(Math.min(0.05, a)) || b;
+          if (ffEnd()) skip(false);
+        }
+      } else for (let a = acc; a > 0; a -= 0.025) b = step(Math.min(0.025, a)) || b;
       acc = 0;
       if (mvg && !S.fl.wait) need = true;
       if (duT > (b || live ? 0.12 : 1)) {

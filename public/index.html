@@ -800,18 +800,6 @@
           border-color: currentColor;
           font-weight: 700;
         }
-        .mate {
-          margin: 0 0 12px;
-          padding: 8px 12px;
-          border: 2px solid var(--ok);
-          border-radius: 9px;
-        }
-        .mate.warn {
-          border-color: #d98e04;
-        }
-        .mate p {
-          margin: 2px 0 0;
-        }
         .now {
           margin: 0 0 12px;
           padding: 10px 12px;
@@ -1163,8 +1151,8 @@
         </li>
         <li>
           비행기는 정해진 길을 저절로 따라갑니다. 손으로 마음대로 모는 비행 시뮬레이터가 아니고, 할 일을 하지 않으면 그
-          자리에서 기다립니다. 상승·순항·강하에서는 기다리지 않고 동료 조종사가 대신합니다. 강하 중에 고도를 높게
-          두어도 예정 강하선을 따라 내려갑니다.
+          자리에서 기다립니다. 상승·순항·강하에서는 기다리지 않고 동료 조종사가 대신합니다. 강하 중에 고도를 높게 두어도
+          예정 강하선을 따라 내려갑니다.
         </li>
         <li>
           순항의 지점 좌표, 고도 제한, 관제 주파수는 항공정보간행물을 따랐습니다. 순항고도, 걸리는 시간(약 45분),
@@ -1177,7 +1165,9 @@
         </li>
         <li>
           활주로, 유도로, 터미널의 자리는 실제 김포공항과 제주공항의 지도 자료를 따랐습니다. 건물 높이, 도시, 산의
-          모양은 단순하게 지어낸 것입니다.
+          모양은 단순하게 지어낸 것입니다. 두 공항에서 9km 안팎까지의 도로와 건물은 실제 지도(OpenStreetMap)의 자리를
+          따랐지만, 멀리 있는 작은 건물은 묶어 그렸고 높이는 대부분 어림했습니다. 지도에 집이 빠진 동네는 지어낸 집으로
+          채웠습니다.
         </li>
         <li>
           활주로 번호, 주파수, 항로는 2026년 12월 23일판 항공정보간행물(AIP)에서 확인했습니다. 지금은 달라졌을 수
@@ -1259,6 +1249,7 @@
     <script src="js/sim.js"></script>
     <script src="js/displays.js"></script>
     <script src="js/airports.js"></script>
+    <script src="js/city.js"></script>
     <script src="js/flight.js"></script>
     <script src="js/routemap.js"></script>
     <script src="js/route.js"></script>

@@ -1153,58 +1153,13 @@ const ACC = '인천 관제소';
 // 무전을 다 듣고 나서 넘어간다
 const hr = (s) => {
   const n = s.need;
-  s.bare = n || (() => true); // 무전을 뺀, 손으로 할 일만
   s.need = function () {
     return heard(this) && (!n || !!n());
   };
   return s;
 };
 const ALT = (ph, ft, o) =>
-  hr({
-    ph,
-    t: 'ALT',
-    a: `${ft.toLocaleString('en')} ft`,
-    ...put({ falt: ft / 1000 - 1 }),
-    ...(o.wait && { gate: 1 }),
-    ...o,
-  });
-/* 항로 비행에서 동료 조종사가 대신하거나 짚어 줄 때 하는 말. 음성 파일도 여기서 모은다(voice-lines.mjs) */
-const MATE_SAY = {
-  tune: 'I have tuned the radio.',
-  std: 'I have set standard.',
-  qnh: 'I have set the Q N H.',
-  prog: 'I have the progress page up.',
-  fuel: 'I have checked the fuel.',
-  abrk: 'Auto brake medium, I have set it.',
-  signs: 'I have set the lights and seat belt signs.',
-  flap: 'Flaps one, I have set it.',
-  check: 'I have checked it.',
-  radio: 'I will take the radio.',
-  have: 'I have it.',
-  chkStd: 'Check the baro. We should be on standard.',
-  chkAp: 'Autopilot is off.',
-  ap: 'Autopilot is back on.',
-  chkAthr: 'Auto thrust is off.',
-  athr: 'Auto thrust is back on.',
-  chkThr: 'Check the thrust levers.',
-  thr: 'Thrust levers back to climb.',
-  chkSpd: 'Speed brake is out.',
-  spd: 'I have retracted the speed brake.',
-  no: 'Negative. We are flying.',
-};
-// 고도마다 한 문장씩. 전이고도부터는 비행고도로 말한다
-[
-  [3000, 'three thousand'],
-  [5000, 'five thousand'],
-  [7000, 'seven thousand'],
-  [9000, 'nine thousand'],
-  [14000, 'flight level one four zero'],
-  [21000, 'flight level two one zero'],
-  [28000, 'flight level two eight zero'],
-].forEach(([ft, w]) => {
-  MATE_SAY['alt' + ft] = `Setting ${w}.`;
-  MATE_SAY['chk' + ft] = `Check altitude. We are cleared ${w}.`;
-});
+  hr({ ph, t: 'ALT', a: `${ft.toLocaleString('en')} ft`, ...put({ falt: ft / 1000 - 1 }), ...o });
 const apCL = (ph, d, o) => ({
   ...CL(ph, 'APPROACH', d, [
     ['Baro reference', '기압값', 'One zero one three, set.', '1013으로 맞췄습니다.', ['baroL', 'baroR'], baroOK],
@@ -1219,7 +1174,7 @@ const std = (k) => (S.sel.stdL = S.sel.stdR = k);
 const mkCR = () =>
   [
     ALT(0, 21000, {
-      d: '출발 관제가 비행고도 210까지 올라가라고 했습니다. FCU의 ALT 노브를 돌려 새 고도를 넣으면 자동조종이 다시 올라갑니다. 자동조종은 이 창의 고도를 절대 넘지 않습니다. 여기서는 ALT 노브를 톡 누르거나 ‘대신 해 주기’를 누르면 21,000으로 맞춰집니다. 30초쯤 그대로 두면 동료 조종사가 대신 맞추고 말과 카드의 알림으로 알려 줍니다.',
+      d: '출발 관제가 비행고도 210까지 올라가라고 했습니다. FCU의 ALT 노브를 돌려 새 고도를 넣으면 자동조종이 다시 올라갑니다. 자동조종은 이 창의 고도를 절대 넘지 않습니다. 여기서는 ALT 노브를 톡 누르거나 ‘대신 해 주기’를 누르면 21,000으로 맞춰집니다. 30초쯤 그대로 두면 동료 조종사가 대신 맞추고 화면 아래 자막으로 알려 줍니다.',
     }),
     {
       ph: 0,
@@ -2346,9 +2301,8 @@ const targets = (s) =>
     ? s.cl[clRow(s)][4] || []
     : s.tg || s.chk || (s.do ? s.do.map((d) => d[0]) : s.pressAll || (s.press ? [s.press] : []));
 const heard = (s) => !s.radio || s.rd >= s.radio.length;
-// gate: 때가 되기 전에는 미리 맞춰 두어도 끝난 것으로 치지 않는다(허가받기 전의 고도)
 const done = (s) =>
-  (s.wait && !s.wait() && (s.gate || !(s.do && s.do.every((d) => V(d[0]) === d[1])))) || (s.radio && !heard(s) && s.out)
+  (s.wait && !s.wait() && !(s.do && s.do.every((d) => V(d[0]) === d[1]))) || (s.radio && !heard(s) && s.out)
     ? false
     : s.chk
       ? !!s.seen

@@ -1,6 +1,6 @@
 // 무전과 호출 문구를 모아 [말하는 쪽, 화면 글] 목록으로 내놓는다. scripts/voices.mjs와 검사가 함께 쓴다
 import { readFileSync } from 'node:fs';
-import { PROCS, PAS, MATE_SAY } from './load.mjs';
+import { PROCS, PAS } from './load.mjs';
 export function voiceLines() {
   const out = new Map();
   const add = (who, en) => out.set(who + '|' + en, [who, en]);
@@ -9,7 +9,6 @@ export function voiceLines() {
       for (const [who, en] of s.radio || []) add(who, en);
     }
   for (const [who, l] of Object.values(PAS)) for (const t of l) add(who, t);
-  for (const t of Object.values(MATE_SAY)) add('CALL', t);
   const f = ['flight', 'route']
     .map((n) => readFileSync(new URL(`../public/js/${n}.js`, import.meta.url), 'utf8'))
     .join('\n');

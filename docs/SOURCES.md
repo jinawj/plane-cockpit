@@ -21,6 +21,10 @@
 - [ENR 3.3](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-ENR-3.3-en-GB.html): 항공로 Y711의 지점 좌표(MONSI~ELPOS). 구간 거리는 2022-12-15판에서 읽은 값 그대로이고 이번에는 다시 읽지 않았습니다
 - 착지 표지(조준점 400m, 접지구역 150m 간격): ICAO Annex 14를 옮긴 2차 자료([Annex 14 실무 지침 사본](https://www.iacm.gov.mz/uploads/regulations/regulation-1767602225252-237425438.pdf), [SKYbrary](https://skybrary.aero/articles/touchdown-zone-tdz))의 검색 요약으로 확인했습니다. 원문 표를 직접 읽지는 못했습니다
 - 화면의 PAPI는 활주로 시작에서 360m입니다. 실제 위치(AIP의 MEHT로 계산하면 400m 안팎)보다 조금 앞인데, 이 화면의 착륙 길(시작점 통과 50ft)에 맞춘 값입니다
+- 공항 주변 도로와 건물(`public/js/city.js`): [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). 2027-01-02에 Overpass API(`https://overpass-api.de/api/interpreter`)로 받았고, 사용 조건은 같은 날 저작권 안내 쪽에서 확인했습니다(출처를 밝히고, 고친 자료도 같은 조건으로 나눈다). 줄인 결과만 저장소에 있습니다
+  - 범위(남,서,북,동): 김포 37.47,126.70,37.63,126.90, 제주 33.44,126.38,33.53,126.62. 파일 이름: `gimpo-buildings.json`, `gimpo-roads.json`, `jeju-buildings.json`, `jeju-roads.json`(합쳐 약 58MB)
+  - 건물: `[out:json];way[building](범위);out tags geom;`, 도로: `[out:json];way[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified)(_link)?$"](범위);out tags geom;`
+  - 높이나 층수가 적힌 건물은 김포 48,430채 가운데 15,701채, 제주 11,833채 가운데 963채입니다. 나머지 높이는 종류와 넓이로 어림했습니다
 - 활주로, 유도로, 터미널, 해안선의 좌표: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
 - 참고: [김포](https://en.wikipedia.org/wiki/Gimpo_International_Airport), [제주](https://en.wikipedia.org/wiki/Jeju_International_Airport), [경로 1](https://jetstreamvirtual.com/routes/jja-rkss-rkpc), [경로 2](https://flightplandatabase.com/plan/7118491)
 
