@@ -27,6 +27,7 @@ const WHO = {
   '지상 관제': ['af_bella', 1.1],
   관제탑: ['bm_george', 1.12],
   '출발 관제': ['af_sarah', 1.12],
+  '인천 관제소': ['am_eric', 1.12],
   '접근 관제': ['bm_fable', 1.12],
   CALL: ['am_puck', 1.1],
   '기내방송(객실 승무원)': ['ko:F2', 0.94],
@@ -79,6 +80,9 @@ const speak = (t) =>
     .replace(/GARAM 320/g, 'Gah-rahm three two zero')
     .replace(/Jeju/g, 'Jeh-joo')
     .replace(/Gimpo/g, 'Gim-po')
+    .replace(/Incheon/g, 'In-chun')
+    .replace(/\bDOTOL\b/g, 'Doh-tol')
+    .replace(/\bYUMIN\b/g, 'Yoo-min')
     .replace(/\bILS\b/g, 'I L S')
     .replace(/^V 1$/, 'V one!')
     .replace(/decel/, 'dee-sell')

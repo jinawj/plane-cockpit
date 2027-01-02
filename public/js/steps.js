@@ -1,7 +1,8 @@
 /* 시동 절차. do: [조작장치, 목표값] / press: 누르는 버튼 / chk: 눈으로 확인만 하는 단계 */
 'use strict';
 let order = [1, 2],
-  late = 0; // 1이면 1번만 켜고 활주하다가 활주로 가까이에서 2번을 켠다
+  late = 0, // 1이면 1번만 켜고 활주하다가 활주로 가까이에서 2번을 켠다
+  via = 0; // 1이면 순항에서 그대로 이어 온 착륙
 const PH0 = ['전원 넣기', '조종석 준비', '시동 직전', '엔진 시동', '시동 후'];
 const fill = (p) => {
   S.page = p;
@@ -571,6 +572,19 @@ const PAS = {
       '좌석벨트 표시등이 꺼진 뒤에도 갑자기 흔들릴 수 있으니, 자리에서는 항상 좌석벨트를 매 주십시오.',
     ],
   ],
+  cruise: [
+    PAF,
+    [
+      'Ladies and gentlemen, this is your captain speaking.',
+      'We have reached our cruising altitude of twenty eight thousand feet, and we expect to land in Jeju in about thirty minutes.',
+      'Please keep your seat belt fastened while you are seated. Thank you for flying with us.',
+    ],
+    [
+      '손님 여러분, 기장입니다.',
+      '순항고도 28,000피트에 올랐습니다. 제주에는 30분쯤 뒤에 도착할 예정입니다.',
+      '자리에 앉아 계실 때는 좌석벨트를 매 주시기 바랍니다. 저희 항공편을 이용해 주셔서 감사합니다.',
+    ],
+  ],
   descent: [
     PAC,
     [
@@ -1114,6 +1128,7 @@ const mkTO = () => [
   {
     ph: 2,
     t: 'LEVEL 5000',
+    nx: 1,
     a: '수평비행까지',
     out: 1,
     need: () => S.fl.alt > 4980,
@@ -1128,11 +1143,386 @@ const mkTO = () => [
       [ME, 'Climb flight level two one zero, GARAM 320.', '비행고도 210까지 상승, 가람 320.', ''],
     ],
     pa: 'climb',
-    d: '여기까지가 이륙입니다. 실제로는 더 올라가 한 시간 가까이 남쪽으로 날아갑니다. 지루한 순항은 건너뛰고, 다음 절차는 제주공항 앞에서 시작합니다.',
+    d: '여기까지가 이륙입니다. 비행기는 그대로 남쪽으로 날아갑니다. 이어지는 절차에서 28,000 ft까지 올라가 제주로 갑니다.',
   },
 ];
 
-const mkLD = () => [
+/* ── 상승, 순항, 강하 ── 비행기는 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신한다(app.js의 mate).
+   관제 허가 고도와 순서는 지어낸 예시이고, 지점과 고도 제한, 주파수는 항공정보간행물의 값이다 */
+const ACC = '인천 관제소';
+// 무전을 다 듣고 나서 넘어간다
+const hr = (s) => {
+  const n = s.need;
+  s.need = function () {
+    return heard(this) && (!n || !!n());
+  };
+  return s;
+};
+const ALT = (ph, ft, o) =>
+  hr({ ph, t: 'ALT', a: `${ft.toLocaleString('en')} ft`, ...put({ falt: ft / 1000 - 1 }), ...o });
+const apCL = (ph, d, o) => ({
+  ...CL(ph, 'APPROACH', d, [
+    ['Baro reference', '기압값', 'One zero one three, set.', '1013으로 맞췄습니다.', ['baroL', 'baroR'], baroOK],
+    ['Seat belts', '좌석벨트 표시', 'On.', '켰습니다.', ['seatb'], () => V('seatb')],
+    ['Minimum', '결정 높이', 'Two hundred, set.', '200피트로 맞췄습니다.', ['pfdL']],
+    ['Auto brake', '자동 브레이크', 'Medium.', 'MED입니다.', ['abmed'], () => V('abmed')],
+    ['Engine mode selector', '엔진 모드 선택기', 'Norm.', 'NORM입니다.', ['mode'], () => V('mode') === 1],
+  ]),
+  ...o,
+});
+const std = (k) => (S.sel.stdL = S.sel.stdR = k);
+const mkCR = () =>
+  [
+    ALT(0, 21000, {
+      d: '출발 관제가 비행고도 210까지 올라가라고 했습니다. FCU의 ALT 노브를 돌려 새 고도를 넣으면 자동조종이 다시 올라갑니다. 자동조종은 이 창의 고도를 절대 넘지 않습니다.',
+    }),
+    {
+      ph: 0,
+      t: 'LAND, SEAT BELTS',
+      a: 'RETRACT, OFF',
+      ...put({ landl: 0, landr: 0, seatb: 0 }),
+      wait: () => S.fl.alt > 10000,
+      d: '10,000 ft를 지나면 착륙등을 접고, 흔들림이 없으면 좌석벨트 표시를 끕니다. 이 높이 아래에서는 다른 비행기와 새가 많아 등을 켜고 250노트를 넘지 않습니다. 이제 300노트까지 속도를 올립니다.',
+    },
+    {
+      ph: 0,
+      t: 'BARO REF',
+      a: 'STD로 당기기',
+      tg: ['baroL', 'baroR'],
+      auto: () => std(1),
+      need: () => S.sel.stdL && S.sel.stdR,
+      wait: () => S.fl.alt > 14000,
+      d: '한국의 전이고도는 14,000 ft입니다. 여기부터는 모든 비행기가 같은 표준기압 1013으로 높이를 잽니다. 지역마다 다른 기압을 쓰면 서로의 높이를 잘못 알 수 있기 때문입니다. 두 사람의 기압 노브를 모두 당깁니다.',
+    },
+    {
+      ...hr(
+        tuneStep(0, '126.175', '인천 관제소', '공항 둘레를 벗어나 항로를 맡는 관제소(군산 구역)로 넘어갑니다.', [
+          [
+            DEP,
+            'GARAM 320, contact Incheon Control, one two six decimal one seven five.',
+            '가람 320, 인천 관제소 126.175로 연락하세요.',
+            '항로 관제소는 넓은 하늘을 구역으로 나누어 맡습니다.',
+          ],
+          [ME, 'One two six decimal one seven five, GARAM 320.', '126.175, 가람 320.', ''],
+        ]),
+      ),
+      wait: () => S.fl.alt > 16000,
+    },
+    {
+      ph: 0,
+      t: 'INCHEON CONTROL',
+      a: '첫 교신',
+      out: 1,
+      radio: [
+        [
+          ME,
+          'Incheon Control, GARAM 320, climbing flight level two one zero.',
+          '인천 관제소, 가람 320, 비행고도 210으로 상승 중입니다.',
+          '',
+        ],
+        [
+          ACC,
+          'GARAM 320, Incheon Control, radar contact, climb to flight level two eight zero.',
+          '가람 320, 인천 관제소입니다. 레이더에 보입니다. 비행고도 280까지 상승하세요.',
+          '비행고도 280은 표준기압으로 잰 28,000 ft입니다. 오늘의 순항고도입니다.',
+        ],
+        [ME, 'Climb flight level two eight zero, GARAM 320.', '비행고도 280까지 상승, 가람 320.', ''],
+      ],
+      d: '새 관제사에게는 내 이름과 지금 향하는 고도를 먼저 알립니다. 그래야 레이더에 보이는 점과 비행기를 맞춰 볼 수 있습니다.',
+    },
+    ALT(0, 28000, {
+      d: '허가받은 고도를 넣습니다. 조종하지 않는 조종사도 PFD 위쪽에 새 숫자가 뜨는지 함께 봅니다. 고도를 잘못 넣는 실수를 막으려는 것입니다.',
+    }),
+    {
+      ...hr(
+        tuneStep(0, '132.150', '인천 관제소(높은 고도)', '같은 구역도 비행고도 255를 넘으면 맡는 관제사가 바뀝니다.', [
+          [
+            ACC,
+            'GARAM 320, contact Incheon Control, one three two decimal one five.',
+            '가람 320, 인천 관제소 132.15로 연락하세요.',
+            '',
+          ],
+          [ME, 'One three two decimal one five, GARAM 320.', '132.15, 가람 320.', ''],
+        ]),
+      ),
+      wait: () => S.fl.alt > 25000,
+    },
+    {
+      ph: 0,
+      t: 'LEVEL 28000',
+      a: '순항고도까지',
+      out: 1,
+      fly: 1,
+      need: () => S.fl.alt > 27900,
+      radio: [
+        [
+          ME,
+          'Incheon Control, GARAM 320, climbing flight level two eight zero.',
+          '인천 관제소, 가람 320, 비행고도 280으로 상승 중입니다.',
+          '',
+        ],
+        [ACC, 'GARAM 320, radar contact.', '가람 320, 레이더에 보입니다.', ''],
+      ],
+      d: '24,500 ft쯤부터는 노트 대신 소리 속도의 비율인 마하로 속도를 맞춥니다. PFD 왼쪽 아래에 .78처럼 나옵니다. 공기가 묽어져 계기 속도는 줄어도 땅 위를 지나는 속도(ND의 GS)는 오히려 빨라집니다.',
+    },
+    {
+      ph: 1,
+      t: 'ECAM CRUISE',
+      a: '계통 확인',
+      chk: ['ewd', 'sd'],
+      pa: 'cruise',
+      d: '순항에 들면 조종사는 주로 지켜봅니다. 아래쪽 ECAM에 연료 사용량, 객실 고도, 객실 온도가 한 화면으로 나옵니다. 바깥은 28,000 ft지만 객실은 5,600 ft쯤의 산 위와 비슷하게 눌러 둡니다.',
+    },
+    {
+      ph: 1,
+      t: 'MCDU PROG',
+      a: '남은 길 확인',
+      tg: ['Lpg1', 'mcduL'],
+      auto: () => (S.page = 'PROG'),
+      need: () => S.page === 'PROG',
+      d: 'PROG 페이지에서 다음 지점과 도착까지 남은 시간을 봅니다. ND의 초록 선을 따라 한반도 서쪽을 곧장 남쪽으로 내려가는 중이고, 오른쪽은 서해, 왼쪽은 내륙입니다.',
+    },
+    {
+      ph: 1,
+      t: 'FUEL CHECK',
+      a: 'ECAM FUEL 키',
+      tg: ['ec5', 'sd'],
+      auto: () => (S.sd = 'FUEL'),
+      need: () => S.sd === 'FUEL',
+      end: () => S.sd === 'FUEL' && later(() => S.sd === 'FUEL' && (S.sd = null), 9000),
+      d: '긴 비행에서는 정해진 지점마다 남은 연료를 계획과 견줍니다. 두 날개의 양이 비슷한지, 쓴 양과 남은 양을 더하면 처음 양이 되는지 봅니다. 안 맞으면 새는 것일 수 있습니다.',
+    },
+    {
+      ...hr(
+        tuneStep(1, '123.725', '인천 관제소(광주 구역)', '남쪽으로 내려와 다음 구역으로 넘어갑니다.', [
+          [
+            ACC,
+            'GARAM 320, contact Incheon Control, one two three decimal seven two five.',
+            '가람 320, 인천 관제소 123.725로 연락하세요.',
+            '',
+          ],
+          [ME, 'One two three decimal seven two five, GARAM 320.', '123.725, 가람 320.', ''],
+        ]),
+      ),
+      wait: () => S.fl.dr > 118,
+    },
+    hr({
+      ph: 1,
+      t: 'AUTO BRK',
+      a: 'MED',
+      ...put({ abmed: 1 }),
+      wait: () => S.fl.dr > 132,
+      radio: [
+        [
+          ME,
+          'Incheon Control, GARAM 320, maintaining flight level two eight zero.',
+          '인천 관제소, 가람 320, 비행고도 280을 유지하고 있습니다.',
+          '',
+        ],
+        [ACC, 'GARAM 320, radar contact.', '가람 320, 레이더에 보입니다.', ''],
+      ],
+      d: '내려가기 전, 한가할 때 착륙 준비를 미리 끝냅니다. 자동 브레이크는 마른 활주로면 LO, 젖었거나 짧으면 MED를 씁니다.',
+    }),
+    {
+      ph: 1,
+      t: 'MINIMUM',
+      a: '200 ft 확인',
+      chk: ['pfdL'],
+      d: '활주로가 보이지 않으면 다시 올라가야 하는 높이입니다. 실제로는 도착 공항의 날씨를 듣고 MCDU의 PERF 페이지에 기압과 함께 넣습니다.',
+    },
+    {
+      ph: 1,
+      t: 'APPROACH BRIEFING',
+      a: '접근 설명하기',
+      out: 1,
+      radio: [
+        [
+          ME,
+          'Approach briefing. DOTOL two papa arrival, ILS runway zero seven. Minimum two hundred feet.',
+          '접근을 설명하겠습니다. 도톨 2P 도착 절차, 활주로 07 ILS 접근, 결정 높이 200피트입니다.',
+          '조종할 사람이 어떻게 내려갈지 말로 설명해, 두 사람이 같은 그림을 그립니다.',
+        ],
+        [
+          ME,
+          'If we go around, I call go around, flaps.',
+          '다시 올라가야 하면 제가 ‘고 어라운드, 플랩’이라고 말하겠습니다.',
+          '착륙을 포기하는 경우를 미리 약속해 두면 급할 때 망설이지 않습니다.',
+        ],
+        [MATE, 'Understood. No questions.', '알겠습니다. 질문 없습니다.', ''],
+      ],
+      d: '도톨(DOTOL)은 제주 북쪽 바다 위의 지점입니다. 여기서 추자도 동쪽을 지나 제주도 서쪽에서 활주로 07로 들어갑니다.',
+    },
+    {
+      ph: 1,
+      t: 'DESCENT CLEARANCE',
+      a: '강하 허가 받기',
+      out: 1,
+      wait: () => S.fl.togo < TDG + 20,
+      radio: [
+        [ME, 'Incheon Control, GARAM 320, request descent.', '인천 관제소, 가람 320, 강하를 요청합니다.', ''],
+        [
+          ACC,
+          'GARAM 320, descend to flight level one four zero.',
+          '가람 320, 비행고도 140까지 내려가세요.',
+          '내려갈 때도 한 번에 끝까지가 아니라, 다른 비행기를 피해 계단처럼 허가합니다.',
+        ],
+        [ME, 'Descend flight level one four zero, GARAM 320.', '비행고도 140까지 강하, 가람 320.', ''],
+      ],
+      d: 'ND 초록 선 위의 흰 화살표가 내려가기 시작할 곳(T/D)입니다. 비행관리컴퓨터가 활주로에서 거꾸로 계산합니다. 너무 늦게 내려가면 높고 빠른 채로 공항에 닿습니다.',
+    },
+    ALT(1, 14000, {
+      d: '허가받은 고도를 먼저 넣어 둡니다. 여기서는 흰 화살표에 닿으면 저절로 내려가지만, 실제 비행기에서는 그때 조종사가 ALT 노브를 눌러야 내려갑니다.',
+    }),
+    {
+      ph: 2,
+      t: 'TOP OF DESCENT',
+      a: '내려가기 시작',
+      out: 1,
+      fly: 1,
+      need: () => S.fl.dsc && S.fl.alt < 27000,
+      live: () => [
+        ['내려가기 시작하는 곳(T/D)에 닿기', S.fl.dsc],
+        ['추력이 아이들로 줄고 기수가 숙여짐', S.fl.dsc && S.fl.thr < 40],
+        ['27,000 ft 통과', S.fl.dsc && S.fl.alt < 27000],
+      ],
+      d: '엔진 힘을 거의 빼고 높이를 속도로 바꾸며 미끄러지듯 내려갑니다. 연료를 가장 적게 쓰는 방법입니다.',
+    },
+    {
+      ...hr(
+        tuneStep(2, '124.525', '인천 관제소(제주 북쪽 구역)', '남해로 나서면 제주 쪽 구역이 맡습니다.', [
+          [
+            ACC,
+            'GARAM 320, contact Incheon Control, one two four decimal five two five.',
+            '가람 320, 인천 관제소 124.525로 연락하세요.',
+            '',
+          ],
+          [ME, 'One two four decimal five two five, GARAM 320.', '124.525, 가람 320.', ''],
+        ]),
+      ),
+      wait: () => S.fl.togo < 92,
+    },
+    ALT(2, 9000, {
+      wait: () => S.fl.togo < 82,
+      radio: [
+        [
+          ME,
+          'Incheon Control, GARAM 320, descending flight level one four zero.',
+          '인천 관제소, 가람 320, 비행고도 140으로 강하 중입니다.',
+          '',
+        ],
+        [
+          ACC,
+          'GARAM 320, radar contact, descend to nine thousand feet, Jeju QNH one zero one three.',
+          '가람 320, 레이더에 보입니다. 9,000피트까지 내려가세요. 제주 기압 1013.',
+          '14,000 ft 아래에서는 비행고도 대신 피트로 말하고, 그 지역의 기압을 함께 알려 줍니다.',
+        ],
+        [
+          ME,
+          'Descend nine thousand feet, QNH one zero one three, GARAM 320.',
+          '9,000피트까지 강하, 기압 1013, 가람 320.',
+          '',
+        ],
+      ],
+      d: '도착 절차에는 지점마다 고도 제한이 있습니다. PC726에서는 9,000 ft 이하, BIROM에서는 7,000 ft입니다(항공정보간행물).',
+    }),
+    {
+      ph: 2,
+      t: 'BARO REF',
+      a: 'QNH로 누르기',
+      tg: ['baroL', 'baroR'],
+      auto: () => (std(0), (S.v.baroL = S.v.baroR = 5)),
+      need: () => !S.sel.stdL && !S.sel.stdR,
+      wait: () => S.fl.alt < 14000,
+      d: '올라갈 때와 반대입니다. 비행고도 140(전이면)을 지나 내려가면 표준기압을 풀고 제주공항의 기압으로 바꿉니다. 이제 고도계는 바다에서 잰 실제 높이를 가리킵니다. 1013은 예시라서 숫자가 그대로입니다.',
+    },
+    {
+      ph: 2,
+      t: 'LAND, SEAT BELTS',
+      a: 'ON, ON',
+      ...put({ landl: 2, landr: 2, seatb: 1 }),
+      wait: () => S.fl.alt < 10600,
+      pa: 'descent',
+      d: '10,000 ft 아래로 내려가기 전에 착륙등과 좌석벨트 표시를 켜고 250노트로 줄입니다. 딩 소리를 듣고 승무원이 객실 정리를 시작합니다.',
+    },
+    {
+      ...hr(
+        tuneStep(3, '121.200', '제주 접근 관제', '항로 관제소가 공항 둘레를 맡는 접근 관제로 넘겨줍니다.', [
+          [
+            ACC,
+            'GARAM 320, contact Jeju Approach, one two one decimal two.',
+            '가람 320, 제주 접근 관제 121.2로 연락하세요.',
+            '',
+          ],
+          [ME, 'One two one decimal two, GARAM 320.', '121.2, 가람 320.', ''],
+        ]),
+      ),
+      wait: () => S.fl.togo < 50,
+    },
+    ALT(3, 7000, {
+      radio: [
+        [
+          ME,
+          'Jeju Approach, GARAM 320, descending nine thousand feet.',
+          '제주 접근 관제, 가람 320, 9,000피트로 강하 중입니다.',
+          '',
+        ],
+        [
+          APP,
+          'GARAM 320, Jeju Approach, radar contact, descend to seven thousand feet, expect ILS runway zero seven.',
+          '가람 320, 제주 접근 관제입니다. 레이더에 보입니다. 7,000피트까지 내려가세요. 활주로 07 ILS 접근을 예상하세요.',
+          '',
+        ],
+        [ME, 'Descend seven thousand feet, GARAM 320.', '7,000피트까지 강하, 가람 320.', ''],
+      ],
+      d: '제주에는 도착하는 비행기가 많습니다. 접근 관제는 길이와 속도를 조금씩 바꿔 비행기를 한 줄로 세웁니다. 이 길에서는 MANBA 지점까지 220노트로 줄입니다.',
+    }),
+    apCL(3, '접근을 시작하기 전에 읽습니다. 기압값은 두 사람이 모두 답합니다.', {
+      wait: () => S.fl.togo < 42,
+      fix: () => (
+        std(0),
+        setAll({ baroL: 5, baroR: 5, seatb: 1, mode: 1 }),
+        (S.v.abmed = 1),
+        (S.v.ablo = S.v.abmax = 0)
+      ),
+    }),
+    ALT(3, 3000, {
+      wait: () => S.fl.togo < 33,
+      radio: [
+        [
+          APP,
+          'GARAM 320, proceed direct YUMIN, cross YUMIN at or above four thousand feet, descend to three thousand feet, cleared ILS approach runway zero seven.',
+          '가람 320, 유민으로 곧장 가세요. 유민은 4,000피트 이상으로 지나고, 3,000피트까지 내려가세요. 활주로 07 ILS 접근을 허가합니다.',
+          'ILS는 활주로에서 쏘는 전파 길입니다. 접근 허가와 착륙 허가는 다릅니다. 아직 착륙하라는 말은 아닙니다.',
+        ],
+        [
+          ME,
+          'Direct YUMIN at or above four thousand, descend three thousand, cleared ILS approach runway zero seven, GARAM 320.',
+          '유민으로 직행, 4,000피트 이상, 3,000피트까지 강하, 활주로 07 ILS 접근 허가 받았습니다. 가람 320.',
+          '',
+        ],
+      ],
+      d: '제주도 서쪽 바다를 남쪽으로 내려가 섬의 서쪽 끝에서 왼쪽으로 돌아 활주로와 나란해집니다. 왼쪽 앞에 한라산이 보입니다.',
+    }),
+    {
+      ph: 3,
+      t: 'FLAPS',
+      a: '1',
+      ...put({ flap: 1 }),
+      wait: () => S.fl.togo < 18,
+      v: 1,
+      d: '느린 속도에서도 떠 있을 수 있게 날개를 조금씩 넓힙니다. 플랩마다 넘으면 안 되는 속도가 있어 줄어든 다음에 내립니다.',
+    },
+  ].map((s) => ({ nx: 1, ...s }));
+
+// via가 1이면 순항에서 이어 온 접근이라 강하하면서 끝낸 준비는 다시 하지 않는다
+const mkLD = () =>
+  via
+    ? ldAll()
+        .slice(4)
+        .filter((s) => !(s.ph === 0 && s.a === '1'))
+        .map((s) => (s.pa === 'descent' ? { ...s, pa: 0 } : s))
+    : ldAll();
+const ldAll = () => [
   {
     ph: 0,
     t: 'AUTO BRK',
@@ -1151,13 +1541,7 @@ const mkLD = () => [
     v: 1,
     d: '높은 곳에서는 모두 같은 표준기압으로 날다가, 내려오면서 비행고도 140(전이면)을 지나면 제주공항의 기압값으로 바꿉니다. 1013은 예시입니다. MINIMUM은 활주로가 보이지 않으면 다시 올라가야 하는 높이입니다.',
   },
-  CL(0, 'APPROACH', '접근을 시작하기 전에 읽습니다. 기압값은 두 사람이 모두 답합니다.', [
-    ['Baro reference', '기압값', 'One zero one three, set.', '1013으로 맞췄습니다.', ['baroL', 'baroR'], baroOK],
-    ['Seat belts', '좌석벨트 표시', 'On.', '켰습니다.', ['seatb'], () => V('seatb')],
-    ['Minimum', '결정 높이', 'Two hundred, set.', '200피트로 맞췄습니다.', ['pfdL']],
-    ['Auto brake', '자동 브레이크', 'Medium.', 'MED입니다.', ['abmed'], () => V('abmed')],
-    ['Engine mode selector', '엔진 모드 선택기', 'Norm.', 'NORM입니다.', ['mode'], () => V('mode') === 1],
-  ]),
+  apCL(0, '접근을 시작하기 전에 읽습니다. 기압값은 두 사람이 모두 답합니다.'),
   {
     ph: 0,
     t: 'APPROACH',
@@ -1204,7 +1588,7 @@ const mkLD = () => [
     t: 'FLAPS',
     a: '2',
     ...put({ flap: 2 }),
-    wait: () => S.fl.z < 9.9 * NM,
+    wait: () => (S.fl.rt && !S.fl.cap ? S.fl.togo : S.fl.z / NM) < 9.9,
     nx: 1,
     v: 1,
     d: '활공로를 타기 전에 2까지 내립니다. 보라색 세로 표시가 가운데로 오면 내려가기 시작합니다.',
@@ -1816,6 +2200,16 @@ const PROCS = {
     mk: mkTO,
     pre: 'hold',
     h: '이륙했습니다',
+    e: '',
+    nx: 'cr',
+  },
+  cr: {
+    n: '상승·순항·강하',
+    s: '5,000 ft에서 28,000 ft로, 제주 앞까지',
+    ph: ['상승', '순항', '강하', '접근 준비'],
+    mk: mkCR,
+    pre: 'clb',
+    h: '제주 앞까지 왔습니다',
     e: '',
     nx: 'ld',
   },

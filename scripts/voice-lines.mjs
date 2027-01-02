@@ -9,7 +9,9 @@ export function voiceLines() {
       for (const [who, en] of s.radio || []) add(who, en);
     }
   for (const [who, l] of Object.values(PAS)) for (const t of l) add(who, t);
-  const f = readFileSync(new URL('../public/js/flight.js', import.meta.url), 'utf8');
+  const f = ['flight', 'route']
+    .map((n) => readFileSync(new URL(`../public/js/${n}.js`, import.meta.url), 'utf8'))
+    .join('\n');
   for (const m of f.matchAll(/callout\('([^']+)'/g)) add('CALL', m[1]);
   for (const m of f.matchAll(/auto\('([^']+)'/g)) add('AIR', m[1]);
   // 고도 호출 목록: [[높이, '영어', '뜻'], …]

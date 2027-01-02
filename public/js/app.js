@@ -45,7 +45,18 @@
   const keepRun = () => {
     mem.run =
       st.step > 0 && st.step < STEPS.length
-        ? { S, proc, full: st.full, step: st.step, t: STEPS[st.step].t, order, late, log: sim.log, tested: S.tested }
+        ? {
+            S,
+            proc,
+            full: st.full,
+            step: st.step,
+            t: STEPS[st.step].t,
+            order,
+            late,
+            via,
+            log: sim.log,
+            tested: S.tested,
+          }
         : null;
     keep();
   };
@@ -841,6 +852,7 @@
     [TWR]: [1, 0.85],
     [DEL]: [2, 1.05],
     [RMP]: [3, 0.9],
+    [ACC]: [1, 1],
   };
   // 체크리스트에서 지금 답할 항목의 장치가 답과 다르게 놓여 있는가
   const clBad = (s) => {
@@ -899,12 +911,45 @@
     // 무전과 호출 자막이 먼저다
     if (pa.i >= 0 && $('sub').hidden && st.tab === 'proc') sub(pa.who, pa.l[pa.i], pa.ko?.[pa.i] || '', pa.left * 1000);
   }
+  // 절차 카드를 보고 있는가. 아니면 시점과 열어 둔 설명을 건드리지 않는다
+  const calm2 = () => !!cur() && !st.sel;
   /* 0.25초마다: 자막, 저절로 나오는 무전, 다음 단계로 넘기기 */
+  /* 항로 비행 중에는 비행기가 기다리지 않는다. 할 일을 한동안 그대로 두면 동료 조종사가 대신한다.
+     다음 할 일까지 밀려 있으면 서두른다 */
+  function mate(s) {
+    const left = s.radio && s.out && !heard(s),
+      late = STEPS[st.step + 1]?.wait?.();
+    s.mt = s.mt || clk();
+    if (clk() < s.mt + (late ? 9000 : MATE_T)) return;
+    if (left) {
+      // 한 마디씩 대신 주고받는다
+      if (clk() < (s.rt0 || 0) + 1500) return;
+      if (s.cl && clBad(s)) s.fix?.();
+      if (!s.helped) helped(s);
+      return radioNext(s);
+    }
+    if (s.do ? s.do.every((d) => V(d[0]) === d[1]) : s.chk ? s.seen : s.need && !s.auto) return;
+    if (s.auto && s.radio && s.need && s.mtd) return; // 무전이 끝나기를 기다리는 중
+    s.mtd = 1;
+    if (s.chk) s.seen = 1;
+    else if (s.do) s.do.forEach(([id, v]) => (S.v[id] = v));
+    else if (s.auto) s.auto();
+    helped(s);
+    flush();
+    after();
+  }
+  const MATE_T = 30000;
+  const helped = (s) => {
+    s.helped = 1;
+    S.fl.mate = (S.fl.mate || 0) + 1;
+    toast(`동료 조종사가 대신합니다: ${s.t} ${s.a}`);
+  };
   let callWas = null,
     waitWas = '';
   function procTick() {
     const f = S.fl,
-      s = cur();
+      bg = proc === 'cr' && f.ph === 'enr', // 순항 절차는 다른 화면을 보고 있어도 흘러간다
+      s = bg ? STEPS[st.step] : cur();
     if (f.call && f.call !== callWas) sub(f.call.by, f.call.en, f.call.ko, 4200);
     callWas = f.call;
     paTick();
@@ -922,11 +967,12 @@
     if (autoRadio(s) && ready && s.rd < s.radio.length && clk() > (s.rt0 || 0)) radioNext(s);
     if (s.wait && ready && !s.came) {
       s.came = 1;
-      if (!done(s)) showStep();
+      if (!done(s) && (!bg || calm2())) showStep();
     }
-    if (s.nx && done(s) && !st.sel) {
+    if (bg && ready && !done(s) && !s.fly) mate(s);
+    if (s.nx && done(s) && (bg || !st.sel)) {
       s.nxT = s.nxT || clk() + 900;
-      if (clk() > s.nxT) gotoStep(st.step + 1, false, true);
+      if (clk() > s.nxT) gotoStep(st.step + 1, false, calm2() ? 1 : 2);
     }
   }
   /* 일시정지: 비행기, 계통, 절차, 무전과 소리가 그 자리에서 멈춘다. 둘러보기와 설명 읽기는 된다 */
@@ -964,6 +1010,54 @@
       !s || s !== ffS || S.fl.wait || S.fl.stop || (s.wait && !s.wait() ? false : s.fly ? !s.need || s.need() : true)
     );
   };
+  /* 순항 건너뛰기: 내려가기 전이면 강하 준비를 할 자리로, 내려가는 중이면 활주로 18해리 앞으로 간다.
+     [이어 갈 단계, 김포에서 온 거리] */
+  function jumpTo() {
+    const f = S.fl;
+    if (proc !== 'cr' || f.ph !== 'enr') return null;
+    const at = (t, a) => STEPS.findIndex((s) => s.t === t && (!a || s.a === a)),
+      [n, d] = f.dsc ? [at('FLAPS'), RLEN - 18.5] : [at('AUTO BRK'), RLEN - TDG - 24];
+    return st.step < n && f.dr < d - 3 ? [n, d] : null;
+  }
+  function jump() {
+    const to = jumpTo(),
+      f = S.fl;
+    if (!to) return;
+    if (sim.ff) skip(false);
+    const [n, d] = to,
+      min = plnAt(d, 1) - plnAt(Math.max(0, f.dr), 1),
+      down = f.dsc;
+    // 지나친 단계의 일은 모두 해 둔 것으로 한다
+    for (const s of STEPS.slice(st.step, n)) {
+      if (s.do) s.do.forEach(([id, v]) => (S.v[id] = v));
+      else if (s.auto) s.auto();
+      if (s.chk) s.seen = 1;
+      if (s.radio) s.rd = s.radio.length;
+      s.fix?.();
+      s.gone = s.came = s.paGo = 1;
+    }
+    S.sd = null;
+    paStop();
+    rtPlace(f, d);
+    const alt = down ? desAt(f.togo) : CRZ,
+      ias = down ? 210 : iasOf(MCRZ, CRZ);
+    Object.assign(f, {
+      alt,
+      ias,
+      vs: 0,
+      roll: 0,
+      pitch: down ? 3 : 2.5,
+      thr: down ? 32 : 81,
+      gs: tasOf(ias, alt) * KT,
+    });
+    [1, 2].forEach((e) => (S.fu[e] += min * (down ? 3.5 : 17)));
+    S.cz = alt * 0.2;
+    for (const k in S.v) movers[k]?.();
+    bridge();
+    repaint(true);
+    gotoStep(n);
+    toast(`${Math.round(min)}분을 건너뛰었습니다. 그동안 할 일은 모두 해 둔 상태입니다.`);
+  }
   /* ── 절차 시작할 때의 비행기 상태 ── */
   const RUN = {
     bat1: 1,
@@ -1038,6 +1132,14 @@
       S.sq = '2417';
       S.cab = S.toOK = S.memo = 1;
       flSet('to', '', { ap: 'ss', ...onPath('taxi', 1) });
+    } else if (pre === 'clb') {
+      Object.assign(v, air0, { falt: 4 });
+      S.gr = 0;
+      S.sq = '2417';
+      S.cz = 1000;
+      [1, 2].forEach((n) => ((S.eng[n].n1 = 70), (S.fu[n] = 260)));
+      flSet('to', 'enr', { alt: 5000, ias: 250, gs: 250 * KT, pitch: 3, thr: 62, dsc: 0 });
+      rtPlace(S.fl, 11);
     } else if (pre === 'app') {
       Object.assign(v, air0);
       S.gr = 0;
@@ -1076,12 +1178,18 @@
   }
   /* full: 실제 비행 따라가기. 한 구간이 끝나면 다음 구간으로 이어진다 */
   const FULL = Object.keys(PROCS).filter((k) => !PROCS[k].em);
+  // 앞 절차가 끝난 자리에서 그대로 날아 이어 갈 수 있는가
+  const flowing = (k) =>
+    st.step >= STEPS.length &&
+    ((k === 'cr' && proc === 'to' && /^(climb|cruise)$/.test(S.fl.ph)) ||
+      (k === 'ld' && proc === 'cr' && !!S.fl.rt && /^(enr|app)$/.test(S.fl.ph)));
   function startProc(k, from, full) {
     let at = 0;
     if (from) {
       // 저장한 뒤 절차의 순서가 바뀌었을 수 있다. 제목으로 자리를 찾고, 없으면 그 절차의 처음부터 한다
       order = from.order || order;
       late = from.late || 0;
+      via = from.via || 0;
       const L = PROCS[from.proc].mk();
       at = L[from.step]?.t === from.t ? from.step : L.findIndex((q) => q.t === from.t);
       if (at < 0) return startProc(from.proc, null, from.full);
@@ -1096,8 +1204,22 @@
       lastATC = S.fl.atc || '';
     } else {
       if (k !== 'taxi') late = 0;
+      const f = S.fl,
+        on = flowing(k);
+      via = +(on && k === 'ld');
       setProc(k);
-      prep(PROCS[k].pre);
+      if (on) {
+        // 날고 있는 비행기를 그대로 잇는다
+        if (k === 'cr') rtJoin(f);
+        else Object.assign(f, { on: 'ld', waits: 0, td: 0 });
+        S.cab = S.toOK = 0;
+      } else prep(PROCS[k].pre);
+      if (on) {
+        pause(false);
+        if (!full) st.menu = 0;
+        st.last = null;
+        return gotoStep(0, false, st.tab === 'proc' && !st.menu && !st.sel ? 1 : 2);
+      }
     }
     sim.speed = 4;
     pause(false);
@@ -1126,10 +1248,10 @@
     mem.run = null;
     keep();
     snd('ok');
-    // 이륙과 착륙 뒤에는 결과를 보여 주고, 나머지는 바로 이어 간다
-    if (nx && proc !== 'to' && proc !== 'ld') {
+    // 착륙 뒤에는 결과를 보여 주고, 나머지는 바로 이어 간다
+    if (nx && proc !== 'ld') {
       const was = STEPS;
-      toast(`${PROCS[proc].h}. 이어서 ${PROCS[nx].n}`);
+      toast(`${PROCS[proc].h}${proc === 'to' ? ` ${'★'.repeat(o.now)}` : ''}. 이어서 ${PROCS[nx].n}`);
       later(() => STEPS === was && st.full && startProc(nx, null, 1), 1600);
     }
   }
@@ -1145,8 +1267,9 @@
         h += `<p>바퀴가 닿을 때 1분에 ${f.td} ft 속도로 내려왔습니다. ${f.td < 260 ? '부드러운 착륙입니다.' : f.td < 400 ? '무난한 착륙입니다.' : '쿵 하고 닿았습니다. 30 ft에서 스틱을 조금 당겨 보세요.'}</p>`;
       h += '<p class="cap">비행 길은 미리 정해져 있습니다. 별은 할 일을 제때 했는지만 봅니다.</p>';
     }
-    if (st.full && proc === 'to')
-      h += '<p>여기서 제주 앞 12해리까지의 순항은 건너뜁니다. 다음은 접근과 착륙입니다.</p>';
+    if (proc === 'cr')
+      h += `<p>${f.mate ? `할 일 ${f.mate}가지를 동료 조종사가 대신했습니다.` : '할 일을 모두 직접 했습니다.'} 비행기는 그대로 날고 있으니 이어서 착륙해 보세요.</p>`;
+    if (proc === 'to') h += '<p>비행기는 그대로 남쪽으로 날고 있습니다.</p>';
     if (st.full && proc === 'off')
       h += '<p>김포에서 시동을 걸고 제주에서 전원을 끌 때까지 한 편을 모두 따라 했습니다.</p>';
     return h + (q.e ? `<p>${q.e}</p>` : '');
@@ -1341,7 +1464,9 @@
         if (sim.pause) f = '<button class="b p" data-go="unpause">계속하기</button>';
         else
           f =
-            `<button class="b" data-go="prev" ${st.step && !S.fl.ph && !S.fl.run ? '' : 'disabled'}>이전</button>` +
+            (jumpTo()
+              ? `<button class="b" data-go="jump">${S.fl.dsc ? '강하 건너뛰기' : '순항 건너뛰기'}</button>`
+              : `<button class="b" data-go="prev" ${st.step && !S.fl.ph && !S.fl.run ? '' : 'disabled'}>이전</button>`) +
             (ok
               ? `<button class="b p" data-go="next">다음</button>`
               : rl
@@ -1496,6 +1621,7 @@
     start: ['121.975', '121.500'],
     taxi: ['130.875', '121.975'],
     to: ['130.875', '121.975'],
+    cr: ['125.150', '118.100'],
     ld: ['121.200', '125.150'],
     park: ['118.550', '121.200'],
     off: ['121.675', '118.550'],
@@ -1504,6 +1630,7 @@
   };
   function setRF(n) {
     let [a, b] = RF0[proc] || ['121.500', '118.100'];
+    if (via) b = '124.525';
     for (const s of STEPS.slice(0, n)) if (s.f) [a, b] = [s.f, a];
     if (S.rf.L.a !== a) S.rf.L = { a, b };
   }
@@ -1512,7 +1639,7 @@
     n = clampv(n, 0, STEPS.length);
     if (was && n > st.step && was.end) was.end();
     st.step = n;
-    st.sel = null;
+    if (carry !== 2) st.sel = null;
     if (!resumed) setRF(n);
     if (!carry) st.last = st.fx = null; // 저절로 넘어간 단계에서는 방금 만진 장치 설명을 남겨 둔다
     const s = STEPS[n];
@@ -1532,7 +1659,7 @@
       }
     } else if (was) finish();
     if (s) keepRun();
-    showStep();
+    if (carry !== 2) showStep();
     after();
   }
   function reset() {
@@ -1558,7 +1685,7 @@
     render();
     paintRings();
   }
-  const WORK = ['do', 'radio', 'next', 'prev', 'skip'];
+  const WORK = ['do', 'radio', 'next', 'prev', 'skip', 'jump'];
   const onCard = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -1608,6 +1735,7 @@
       render();
       toast(HOWN[mem.how][1]);
     } else if (D.go === 'radio') radioNext(s);
+    else if (D.go === 'jump') jump();
     else if (D.go === 'skip') skip();
     else if (D.go === 'snd') sound(!SND.on);
     else if (D.go === 'voice') {
@@ -2386,7 +2514,8 @@
     if (!cont) {
       const h = !e.ctrlKey && !sim.pause && view.mode !== 'ext' && view.mode !== 'cab' && hit(e),
         c = h && !h.near && h.id && C[h.id];
-      whId = c && c.t === 'knob' && !c.fix && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
+      whId =
+        c && c.t === 'knob' && !c.fix && !NEEDPULL.test(c.id) && Math.max(c.w, c.h) / pxmm(c.p) >= 12 ? c.id : null;
       whQ = 0;
     }
     if (!whId) return false;

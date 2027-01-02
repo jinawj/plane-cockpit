@@ -25,7 +25,7 @@ function readPNG(f) {
     h = b.readUInt32BE(20),
     ch = { 2: 3, 6: 4 }[b[25]],
     id = [];
-  for (let p = 8; p < b.length; ) {
+  for (let p = 8; p < b.length;) {
     const n = b.readUInt32BE(p);
     if (b.toString('latin1', p + 4, p + 8) === 'IDAT') id.push(b.subarray(p + 8, p + 8 + n));
     p += 12 + n;
@@ -190,7 +190,16 @@ for (let y = box[1]; y < box[3]; y++)
 const vt = new Float64Array(nl + 1);
 for (const [p, v] of vote) if (lab[p] > 0) vt[lab[p]] += v;
 const landC = avg.map(([m], i) => (vt[i] ? vt[i] > 0 : m > 1));
-console.log('묶음', nl, '큰 묶음', avg.map((a, i) => [i, a[1], landC[i], vt[i]]).sort((a, b) => b[1] - a[1]).slice(0, 5).join(' / '));
+console.log(
+  '묶음',
+  nl,
+  '큰 묶음',
+  avg
+    .map((a, i) => [i, a[1], landC[i], vt[i]])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .join(' / '),
+);
 const hw = [px(126.1) * K, py(37.6) * K];
 const isLand = (x, y) => {
   const p = lab[y * w4 + x];

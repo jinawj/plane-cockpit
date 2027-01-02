@@ -16,13 +16,21 @@
 항공정보간행물(AIP)은 **2026년 12월 23일판**을 2027-01-02에 열어 확인했습니다. 지금은 달라졌을 수 있습니다.
 
 - [김포 RKSS](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKSS-en-GB.html): 활주로 길이와 방위, 주파수, ILS, 등화(32R에는 중심선등이 없음, 14R/32L에는 있음), 활주로 포장(32R 양 끝은 콘크리트), 출발 절차 목록(32L/R에서 Y711은 RNAV BULTI 2T)
-- [김포 출발 절차 도표](https://aim.koca.go.kr/eaipPub/Package/2026-11-12/pdf/AD/RKSS/(2-14)%20SID.pdf)(2026-11-12 도표): BULTI 2T의 지점 TD040~TD200의 좌표와 차례
+- [김포 출발 절차 도표](<https://aim.koca.go.kr/eaipPub/Package/2026-11-12/pdf/AD/RKSS/(2-14)%20SID.pdf>)(2026-11-12 도표): BULTI 2T의 지점 TD040~TD200의 좌표와 차례
 - [제주 RKPC](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKPC-en-GB.html): 활주로, 주파수, ILS, 07 활주로 등화(중심선등 15m 간격, 가장자리 등 60m 간격), 도착 유도로
 - [ENR 3.3](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-ENR-3.3-en-GB.html): 항공로 Y711의 지점 좌표(MONSI~ELPOS). 구간 거리는 2022-12-15판에서 읽은 값 그대로이고 이번에는 다시 읽지 않았습니다
 - 착지 표지(조준점 400m, 접지구역 150m 간격): ICAO Annex 14를 옮긴 2차 자료([Annex 14 실무 지침 사본](https://www.iacm.gov.mz/uploads/regulations/regulation-1767602225252-237425438.pdf), [SKYbrary](https://skybrary.aero/articles/touchdown-zone-tdz))의 검색 요약으로 확인했습니다. 원문 표를 직접 읽지는 못했습니다
 - 화면의 PAPI는 활주로 시작에서 360m입니다. 실제 위치(AIP의 MEHT로 계산하면 400m 안팎)보다 조금 앞인데, 이 화면의 착륙 길(시작점 통과 50ft)에 맞춘 값입니다
 - 활주로, 유도로, 터미널, 해안선의 좌표: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL)
 - 참고: [김포](https://en.wikipedia.org/wiki/Gimpo_International_Airport), [제주](https://en.wikipedia.org/wiki/Jeju_International_Airport), [경로 1](https://jetstreamvirtual.com/routes/jja-rkss-rkpc), [경로 2](https://flightplandatabase.com/plan/7118491)
+
+## 순항 경로 (S12)
+
+- 경로 지점과 고도 제한: [제주 도착 절차 DOTOL 2P](https://aim.koca.go.kr/eaipPub/Package/2026-12-23-AIRAC/html/eAIP/KR-AD-2.RKPC-en-GB.html)(2026-10-15 도표: PC726 9,000 ft 이하, BIROM 7,000 ft, MANBA 220노트, YUMIN 4,000 ft 이상 195노트, 10,000 ft 아래 250노트, 전이고도 14,000 ft, 전이면 FL140), ILS Z 활주로 07(2026-04-30 도표: LIMSO 2,900 ft, 강하각 3.0°)
+- 인천 관제소 구역 주파수: AIP ENR 2.1(2026-12-23판). Gunsan Low 126.175, Gunsan High 132.15, Gwangju High 123.725, Jeju North 124.525. 호출 이름 'Incheon Control'은 AIP에서 찾지 못했고 [IVAO 한국 지부 위키](https://wiki.xe.ivao.aero/South_Korea)(모의 관제망) 검색 요약에서만 확인했습니다
+- 순항고도 28,000 ft, 마하 .78, 상승·강하 비율, 허가 순서, 구역이 바뀌는 자리는 **예시이며 미검증**입니다
+- 해안선, 강, 도시 자리: [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자(ODbL). 줄인 결과만 `public/map/`과 `public/js/routemap.js`에 있습니다
+- 땅 높이: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)(Mapzen 제작, AWS 공개 자료). [원자료 표기](https://github.com/tilezen/joerd/blob/master/docs/attribution.md): SRTM(미국 지질조사국), ETOPO1(미국 해양대기청) 등
 
 ## 항공무전
 
@@ -39,13 +47,13 @@
 
 ## 개별 사실
 
-| 내용 | 출처 | 믿을 만한 정도 |
-| --- | --- | --- |
-| CFM 자동 시동: N2 16% 점화, 22% 연료, 50% 스타터 차단, 약 60% 아이들 | [Brainscape 학습 카드](https://brainscape.com/flashcards/engines-cfm-732428/packs/1377277) | 낮음. 개인이 만든 카드 |
-| 1번 엔진 먼저 시동(2025년 초 변경) | FlyByWire 엔진 시동 안내, [PPRuNe 토론](https://www.pprune.org/tech-log/664362-a320-engine-start-procedure-change.html) | 중간. 두 곳이 일치하지만 에어버스 원문은 못 봄 |
-| 페달을 끝까지 밟으면 앞바퀴 약 6도 | [PPRuNe, FCTM 인용이라고 함](https://www.pprune.org/tech-log/298488-a320-rudder-pedal-advice.html) | 중간 |
-| PEDAL DISC의 역할 | [MSFS 포럼](https://forums.flightsimulator.com/t/tiller-nose-wheel-a330-a320-a321-a400-broken/745543), [FSLabs 지원 문서](https://support.flightsimlabs.com/kb/faq.php?id=36) | 중간 |
-| 천장 패널의 검은 원통(`gasp1`, `gasp2`): 목록에 "3rd and 4th occupant air outlets"가 있다 | [에어버스 조종실 교육 자료 STL 945.7136/97, 2.20쪽](https://www.slideshare.net/slideshow/a320-flight/253226898) | 이름은 중간(다른 사람이 올린 사본). 그림 속 자리가 이 원통인지는 확인하지 못해 화면에 '추정'이라고 쓴다 |
+| 내용                                                                                      | 출처                                                                                                                                                                          | 믿을 만한 정도                                                                                          |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| CFM 자동 시동: N2 16% 점화, 22% 연료, 50% 스타터 차단, 약 60% 아이들                      | [Brainscape 학습 카드](https://brainscape.com/flashcards/engines-cfm-732428/packs/1377277)                                                                                    | 낮음. 개인이 만든 카드                                                                                  |
+| 1번 엔진 먼저 시동(2025년 초 변경)                                                        | FlyByWire 엔진 시동 안내, [PPRuNe 토론](https://www.pprune.org/tech-log/664362-a320-engine-start-procedure-change.html)                                                       | 중간. 두 곳이 일치하지만 에어버스 원문은 못 봄                                                          |
+| 페달을 끝까지 밟으면 앞바퀴 약 6도                                                        | [PPRuNe, FCTM 인용이라고 함](https://www.pprune.org/tech-log/298488-a320-rudder-pedal-advice.html)                                                                            | 중간                                                                                                    |
+| PEDAL DISC의 역할                                                                         | [MSFS 포럼](https://forums.flightsimulator.com/t/tiller-nose-wheel-a330-a320-a321-a400-broken/745543), [FSLabs 지원 문서](https://support.flightsimlabs.com/kb/faq.php?id=36) | 중간                                                                                                    |
+| 천장 패널의 검은 원통(`gasp1`, `gasp2`): 목록에 "3rd and 4th occupant air outlets"가 있다 | [에어버스 조종실 교육 자료 STL 945.7136/97, 2.20쪽](https://www.slideshare.net/slideshow/a320-flight/253226898)                                                               | 이름은 중간(다른 사람이 올린 사본). 그림 속 자리가 이 원통인지는 확인하지 못해 화면에 '추정'이라고 쓴다 |
 
 ## 경고음과 음성
 
@@ -84,15 +92,15 @@
 - 약어의 영어 원말(`js/gloss.js`): [FlyByWire Airbus Terms and Abbreviations](https://docs.flybywiresim.com/pilots-corner/airliner/abbreviations/). PM, PAPI, IDG는 [위키백과 항공 약어 목록](https://en.wikipedia.org/wiki/List_of_aviation,_avionics,_aerospace_and_aeronautical_abbreviations)을 요약해 읽었다(믿을 만한 정도 낮음). V1 풀이는 원말이 아니라 뜻이다.
 - 담당(`steps.js`의 `WHO`)은 **학습 자료 수준**이며 에어버스 공식 자료가 아니다. 항공사마다 다를 수 있다.
 
-| 내용 | 출처 | 믿을 만한 정도 |
-| --- | --- | --- |
-| 지상의 전원, APU 화재 시험과 시동, ADIRS를 부기장(CM2)이 | [A320 절차 학습 자료](https://www.slideshare.net/KevinMndez19/a320pdf), [A320 Smart Checklist](https://drsafak.github.io/Safak/A320_Smart_Checklist/prelim.html) | 낮음 |
-| 끝내기의 ADIRS는 기장, 배터리와 표시등은 부기장 | 위 Smart Checklist만 | 낮음 |
-| 비행 중 PF/PM 구분 | [A320 Normal Procedures 학습 자료](https://www.slideshare.net/slideshow/a320-normalprocedures/183095436) | 낮음 |
-| 무전과 체크리스트 읽기는 PM | [SKYbrary PF/PM](https://skybrary.aero/articles/pilot-flying-pf-and-pilot-monitoring-pm) | 검색 결과 발췌만 봄(원문 열기 실패) |
-| 기어와 플랩은 PF가 말하고 PM이 조작 | [Flight Safety Foundation 자료](https://humansystems.arc.nasa.gov/flightcognition/Publications/FSF_Monitoring_FINAL.pdf) | 검색 결과 발췌만 봄 |
-| FLIGHT CONTROLS는 둘 다 확인 | [FlyByWire 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf) | 원문 읽음 |
-| 로테이트, 플레어, AP 해제, 추력, 브레이크는 PF | '조종 담당'이라는 말뜻에서 따른 것 | 짐작 |
+| 내용                                                     | 출처                                                                                                                                                             | 믿을 만한 정도                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 지상의 전원, APU 화재 시험과 시동, ADIRS를 부기장(CM2)이 | [A320 절차 학습 자료](https://www.slideshare.net/KevinMndez19/a320pdf), [A320 Smart Checklist](https://drsafak.github.io/Safak/A320_Smart_Checklist/prelim.html) | 낮음                                |
+| 끝내기의 ADIRS는 기장, 배터리와 표시등은 부기장          | 위 Smart Checklist만                                                                                                                                             | 낮음                                |
+| 비행 중 PF/PM 구분                                       | [A320 Normal Procedures 학습 자료](https://www.slideshare.net/slideshow/a320-normalprocedures/183095436)                                                         | 낮음                                |
+| 무전과 체크리스트 읽기는 PM                              | [SKYbrary PF/PM](https://skybrary.aero/articles/pilot-flying-pf-and-pilot-monitoring-pm)                                                                         | 검색 결과 발췌만 봄(원문 열기 실패) |
+| 기어와 플랩은 PF가 말하고 PM이 조작                      | [Flight Safety Foundation 자료](https://humansystems.arc.nasa.gov/flightcognition/Publications/FSF_Monitoring_FINAL.pdf)                                         | 검색 결과 발췌만 봄                 |
+| FLIGHT CONTROLS는 둘 다 확인                             | [FlyByWire 체크리스트](https://docs.flybywiresim.com/pilots-corner/a32nx/assets/sop/A32NX%20Documentation/FBW%20A32NX%20Checklist.pdf)                           | 원문 읽음                           |
+| 로테이트, 플레어, AP 해제, 추력, 브레이크는 PF           | '조종 담당'이라는 말뜻에서 따른 것                                                                                                                               | 짐작                                |
 
 ## 찾지 못한 것
 

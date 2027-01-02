@@ -235,6 +235,7 @@ function landPose(f) {
     ldS.center.set(f.x + E * c - N * s, 0, f.z - (E * s + N * c));
     ldS.radius = rad + 2500;
     m.visible = d < far && ldF.intersectsSphere(ldS);
-    if (m.visible) m.geometry = landGrid(q > 1 ? (d < 45000 ? 128 : d < 150000 ? 64 : 32) : q ? (d < 90000 ? 64 : 32) : 32);
+    if (m.visible)
+      m.geometry = landGrid(q > 1 ? (d < 45000 ? 128 : d < 150000 ? 64 : 32) : q ? (d < 90000 ? 64 : 32) : 32);
   }
 }

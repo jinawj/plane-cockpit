@@ -254,7 +254,11 @@ const wMat = (o, kind = 'BLD') => {
   const m = new X3.MeshBasicMaterial({ fog: false, ...o });
   // transparent를 켜지 않고 섞는다. 켜면 그리는 순서가 바뀐다
   if (!o.transparent)
-    Object.assign(m, { blending: X3.CustomBlending, blendSrcAlpha: X3.OneFactor, blendDstAlpha: X3.OneMinusSrcAlphaFactor });
+    Object.assign(m, {
+      blending: X3.CustomBlending,
+      blendSrcAlpha: X3.OneFactor,
+      blendDstAlpha: X3.OneMinusSrcAlphaFactor,
+    });
   m.defines = { ['K_' + kind]: 1 };
   m.extensions = { derivatives: true };
   m.onBeforeCompile = LIT_V;

@@ -312,6 +312,118 @@ const VOX = {
     "cc10100642.aac",
     3.9
   ],
+  "출발 관제|GARAM 320, contact Incheon Control, one two six decimal one seven five.": [
+    "c205799402.aac",
+    5.3
+  ],
+  "나(조종사)|One two six decimal one seven five, GARAM 320.": [
+    "fa6504852f.aac",
+    4.3
+  ],
+  "나(조종사)|Incheon Control, GARAM 320, climbing flight level two one zero.": [
+    "e50f5dda1f.aac",
+    5.4
+  ],
+  "인천 관제소|GARAM 320, Incheon Control, radar contact, climb to flight level two eight zero.": [
+    "462c454850.aac",
+    4.8
+  ],
+  "나(조종사)|Climb flight level two eight zero, GARAM 320.": [
+    "ed96f49c19.aac",
+    3.9
+  ],
+  "인천 관제소|GARAM 320, contact Incheon Control, one three two decimal one five.": [
+    "ff7aa87312.aac",
+    4.2
+  ],
+  "나(조종사)|One three two decimal one five, GARAM 320.": [
+    "d3bc5790ae.aac",
+    3.8
+  ],
+  "나(조종사)|Incheon Control, GARAM 320, climbing flight level two eight zero.": [
+    "001e00124c.aac",
+    5.4
+  ],
+  "인천 관제소|GARAM 320, radar contact.": [
+    "abd36964d6.aac",
+    2.4
+  ],
+  "인천 관제소|GARAM 320, contact Incheon Control, one two three decimal seven two five.": [
+    "2f3f984288.aac",
+    4.5
+  ],
+  "나(조종사)|One two three decimal seven two five, GARAM 320.": [
+    "97f16cd3ae.aac",
+    4.3
+  ],
+  "나(조종사)|Incheon Control, GARAM 320, maintaining flight level two eight zero.": [
+    "35e3e8e9bf.aac",
+    5.7
+  ],
+  "나(조종사)|Approach briefing. DOTOL two papa arrival, ILS runway zero seven. Minimum two hundred feet.": [
+    "73bbb73b4e.aac",
+    7.1
+  ],
+  "나(조종사)|If we go around, I call go around, flaps.": [
+    "e86d420d5b.aac",
+    2.7
+  ],
+  "동료 조종사|Understood. No questions.": [
+    "47838e1ce1.aac",
+    1.3
+  ],
+  "나(조종사)|Incheon Control, GARAM 320, request descent.": [
+    "dd8fd12d80.aac",
+    3.7
+  ],
+  "인천 관제소|GARAM 320, descend to flight level one four zero.": [
+    "82c021d2cb.aac",
+    3.3
+  ],
+  "나(조종사)|Descend flight level one four zero, GARAM 320.": [
+    "50e0ff39f2.aac",
+    4.1
+  ],
+  "인천 관제소|GARAM 320, contact Incheon Control, one two four decimal five two five.": [
+    "a1234c28d7.aac",
+    4.5
+  ],
+  "나(조종사)|One two four decimal five two five, GARAM 320.": [
+    "1894b93b98.aac",
+    4.1
+  ],
+  "나(조종사)|Incheon Control, GARAM 320, descending flight level one four zero.": [
+    "fd4daf2ff6.aac",
+    5.5
+  ],
+  "인천 관제소|GARAM 320, radar contact, descend to nine thousand feet, Jeju QNH one zero one three.": [
+    "bc9e92ef10.aac",
+    5.7
+  ],
+  "나(조종사)|Descend nine thousand feet, QNH one zero one three, GARAM 320.": [
+    "7de746ddfe.aac",
+    5.7
+  ],
+  "인천 관제소|GARAM 320, contact Jeju Approach, one two one decimal two.": [
+    "3a2cb20e5f.aac",
+    3.8
+  ],
+  "나(조종사)|One two one decimal two, GARAM 320.": [
+    "ce5926b946.aac",
+    3.4
+  ],
+  "나(조종사)|Jeju Approach, GARAM 320, descending nine thousand feet.": [
+    "47d1dfd551.aac",
+    4.8
+  ],
+  "접근 관제|GARAM 320, Jeju Approach, radar contact, descend to seven thousand feet, expect ILS runway zero seven.": [
+    "a5db3469db.aac",
+    7.1
+  ],
+  "나(조종사)|Descend seven thousand feet, GARAM 320.": [
+    "bdba9985d0.aac",
+    3.5
+  ],
   "나(조종사)|Approach checklist.": [
     "7095226203.aac",
     1.2
@@ -335,6 +447,14 @@ const VOX = {
   "동료 조종사|Approach checklist complete.": [
     "85b75a9e61.aac",
     1.3
+  ],
+  "접근 관제|GARAM 320, proceed direct YUMIN, cross YUMIN at or above four thousand feet, descend to three thousand feet, cleared ILS approach runway zero seven.": [
+    "0f592f1e63.aac",
+    9.1
+  ],
+  "나(조종사)|Direct YUMIN at or above four thousand, descend three thousand, cleared ILS approach runway zero seven, GARAM 320.": [
+    "bacc94346a.aac",
+    9.4
   ],
   "접근 관제|GARAM 320, one two miles from touchdown, maintain three thousand feet until established, cleared ILS approach runway zero seven.": [
     "4a1029424b.aac",
@@ -508,6 +628,18 @@ const VOX = {
     "201a66fe3b.aac",
     7.1
   ],
+  "기내방송(기장)|Ladies and gentlemen, this is your captain speaking.": [
+    "549e7d1068.aac",
+    3.3
+  ],
+  "기내방송(기장)|We have reached our cruising altitude of twenty eight thousand feet, and we expect to land in Jeju in about thirty minutes.": [
+    "528537f7d6.aac",
+    7.7
+  ],
+  "기내방송(기장)|Please keep your seat belt fastened while you are seated. Thank you for flying with us.": [
+    "36f187ec11.aac",
+    5
+  ],
   "기내방송(객실 승무원)|손님 여러분, 이 비행기는 잠시 후 제주국제공항에 착륙하겠습니다.": [
     "13edf72453.aac",
     4.9
@@ -562,6 +694,10 @@ const VOX = {
   ],
   "CALL|Seventy knots": [
     "4bcc4c3f14.aac",
+    0.9
+  ],
+  "CALL|Top of descent": [
+    "3d6b63114b.aac",
     0.9
   ],
   "AIR|Thirty": [

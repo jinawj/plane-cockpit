@@ -1,4 +1,4 @@
-// 가로로 넓은 화면(1280×800)에서 여덟 절차를 끝까지 눌러 보고, 잡고 당기는 조작을 확인하는 검사. 서로 무관한 묶음을 창 여러 개로 동시에 돌린다
+// 가로로 넓은 화면(1280×800)에서 아홉 절차를 끝까지 눌러 보고, 잡고 당기는 조작을 확인하는 검사. 서로 무관한 묶음을 창 여러 개로 동시에 돌린다
 // 처음 한 번: npx playwright install chromium
 // 이미 깔린 크롬을 쓰려면 CHROME 환경 변수에 실행 파일 경로를 넣는다
 import { mkdirSync } from 'node:fs';
@@ -560,6 +560,78 @@ const jobs = [
     await p.evaluate('late = 1');
     await run(p, 'taxi', 'day');
     ok('활주로 가까이에서 2번 엔진을 켬', await p.evaluate('late === 1 && !!S.eng[2].run'));
+  },
+  async (p) => {
+    // 이륙 끝에서 순항을 거쳐 착륙까지 끊기지 않고 이어진다. 시간만 40배로 흘린다
+    await p.evaluate(`(() => {
+      __t.startProc('to', null, 1);
+      setTime('day');
+      const f = S.fl;
+      Object.assign(S.v, { thr1: 3, thr2: 3, ap1: 1, athr: 1, gear: 0, flap: 0, falt: 4, park: 0, strobe: 2, landl: 2, landr: 2, seatb: 1 });
+      S.gr = 0;
+      Object.assign(f, { ph: 'climb', alt: 4700, ias: 248, x: -5000, z: -13500, yaw: 0, wpi: 1, wait: '', run: '' });
+      __t.gotoStep(STEPS.length - 1);
+      window.__jump = 0;
+      window.__top = 0;
+      let was = null;
+      window.__iv = setInterval(() => {
+        if (sim.pause) return;
+        for (let i = 0; i < 40; i++) {
+          flStep(0.05);
+          step(0.05);
+          clkLost -= 49;
+          const q = posLL(), g = S.fl;
+          // 한 번에 움직인 거리(m)와 높이(ft)
+          if (was) __jump = Math.max(__jump, Math.hypot((q[0] - was[0]) * 111000, (q[1] - was[1]) * 92000), Math.abs(g.alt - was[2]));
+          was = [q[0], q[1], g.alt];
+          __top = Math.max(__top, g.alt);
+          if (i % 10 === 9) __t.procTick();
+        }
+      }, 50);
+    })()`);
+    const t0 = Date.now();
+    let at;
+    for (;;) {
+      at = await p.evaluate(
+        "(() => { const b = document.querySelector('.b.p[data-go]:not([disabled])'); return { k: proc, t: (STEPS[__t.st.step] || {}).t, ph: S.fl.ph, go: b && b.dataset.go, jump: __jump, top: __top }; })()",
+      );
+      if ((at.k === 'ld' && at.ph === 'app') || Date.now() - t0 > 110000) break;
+      if (at.go && at.go !== 'skip' && at.go !== 'next')
+        await p.click(`.b.p[data-go="${at.go}"]`, { timeout: 900 }).catch(() => {});
+      await p.waitForTimeout(70);
+    }
+    const st = JSON.stringify(at);
+    ok('이륙에서 순항을 거쳐 착륙 접근까지 저절로 이어짐', at.k === 'ld' && at.ph === 'app' && at.top > 27900, st);
+    ok('그동안 비행기 자리가 건너뛰지 않음', at.jump < 60, st);
+    ok('이어 온 착륙은 접근 준비를 되풀이하지 않음', await p.evaluate("STEPS[0].t === 'LS, APPR'"));
+    await p.evaluate('clearInterval(__iv)');
+  },
+  async (p) => {
+    // 할 일을 그대로 두면 동료 조종사가 대신하고, 건너뛰기는 두 번에 나눠 접근 앞까지 간다
+    await p.evaluate("__t.startProc('cr'); setTime('night')");
+    await p.waitForTimeout(600);
+    await p.evaluate("__t.setTab('free'); clkLost -= 1000; __t.procTick(); clkLost -= 32000; __t.procTick()");
+    ok('다른 화면을 보고 있어도 동료 조종사가 대신함', await p.evaluate('S.v.falt === 20 && S.fl.mate === 1'));
+    await p.evaluate("__t.setTab('proc')");
+    await p.waitForTimeout(500);
+    await p.click('[data-go=jump]');
+    await p.waitForTimeout(300);
+    ok(
+      '순항 건너뛰기: 내려갈 준비를 할 자리로 감',
+      await p.evaluate(
+        "STEPS[__t.st.step].t === 'AUTO BRK' && S.fl.alt === 28000 && S.v.falt === 27 && S.sel.stdL === 1",
+      ),
+    );
+    await p.evaluate('S.v.falt = 13; S.fl.dsc = 1; S.fl.on = "ld"');
+    await p.waitForTimeout(500);
+    await p.click('[data-go=jump]');
+    await p.waitForTimeout(300);
+    ok(
+      '강하 건너뛰기: 활주로 18해리 앞으로 감',
+      await p.evaluate(
+        "STEPS[__t.st.step].t === 'FLAPS' && S.fl.togo > 17 && S.fl.alt < 5000 && !S.sel.stdL && S.v.seatb === 1 && S.v.falt === 2",
+      ),
+    );
   },
 ];
 try {

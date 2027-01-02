@@ -199,6 +199,7 @@ FPH.enr = (f, dt) => {
     g = f.togo;
   if (!f.dsc && g < TDG && sel < f.alt - 400) {
     f.dsc = 1;
+    f.on = 'ld';
     callout('Top of descent', '내려가기 시작합니다. 추력이 아이들로 줄고 기수가 조금 숙여집니다');
   }
   const mach = f.alt > 24500,

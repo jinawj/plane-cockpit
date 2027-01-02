@@ -6,8 +6,9 @@
 
 - `npm run dev`: 개발 서버(http://localhost:5173, 휴대폰 접속 주소도 출력)
 - `npm run check`: 패널 정의 검사(중복 id, 겹침, 구역 이탈, 절차가 가리키는 장치). 1초 안에 끝난다
-- `npm test`: check + 여덟 절차 완주 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여러 개로 동시에 돌려 2분쯤. `ONLY=11 node test/smoke.mjs`처럼 묶음 하나만 돌릴 수도 있다. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
+- `npm test`: check + 아홉 절차 완주 + 이륙부터 착륙까지 이어 날기 + 잡고 당기는 조작 + 이어서 하기 + 음성 파일 + 빨리 감기. 창 여러 개로 동시에 돌려 2분쯤. `ONLY=11 node test/smoke.mjs`처럼 묶음 하나만 돌릴 수도 있다. 처음에는 `npx playwright install chromium`(깔린 크롬을 쓰려면 환경 변수 `CHROME`에 경로)
 - `node scripts/airports.mjs`: `data/`의 지도 자료로 `public/js/airports.js` 다시 만들기
+- `node scripts/route.mjs <원본 폴더>`: 경로 지도(`public/map/`, `js/routemap.js`) 다시 만들기. 원본은 저장소에 없다
 - `npm run unverified`: `docs/UNVERIFIED.md` 다시 만들기
 - `npm run format`
 
@@ -26,13 +27,13 @@
 
 토큰은 주로 화면 사진과 긴 출력에 든다. 바꾼 만큼만 검사한다.
 
-| 바꾼 것 | 작업 중 | 화면 사진 |
-| --- | --- | --- |
-| 문서, 주석 | 없음 | 없음 |
-| 설명 글(`panels.js`, `posinfo.js`) | `npm run check` | 없음(글이 길어져 카드가 넘칠 것 같을 때만 1280×800 1장) |
-| 패널 배치, 장치 추가 | `npm run check` | 바뀐 곳 1280×800 1장 |
-| 모양, 색, 조명(`scene`, `rear`, `world`, `own`, `displays`) | 없음 | 바뀐 곳만. 조명과 색을 바꿨을 때만 낮·밤 둘 다 |
-| 동작(`sim`, `steps`, `flight`, `app`) | 관련 묶음만 `ONLY=n`(`test/smoke.mjs`) | 화면이 달라질 때만 |
+| 바꾼 것                                                     | 작업 중                                | 화면 사진                                               |
+| ----------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------- |
+| 문서, 주석                                                  | 없음                                   | 없음                                                    |
+| 설명 글(`panels.js`, `posinfo.js`)                          | `npm run check`                        | 없음(글이 길어져 카드가 넘칠 것 같을 때만 1280×800 1장) |
+| 패널 배치, 장치 추가                                        | `npm run check`                        | 바뀐 곳 1280×800 1장                                    |
+| 모양, 색, 조명(`scene`, `rear`, `world`, `own`, `displays`) | 없음                                   | 바뀐 곳만. 조명과 색을 바꿨을 때만 낮·밤 둘 다          |
+| 동작(`sim`, `steps`, `flight`, `app`)                       | 관련 묶음만 `ONLY=n`(`test/smoke.mjs`) | 화면이 달라질 때만                                      |
 
 - **`npm test` 전체는 커밋 직전에 한 번만.** 문서만 바꾼 커밋은 생략한다. 실패하면 고친 뒤 그 묶음만 `ONLY=n`으로 확인하고, 마지막에 전체를 한 번 더 돌린다.
 - 통과 줄은 버리고 본다(Bash): `npm test 2>&1 | grep -v "^통과"; echo "exit ${PIPESTATUS[0]}"`
@@ -44,25 +45,28 @@
 
 빌드 없는 정적 사이트. `public/index.html`이 일반 스크립트를 아래 순서로 읽고, **전역 변수를 함께 쓴다.** 순서를 바꾸면 깨진다.
 
-| 파일                  | 하는 일                                                                  | 주요 전역                                                                                     |
-| --------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `vendor/three.min.js` | three.js r128 UMD                                                        | `THREE`                                                                                       |
-| `js/panels.js`        | 패널·구역·장치 정의와 설명. 단위는 mm, 패널 왼쪽 위가 원점               | `P`, `C`, `M`                                                                                 |
-| `js/posinfo.js`       | 노브·스위치·레버의 위치별 설명(전부 미검증)                              | `POSD`                                                                                        |
-| `js/sim.js`           | 전기·공압·유압·APU·엔진·조종면 계산, 버튼 점등                           | `S`, `V`, `Q`, `operate`, `press`, `step`, `surfStep`, `lights`, `clk`, `later`, `tune`, `FQ` |
-| `js/displays.js`      | PFD, ND, ECAM, MCDU 화면 그리기(512 좌표계 캔버스)                       | `DR`, `drawDU`                                                                                |
-| `js/airports.js`      | 김포·제주 배치와 항로(자동 생성, 직접 고치지 않는다)                     | `APT`                                                                                         |
-| `js/flight.js`        | 정해진 길을 따라가는 비행과 지상 이동                                    | `flSet`, `flGo`, `flStep`, `gate`, `ROUTE`                                                    |
-| `js/steps.js`         | 여덟 절차, 무전, 완료 조건                                               | `PROCS`, `STEPS`, `setProc`, `order`, `targets`, `done`                                       |
+| 파일                  | 하는 일                                                                       | 주요 전역                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `vendor/three.min.js` | three.js r128 UMD                                                             | `THREE`                                                                                       |
+| `js/panels.js`        | 패널·구역·장치 정의와 설명. 단위는 mm, 패널 왼쪽 위가 원점                    | `P`, `C`, `M`                                                                                 |
+| `js/posinfo.js`       | 노브·스위치·레버의 위치별 설명(전부 미검증)                                   | `POSD`                                                                                        |
+| `js/sim.js`           | 전기·공압·유압·APU·엔진·조종면 계산, 버튼 점등                                | `S`, `V`, `Q`, `operate`, `press`, `step`, `surfStep`, `lights`, `clk`, `later`, `tune`, `FQ` |
+| `js/displays.js`      | PFD, ND, ECAM, MCDU 화면 그리기(512 좌표계 캔버스)                            | `DR`, `drawDU`                                                                                |
+| `js/airports.js`      | 김포·제주 배치와 항로(자동 생성, 직접 고치지 않는다)                          | `APT`                                                                                         |
+| `js/flight.js`        | 정해진 길을 따라가는 비행과 지상 이동                                         | `flSet`, `flGo`, `flStep`, `gate`, `ROUTE`                                                    |
+| `js/steps.js`         | 아홉 절차, 무전, 완료 조건                                                    | `PROCS`, `STEPS`, `setProc`, `order`, `targets`, `done`                                       |
+| `js/routemap.js`      | 경로의 큰 도시와 지도 그림의 범위(자동 생성, 직접 고치지 않는다)              | `RMAP`                                                                                        |
+| `js/route.js`         | 김포→제주 항로. 위도·경도, 상승·순항·강하(`FPH.enr`), 공항 좌표로 바꾸기      | `RT`, `rtAt`, `rtPlace`, `rtJoin`, `desAt`, `posLL`, `RLEN`, `TDG`                            |
+| `js/land.js`          | 경로 풍경(바다, 해안선, 산, 강, 도시 불빛)                                    | `LD`, `landPose`                                                                              |
 | `voice/list.js`       | 미리 만든 음성 목록(`scripts/voices.mjs`가 만든다). `voice/real/`은 공개 금지 | `VOX`                                                                                         |
-| `js/gloss.js`         | 약어 풀이 표(카드에서 처음 나온 약어에 밑줄, 찾기에도 나옴)              | `GLOSS`, `glossify`, `glossOpen`, `glossFind`                                                 |
-| `js/effect.js`        | 장치를 만진 뒤 실제로 달라진 계산값을 많아야 세 개 알려 줌               | `PROBE`, `EFFECT`, `fxMark`, `fxList`                                                         |
-| `js/sound.js`         | 소리 합성과 무전 읽기                                                    | `SND`, `snd`                                                                                  |
-| `js/scene.js`         | 3D 조종석, 패널 캔버스, 레버·노브 모양                                   | `PW`, `movers`, `pickables`, `PLACE`                                                          |
-| `js/rear.js`          | 좌석, 조종석 뒤쪽 벽·문·콘솔, 창틀, 비상 장비(사진에서 각도를 재어 맞춤) | `rear`, `seats`, `RM`, `EQV`                                                                  |
-| `js/world.js`         | 창밖 풍경, 시간대, 빛과 그림자                                           | `renderWorld`, `setTime`, `TODS`, `LU`, `useAP`                                               |
-| `js/own.js`           | 바깥에서 보는 우리 비행기(날개, 엔진, 바퀴, 조명)                        | `OW`, `ownStep`, `ownPose`                                                                    |
-| `js/app.js`           | 시점 이동, 터치, 설명 카드, 실행 루프                                    | 블록 안에 있음. 시험용으로 `window.__t`만 공개                                                |
+| `js/gloss.js`         | 약어 풀이 표(카드에서 처음 나온 약어에 밑줄, 찾기에도 나옴)                   | `GLOSS`, `glossify`, `glossOpen`, `glossFind`                                                 |
+| `js/effect.js`        | 장치를 만진 뒤 실제로 달라진 계산값을 많아야 세 개 알려 줌                    | `PROBE`, `EFFECT`, `fxMark`, `fxList`                                                         |
+| `js/sound.js`         | 소리 합성과 무전 읽기                                                         | `SND`, `snd`                                                                                  |
+| `js/scene.js`         | 3D 조종석, 패널 캔버스, 레버·노브 모양                                        | `PW`, `movers`, `pickables`, `PLACE`                                                          |
+| `js/rear.js`          | 좌석, 조종석 뒤쪽 벽·문·콘솔, 창틀, 비상 장비(사진에서 각도를 재어 맞춤)      | `rear`, `seats`, `RM`, `EQV`                                                                  |
+| `js/world.js`         | 창밖 풍경, 시간대, 빛과 그림자                                                | `renderWorld`, `setTime`, `TODS`, `LU`, `useAP`                                               |
+| `js/own.js`           | 바깥에서 보는 우리 비행기(날개, 엔진, 바퀴, 조명)                             | `OW`, `ownStep`, `ownPose`                                                                    |
+| `js/app.js`           | 시점 이동, 터치, 설명 카드, 실행 루프                                         | 블록 안에 있음. 시험용으로 `window.__t`만 공개                                                |
 
 - 상태는 모두 `S`에 있다. 스위치 위치는 `S.v[id]`이고 `V(id)`로 읽는다. `resetSim()`이 `S`를 새 객체로 바꾸므로 `S`를 다른 변수에 담아 두지 않는다.
 - 패널 하나가 캔버스 한 장이다. 버튼은 그 캔버스를 입힌 입체 조각을 패널마다 하나로 합쳐 그린다(그리기 호출을 줄이려는 구조). 버튼 모양을 바꾸려면 `drawCtl`을 고친다.
@@ -77,6 +81,7 @@
 - 창밖은 따로 그린 뒤 그 위에 조종석을 겹친다. 바깥 재질은 반드시 `wMat(옵션, 종류)`로 만든다. 종류(FLAT, PAVE, WATER, BLD, TERM, CITY, GLASS, HILL, TREE, HULL)에 따라 빛 계산이 달라진다. 그림자는 비행기 앞쪽만 담은 지도 한 장이고 `blocks().mesh()`로 만든 것만 드리운다.
 - 절차를 시작할 때의 비행기 상태는 `app.js`의 `prep()`이 만든다. 진행과 설정은 localStorage `a320.v1`에 남는다.
 - **소리:** 스위치 소리는 `sound.js`의 `ONE` 표, 장치마다 어떤 소리를 낼지는 `app.js`의 `SNDOF`와 `LEVS`. `snd(이름, x)`의 x는 좌우(-1~1, `sideOf`). 활주로 이음매는 `app.js`의 `roll()`이 거리를 세어 `SND.joint`를 부른다. 어느 이음매가 얼마나 튀는지는 `jolt()`가 정하고 덜컹임도 같은 값을 쓴다(모든 이음매에서 소리를 내면 택시 때 너무 잦다고 사용자가 지적했다). PTU 소리는 `ptuWave`가 계산한 파형 조각(0번은 처음 긴 소리, 나머지는 되풀이되는 ‘웅’)을 `ptuRun`이 이어 튼다. `PTUW.G`의 띠마다 크기는 녹음에서 잰 값에 맞춘 것이라 손으로 고치지 않는다. `PTUW.rec`가 0이 아니면 합성 대신 사용자가 직접 녹음한 `public/sound/ptu.wav`를 튼다(`scripts/ptu.mjs`가 자르고 크기를 맞춰 넣는다. 쇼츠나 Pixabay에서 받은 것은 권리가 확인되지 않아 넣지 않는다). 언제 도는지는 `Q.ptu`. `late`가 1이면 1번 엔진만 켜고 활주하다가 활주로 가까이에서 2번을 켜며(`steps.js`의 `mkLate`), 이때 PTU가 들린다. 플랩 모터 소리(`flapRun`)의 빠르기 0.3은 `own.js`의 `c.flap`과 같아야 날개와 함께 멎는다. 비행 중 말은 `flight.js`의 `callout`(동료 조종사)과 `auto`(비행기 음성)로 나눈다. 기내방송은 `SND.pa`가 따로 틀고 무전이 나오면 작아진다. 승무원 방송의 말투는 `voices.mjs`의 `TONE` 값과 `scripts/tone.mjs`가 만든다(목소리 F2. 사용자가 정함: 쉼표에서만 살짝 올리고, 올라갈 자리가 아닌 곳은 올리지 않는다). 문구를 바꾸면 `scripts/voices.mjs`를 다시 돌린다(폴더 둘: Kokoro, 한국어용 Supertonic).
+- **순항**(`PROCS.cr`, `steps.js`의 `mkCR`): 비행기 자리는 김포에서 온 거리 `S.fl.dr`과 남은 거리 `S.fl.togo`(해리)로 정하고, 단계의 `wait`도 이 둘과 고도로 쓴다. 비행이 기다리지 않으므로 할 일을 두면 `app.js`의 `mate()`가 대신한다(점검표는 `fix`가 장치를 먼저 맞춘다). 다른 탭이나 메뉴를 보고 있어도 흘러간다(`bg`). 이륙→순항→착륙은 `flowing()`이 참이면 `prep()` 없이 날던 상태를 그대로 잇고, 이때 `via`가 1이라 착륙 절차는 'LS, APPR'부터 시작한다. ‘순항 건너뛰기’는 `jump()`이며 지나친 단계의 `do`와 `auto`를 모두 적용하니, 단계를 더하면 건너뛴 뒤의 상태도 맞는지 본다. 검사에서 시간을 빨리 흘리려면 `flStep`을 더 부르고 `clkLost`를 줄인다(`smoke.mjs` 14번 묶음).
 - 시간은 `performance.now()`와 `setTimeout` 대신 `clk()`와 `later()`를 쓴다. 그래야 일시정지가 통한다.
 - 창밖 땅 무늬는 `world.js`의 `fieldTex(ss)`가 만든 3km 한 장을 되풀이하고, 시가지·마을·길·낮은 언덕은 `scenery()`가 짓는다. 시골 마을 집은 화질 '낮음'에서 감춘다(`userData.fill`). 착륙 길 아래 건물은 높이를 제한한다(`cap`).
 - 포장 겉면의 무늬(이음매, 바퀴 자국, 얼룩)는 `world.js`의 `paved()`가 반투명 막 한 겹으로 덧그린다. 셰이더는 K_PAVE.
