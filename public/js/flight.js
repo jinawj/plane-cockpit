@@ -145,12 +145,19 @@ function flSet(on, ph, o) {
       roll: 0,
       v1: VS.v1,
       vr: VS.vr,
+      rt: 0, // 1: 항로를 따라 제주까지 이어 간다(route.js)
+      cap: 0,
+      dsc: 0,
     },
     o,
   );
   S.fl.hdg = hdgOf(S.fl.yaw);
 }
-const hdgOf = (y) => (((APT[S.fl.ap].hdg - y) % 360) + 360) % 360;
+// 항로에서는 자북과 진북의 차이가 위도를 따라 조금씩 바뀐다
+const hdgOf = (y) => {
+  const f = S.fl;
+  return (((f.rt && f.ph === 'enr' ? trkOf(f) + magVar(f.lat) : APT[f.ap].hdg - y) % 360) + 360) % 360;
+};
 const onPath = (r, end) => {
   const p = ROUTE[r].p,
     i = end ? p.length - 1 : 0,
@@ -428,8 +435,11 @@ const FPH = {
   },
   // 활주로까지 남은 거리 = z (m)
   app(f, dt) {
-    const nm = f.z / NM,
-      gp = (f.z / NM) * 318 + 50,
+    // 항로에서 이어 왔으면 활주로 연장선에 올라설 때까지 길을 따라 돌아 들어간다
+    const jn = f.rt && !f.cap,
+      tt = jn && rtNav(f),
+      nm = jn ? f.togo : f.z / NM,
+      gp = nm * 318 + 50,
       fl = V('flap'),
       loc = f.loc;
     if (nm < 11 && hold(V('lsL') || V('lsR'), 'LS 버튼을 눌러 착륙 안내 표시를 켜세요')) return 'hold';
@@ -443,7 +453,7 @@ const FPH = {
     if (nm < 4.0 && hold(V('ablo') || V('abmed'), 'AUTO BRK를 LO나 MED로 고르세요')) return 'hold';
     if (f.alt < 480 && hold(!V('ap1') && !V('ap2'), '자동조종을 끄고 손으로 조종합니다. 스틱의 빨간 버튼을 누르세요'))
       return 'hold';
-    f.loc = loc || V('fappr');
+    f.loc = loc || (V('fappr') && (!jn || f.wi === RT.length - 1));
     const gs = f.loc && f.alt >= gp - 15;
     if (gs) f.gs1 = 1;
     f.gsd = Math.max(-2, Math.min(2, (f.alt - gp) / 150));
@@ -453,22 +463,30 @@ const FPH = {
     f.fma = [
       [['SPEED', G_]],
       f.gs1 ? [[f.alt < 400 ? 'LAND' : 'G/S', G_]] : [['ALT', G_], V('fappr') ? ['G/S', C_] : 0],
-      f.gs1 && f.alt < 400 ? [] : [[f.loc ? 'LOC' : 'NAV', G_]],
+      f.gs1 && f.alt < 400 ? [] : [[f.loc ? 'LOC' : 'NAV', G_], V('fappr') && !f.loc ? ['LOC', C_] : 0],
       [
         ['CAT 3', W1],
         ['DUAL', W1],
       ],
       [],
     ];
-    const tv = f.gs1 ? -(f.ias * KT * 0.0523 * 60) / FT : 0;
+    const tv = f.gs1 ? -(f.ias * KT * 0.0523 * 60) / FT : Math.max(-900, (3000 - f.alt) * 3);
     f.vs = near(f.vs, tv, 300, dt);
-    if (f.gs1) f.alt = near(f.alt + (f.vs / 60) * dt, gp, 6, dt);
+    f.alt += (f.vs / 60) * dt;
+    if (f.gs1) f.alt = near(f.alt, gp, 6, dt);
+    else if (Math.abs(f.alt - 3000) < 100) f.alt = near(f.alt, 3000, 4, dt);
     f.pitch = near(f.pitch, f.gs1 ? (fl === 4 ? 2.5 : 4) : 5.5, 1, dt);
     f.fdp = f.pitch + Math.sin(f.z / 260) * 0.5;
-    f.fdr = Math.sin(f.z / 340) * 1.2;
-    f.roll = Math.sin(f.z / 300) * (f.alt < 480 ? 1.3 : 0.5);
-    fly(f, dt, 0);
-    f.x = 0;
+    if (jn) {
+      rtFly(f, dt, tt);
+      if (f.wi === RT.length - 1 && Math.abs(f.x) < 90 && Math.abs(f.yaw) < 1.5) f.cap = 1;
+    } else {
+      f.fdr = Math.sin(f.z / 340) * 1.2;
+      f.roll = near(f.roll, Math.sin(f.z / 300) * (f.alt < 480 ? 1.3 : 0.5), 3, dt);
+      f.yaw = near(f.yaw, 0, 0.5, dt);
+      fly(f, dt, 0);
+      f.x = near(f.x, 0, 3, dt);
+    }
     for (const [a, t, k] of [
       [2500, 'Two thousand five hundred', '지상 2,500 ft. 전파고도계가 땅까지의 높이를 재기 시작합니다'],
       [1000, 'One thousand', '지상 1,000 ft. 이때까지 속도와 자세가 안정되어 있어야 합니다'],
@@ -593,7 +611,7 @@ function fly(f, dt, ty) {
     f.fdr = tr;
     f.yaw += -f.roll * 0.11 * dt;
   }
-  f.gs = f.ias * KT * (1 + f.alt / 60000);
+  f.gs = tasOf(f.ias, f.alt) * KT;
   const a = (f.yaw * Math.PI) / 180;
   f.x -= Math.sin(a) * f.gs * dt;
   f.z -= Math.cos(a) * f.gs * dt;
