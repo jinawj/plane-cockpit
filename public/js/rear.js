@@ -316,9 +316,64 @@ function rpoly(S0, pts, r) {
   S0.closePath();
   return S0;
 }
-/* 여닫는 옆창의 두꺼운 틀. 유리 둘레, 앞 기둥, 창턱 아래가 한 덩어리다.
-   손잡이는 아래 앞쪽의 파인 홈에, 송풍구와 스위치는 앞 기둥의 오목한 판에 들어 있다.
-   q: -1 기장 쪽, 1 부기장 쪽. 평면 좌표는 s 뒤→앞, t 아래→위(0이 창턱 높이), h 조종석 안쪽 */
+/* 삼각형을 가로세로 격자선(X, Y)에서 자른다. 휘는 면을 길쭉한 삼각형으로 두면 음영이 깃털처럼 번진다 */
+function gridded(geo, X, Y) {
+  const g = geo.index ? geo.toNonIndexed() : geo,
+    names = ['position', 'normal'],
+    src = names.map((n) => g.attributes[n].array),
+    out = [[], []],
+    // 볼록 다각형 L을 축 k의 선 c에서 둘로 나눈다
+    cut = (L, k, c) => {
+      const a = [],
+        b = [];
+      L.forEach((p, i) => {
+        const n = L[(i + 1) % L.length],
+          d = p[k] - c,
+          e = n[k] - c;
+        if (d <= 0) a.push(p);
+        if (d >= 0) b.push(p);
+        if (d * e < 0) {
+          // 어느 쪽에서 재도 같은 점이 나오게 늘 작은 쪽에서 잰다
+          const [s, t, w] = d < 0 ? [p, n, d / (d - e)] : [n, p, e / (e - d)],
+            m = s.map((v, j) => v + (t[j] - v) * w);
+          m[k] = c;
+          a.push(m);
+          b.push(m);
+        }
+      });
+      return [a, b];
+    },
+    slabs = (L, k, C) => {
+      const R = [];
+      for (const c of C) {
+        const v = L.map((p) => p[k]);
+        if (c <= Math.min(...v) + 1e-6) continue;
+        if (c >= Math.max(...v) - 1e-6) break;
+        const [a, b] = cut(L, k, c);
+        R.push(a);
+        L = b;
+      }
+      R.push(L);
+      return R;
+    };
+  for (let i = 0; i < src[0].length; i += 9) {
+    const T = [0, 3, 6].map((k) => src.flatMap((a) => [a[i + k], a[i + k + 1], a[i + k + 2]]));
+    for (const s of slabs(T, 0, X))
+      for (const p of slabs(s, 1, Y))
+        for (let j = 1; j < p.length - 1; j++)
+          for (const v of [p[0], p[j], p[j + 1]]) {
+            out[0].push(v[0], v[1], v[2]);
+            out[1].push(v[3], v[4], v[5]);
+          }
+  }
+  const o = new X3.BufferGeometry();
+  names.forEach((n, i) => o.setAttribute(n, new X3.Float32BufferAttribute(out[i], 3)));
+  return o;
+}
+/* 여닫는 옆창의 두꺼운 틀. 앞 기둥은 얇고, 기둥 밑에서 창턱이 조종석 안쪽으로 비스듬히 튀어나왔다가
+   둥근 모서리를 넘어 아래 벽으로 떨어진다. 은색 판, 걸쇠, 고정 구멍은 창턱 비탈에, 손잡이 홈은 아래 벽에 있다.
+   q: -1 기장 쪽, 1 부기장 쪽. 평면 좌표는 x 뒤→앞, t 아래→위(0이 창턱 높이), h 조종석 안쪽(FACE가 겉면).
+   치수는 사용자 사진의 카메라 자리를 역산해 사진의 선을 겉면으로 되쏜 어림값이다 */
 function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   const A = [lo0, lo1, hi1, hi0].map((e) => v3(...e)),
     U = (A[0].distanceTo(A[1]) + A[3].distanceTo(A[2])) / 2,
@@ -327,81 +382,106 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     N0 = v3(0, 0, 0)
       .crossVectors(A[1].clone().sub(A[0]), v3(0, 1, 0))
       .normalize(),
-    // 창턱부터 아래는 유리 면보다 안쪽으로 튀어나온 상자다. 앞 기둥 쪽은 더 위에서부터 나온다.
-    // 이 깊이라야 사진에서 창틀 앞 꼭짓점, 글레어실드 끝, 남색 판의 선이 한꺼번에 맞는다
-    BULGE = 0.1,
+    FACE = 0.05,
     ease = (e) => ((e = Math.max(0, Math.min(1, e))), e * e * (3 - 2 * e)),
-    bulge = (x, t) => {
-      const top = 0.105 + 0.235 * ease((x - U + 0.16) / 0.11),
-        k = Math.max(0, Math.min(1, (top - t) / (top + 0.015)));
-      return BULGE * (k + ease(k)) * 0.5 * ease(x / 0.3);
+    // 0과 v 가운데 큰 값. 바뀌는 자리를 폭 e로 둥글린다(딱 꺾으면 음영이 톱니처럼 보인다)
+    soft = (v, e) => (v > e * 20 ? v : e * Math.log(1 + Math.exp(v / e))),
+    // 창턱 비탈이 아래 벽으로 꺾이는 높이. 앞으로 갈수록 올라간다
+    crease = (x) => -0.03 + 0.11 * ease((x - U + 0.4) / 0.3),
+    // 유리 면에서 겉면까지의 거리. 기둥은 앞으로 갈수록 살짝 안쪽으로 나오고, 창턱 아래는 15cm 튀어나온다
+    depth = (x, t) => {
+      const w = ease((x - U + 0.22) / 0.11),
+        top = 0.1 + 0.11 * w,
+        F = 0.035 + 0.3 * soft(x - (U - 0.14 - 0.25 * soft(t - 0.1, 0.02)), 0.015),
+        e = 0.07 + 0.15 * w;
+      let k = soft((top - t) / (top - crease(x)), 0.05);
+      k = Math.max(0, Math.min(1, k - soft(k - 1, e)));
+      return F + (0.05 + 0.1 * ease(x / 0.3) - F) * (k * (1 - w) + k ** 1.8 * w);
     };
   if (N.x * q > 0) N.negate();
   if (N0.x * q > 0) N0.negate();
+  /* 창턱 아래의 앞쪽은 계기판 면보다 조종사 쪽으로 나와 있고, 그 사이를 남색 덩어리가 잇는다.
+     사진의 카메라 자리 EYE 쪽으로만 당기므로 사진에서 보이는 윤곽은 그대로다. 얼마나 나왔는지는 사진만으로 알 수 없어 어림했다 */
+  const EYE = v3(q * 0.235, 1.153, 0.8),
+    pull = (x, t) => 0.085 * ease((x - U + 0.5) / 0.38) * ease((0.1 - t) / 0.17);
   // 창턱 위는 유리 기울기를, 아래는 벽을 따라 곧게 내려간다
   const at = (x, t, h) => {
       const u = x / U,
-        p = A[0].clone().lerp(A[1], u);
+        p = A[0].clone().lerp(A[1], u),
+        d = depth(x, t),
+        out = pull(x, t) * Math.max(0, Math.min(1, h / (FACE / 2)));
       if (t > 0) p.lerp(A[3].clone().lerp(A[2], u), t / H);
       else p.y += t;
-      const k = Math.min(1, Math.max(0, (0.03 - t) / 0.06));
-      return p.addScaledVector(N.clone().lerp(N0, k).normalize(), h).addScaledVector(N0, bulge(x, t));
+      const k = ease((0.12 - t) / 0.18);
+      // 겉면 쪽 절반은 겉면과 나란하고, 뒤쪽 절반은 유리 면까지 늘어난다(속이 비어 보이지 않게)
+      h = h > FACE / 2 ? d + h - FACE : (Math.max(0, h) / (FACE / 2)) * (d - FACE / 2);
+      return p.addScaledVector(N.clone().lerp(N0, k).normalize(), h).lerp(EYE, out);
     },
-    FACE = 0.05,
-    solid = (sh, z0, z1, m, b = 0.006, cell = 0.045) => {
+    // 창턱이 휘는 곳만 촘촘하게 쪼갠다
+    row = (a, b, d) => [...Array(Math.round((b - a) / d))].map((_, i) => a + i * d),
+    GX = [...row(0.05, U - 0.4, 0.05), ...row(U - 0.4, U - 0.28, 0.02), ...row(U - 0.28, U - 0.06, 0.01)],
+    GT = [...row(-0.15, -0.05, 0.05), ...row(-0.05, 0.04, 0.015), ...row(0.04, 0.24, 0.01), ...row(0.24, H, 0.05)],
+    solid = (sh, z0, z1, m, b = 0.006) => {
       const g = new X3.ExtrudeGeometry(sh, {
           depth: z1 - z0 - b * 2,
           bevelSize: b,
           bevelThickness: b,
           bevelSegments: 3,
           curveSegments: 8,
-        }),
-        f = finer(g, cell),
+        }).translate(0, 0, z0 + b),
+        f = gridded(g, GX, GT),
         p = f.attributes.position,
-        nr = f.attributes.normal;
+        nr = f.attributes.normal,
+        e = 0.002;
       for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i),
-          y = p.getY(i),
-          z = p.getZ(i) + z0 + b,
-          w = at(x, y, z),
-          a = at(x + 0.01, y, z)
-            .sub(w)
-            .normalize(),
-          c = at(x, y + 0.01, z)
-            .sub(w)
-            .normalize(),
-          d = at(x, y, z + 0.01)
-            .sub(w)
-            .normalize();
+        const P0 = [p.getX(i), p.getY(i), p.getZ(i)],
+          w = at(...P0),
+          [a, c, d] = [0, 1, 2].map((k) => at(...P0.map((v, j) => v + (j === k ? e : 0))).sub(w)),
+          n = v3(0, 0, 0).crossVectors(a, c),
+          s = Math.sign(n.dot(d)) || 1;
+        // 면이 비탈지면 법선도 함께 눕는다. 이 계산이 없으면 튀어나온 창턱이 납작하게 보인다
+        n.multiplyScalar(nr.getZ(i))
+          .addScaledVector(v3(0, 0, 0).crossVectors(c, d), nr.getX(i))
+          .addScaledVector(v3(0, 0, 0).crossVectors(d, a), nr.getY(i))
+          .multiplyScalar(s)
+          .normalize();
         p.setXYZ(i, w.x, w.y, w.z);
-        a.multiplyScalar(nr.getX(i)).addScaledVector(c, nr.getY(i)).addScaledVector(d, nr.getZ(i)).normalize();
-        nr.setXYZ(i, a.x, a.y, a.z);
+        nr.setXYZ(i, n.x, n.y, n.z);
       }
-      if (q > 0)
+      if (q > 0) flip(p, nr);
+      const o = mesh(f, m);
+      o.userData.sm = 1;
+      scene.add(o);
+    },
+    flip = (...L) => {
+      for (const p of L)
         for (let i = 0; i < p.count; i += 3) {
           const a = [p.getX(i), p.getY(i), p.getZ(i)];
           p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1));
           p.setXYZ(i + 1, ...a);
-          const e = [nr.getX(i), nr.getY(i), nr.getZ(i)];
-          nr.setXYZ(i, nr.getX(i + 1), nr.getY(i + 1), nr.getZ(i + 1));
-          nr.setXYZ(i + 1, ...e);
         }
-      const o = mesh(f, m);
-      o.userData.sm = 1;
-      scene.add(o);
+    },
+    poly = (pts, r) => rpoly(new X3.Shape(), pts, r),
+    hole = (pts, r) => rpoly(new X3.Path(), pts, r),
+    // 꼭짓점을 가운데 쪽으로 d만큼 당긴다
+    inset = (pts, d) => {
+      const c = [0, 1].map((k) => pts.reduce((a, p) => a + p[k], 0) / pts.length);
+      return pts.map((p) => {
+        const l = Math.hypot(p[0] - c[0], p[1] - c[1]);
+        return [p[0] + ((c[0] - p[0]) / l) * d, p[1] + ((c[1] - p[1]) / l) * d, ...p.slice(2)];
+      });
     },
     // 틀 위의 한 점에 맞춘 묶음. 가로가 앞쪽(기장석에서는 오른쪽)을 본다
     // a: 묶음을 뒤로 눕히는 각도
     spotA = (a, x, t, h, ...L) => {
       const o = new X3.Group(),
         c = at(x, t, h),
-        Y = at(x - Math.sin(a) * 0.02, t + Math.cos(a) * 0.02, h)
-          .sub(c)
+        e = 0.008,
+        Y = at(x - Math.sin(a) * e, t + Math.cos(a) * e, h).sub(at(x + Math.sin(a) * e, t - Math.cos(a) * e, h)),
+        X = at(x - q * Math.cos(a) * e, t - q * Math.sin(a) * e, h)
+          .sub(at(x + q * Math.cos(a) * e, t + q * Math.sin(a) * e, h))
           .normalize(),
-        X = at(x - q * Math.cos(a) * 0.02, t - q * Math.sin(a) * 0.02, h)
-          .sub(c)
-          .normalize(),
-        Z = v3(0, 0, 0).crossVectors(X, Y).normalize();
+        Z = v3(0, 0, 0).crossVectors(X, Y.normalize()).normalize();
       Y.crossVectors(Z, X);
       o.quaternion.setFromRotationMatrix(new X3.Matrix4().makeBasis(X, Y, Z));
       o.position.copy(c);
@@ -410,159 +490,209 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       scene.add(o);
     },
     spot = (...a) => spotA(0, ...a),
-    // 아래 값들은 사진에서 카메라 위치를 역산해 창틀 평면 위로 옮긴 것이다.
-    // 앞 기둥은 위가 넓고 아래가 좁다. 유리 앞변이 뒤로 눕고 송풍구 판도 그만큼 눕는다
-    px = U - 0.148,
-    py = H * 0.775,
-    TILT = 0.2,
-    slant = (w, h) =>
-      [
-        [-w / 2, -h / 2],
-        [w / 2, -h / 2],
-        [w / 2, h / 2],
-        [-w / 2, h / 2],
-      ].map(([a, b]) => [px + a * Math.cos(TILT) - b * Math.sin(TILT), py + a * Math.sin(TILT) + b * Math.cos(TILT)]),
+    // 앞변: 위에서 아래로 [앞 끝에서 뒤로 잰 거리, 높이]. 뒤의 고무 띠와 기둥 띠도 이 선을 따라간다
+    EDGE = [
+      [0.128, H + 0.005, 0.004],
+      [0.1, 0.415, 0.08],
+      [0.084, 0.25, 0.06],
+      [0.084, 0.15, 0.05],
+      [0.1, 0.07, 0.05],
+      [0.096, 0.005, 0.03],
+      [0.073, -0.062, 0.006],
+      [0.115, -0.096, 0.01],
+      [0.199, -0.158, 0.008],
+    ],
+    edge = (d, a = 0, b = EDGE.length) => EDGE.slice(a, b).map(([x, t, r]) => [U - x + d, t, r]),
+    vent = [
+      [U - 0.133, 0.5],
+      [U - 0.207, 0.474],
+      [U - 0.18, 0.349],
+      [U - 0.112, 0.377],
+    ],
     pocket = [
-      [U - 0.46, -0.128, 0.012],
-      [U - 0.43, -0.09, 0.03],
-      [U - 0.235, -0.038, 0.05],
-      [U - 0.132, -0.012, 0.014],
-      [U - 0.106, -0.053, 0.01],
-      [U - 0.146, -0.104, 0.01],
+      [U - 0.12, -0.052, 0.008],
+      [U - 0.158, 0.022, 0.012],
+      [U - 0.223, 0.001, 0.03],
+      [U - 0.37, -0.045, 0.03],
+      [U - 0.47, -0.075, 0.016],
+      [U - 0.462, -0.11, 0.016],
+      [U - 0.251, -0.101, 0.03],
+      [U - 0.176, -0.087, 0.012],
     ],
-    glass = [
-      [0.13, 0.05, 0.05],
-      [U - 0.15, 0.05, 0.028],
-      [U - 0.243, H - 0.08, 0.05],
-      [0.15, H - 0.09, 0.06],
-    ],
-    body = rpoly(
-      new X3.Shape(),
-      [
-        [0.012, -0.17, 0.01],
-        [U - 0.163, -0.168, 0.008],
-        [U - 0.073, -0.062, 0.004],
-        [U - 0.0815, -0.044, 0.006],
-        [U - 0.0915, -0.023, 0.01],
-        [U - 0.098, 0, 0.012],
-        [U - 0.0915, 0.025, 0.012],
-        [U - 0.0815, 0.082, 0.02],
-        [U - 0.048, 0.265, 0.02],
-        [U - 0.022, H + 0.005, 0.01],
-        [0.012, H + 0.005, 0.01],
-      ],
-      0.02,
-    );
+    body = poly([...edge(0), [0.012, -0.162, 0.01], [0.012, H + 0.005, 0.01]], 0.02);
   body.holes.push(
-    rpoly(new X3.Path(), glass, 0.04),
-    rpoly(new X3.Path(), pocket, 0.03),
-    rpoly(new X3.Path(), slant(0.064, 0.17), 0.016),
+    hole([
+      [0.13, 0.064, 0.05],
+      [U - 0.176, 0.108, 0.02],
+      [U - 0.15, 0.2, 0.05],
+      [U - 0.19, 0.36, 0.05],
+      [U - 0.238, H - 0.065, 0.045],
+      [0.15, H - 0.085, 0.06],
+    ]),
+    hole(pocket, 0.03),
+    hole(inset(vent, 0.011), 0.014),
   );
-  solid(body, 0, FACE, RM.pale, 0.009, 0.024);
-  // 튀어나온 상자의 속. 아래나 앞에서 들여다봐도 비어 보이지 않게 벽까지 채운다
+  solid(body, 0, FACE, RM.pale, 0.009);
+  // 남색 덩어리가 고무 띠 속으로 꽂히는 선(위에서 아래로)
+  (M0.lead || (M0.lead = {}))[q] = EDGE.slice(4).map(([x, t]) => at(U - x + 0.016, t, FACE - 0.018).toArray());
+  // 앞변을 따라 도는 검은 고무. 글레어실드와 남색 판의 끝이 이 속으로 꽂혀 들어간다
+  solid(poly([...edge(0.026, 3), ...edge(-0.012, 3).reverse()], 0.01), 0, FACE - 0.005, M0.seal, 0.004);
+  solid(poly([...edge(0.05, 0, 4), ...edge(-0.012, 0, 4).reverse()], 0.01), 0, FACE - 0.03, M0.seal, 0.004);
+  // 손잡이 홈: 사방이 비스듬히 깎인 쟁반
+  {
+    const In = [
+        [U - 0.168, -0.046],
+        [U - 0.182, -0.006],
+        [U - 0.232, -0.021],
+        [U - 0.37, -0.062],
+        [U - 0.452, -0.084],
+        [U - 0.45, -0.099],
+        [U - 0.252, -0.088],
+        [U - 0.196, -0.072],
+      ],
+      Ho = FACE - 0.007,
+      Hi = FACE - 0.034,
+      c = [U - 0.3, -0.066],
+      out = inset(pocket, -0.006),
+      pos = [],
+      put = (...L) => L.forEach(([x, t, h]) => pos.push(...at(x, t, h).toArray()));
+    In.forEach((a, i) => {
+      const j = (i + 1) % In.length,
+        [x0, t0] = out[i],
+        [x1, t1] = out[j],
+        b = In[j];
+      // 겉면이 휘어 있어 긴 변을 한 번에 이으면 쟁반이 겉면을 뚫고 나온다. 짧게 나눠 잇는다
+      const n = Math.ceil(Math.hypot(x1 - x0, t1 - t0) / 0.015),
+        mx = (A, B, e) => A.map((v, k) => v + ((B[k] - v) * e) / n);
+      for (let e = 0; e < n; e++) {
+        const [o0, o1] = [e, e + 1].map((e) => [...mx([x0, t0], [x1, t1], e), Ho]),
+          [i0, i1] = [e, e + 1].map((e) => [...mx(a, b, e), Hi]);
+        put(o0, i1, o1, o0, i0, i1, i0, [...c, Hi], i1);
+      }
+    });
+    const g = new X3.BufferGeometry();
+    g.setAttribute('position', new X3.Float32BufferAttribute(pos, 3));
+    if (q < 0) flip(g.attributes.position);
+    g.computeVertexNormals();
+    scene.add(mesh(g, M0.tray));
+  }
+  // 홈을 비스듬히 가로지르는 넓적한 검은 손잡이
   solid(
-    rpoly(
-      new X3.Shape(),
+    poly(
       [
-        [0.02, -0.168],
-        [U - 0.17, -0.166],
-        [U - 0.08, -0.063],
-        [U - 0.1, 0],
-        [0.02, 0],
+        [U - 0.168, 0.016],
+        [U - 0.202, 0.002],
+        [U - 0.285, -0.071],
+        [U - 0.276, -0.096],
+        [U - 0.243, -0.088],
+        [U - 0.158, -0.004],
       ],
       0.008,
     ),
-    -BULGE,
-    0.004,
-    RM.pale,
-    0.002,
+    FACE - 0.024,
+    FACE + 0.003,
+    M0.grip,
+    0.006,
   );
-  // 홈 바닥과 오목한 판
-  solid(
-    rpoly(
-      new X3.Shape(),
-      pocket.map(([a, b]) => [a + (a < U - 0.2 ? -0.02 : 0.012), b + (b < -0.06 ? -0.012 : 0.014)]),
-      0.03,
-    ),
-    0.004,
-    0.016,
-    M0.post,
-    0.002,
-  );
-  solid(rpoly(new X3.Shape(), slant(0.08, 0.184), 0.016), 0.01, 0.038, M0.navy, 0.002);
-  // 홈 안에 비스듬히 누운 검은 손잡이
-  {
-    const a = at(U - 0.21, -0.108, 0.04),
-      b = at(U - 0.137, -0.022, 0.04),
-      o = tile(a.distanceTo(b), 0.03, 0.026, 0.008, mGls, 0, 0, -0.013),
-      g = new X3.Group(),
-      X = b.clone().sub(a).normalize(),
-      Z = N0.clone(),
-      Y = v3(0, 0, 0).crossVectors(Z, X).normalize();
-    Z.crossVectors(X, Y);
-    g.quaternion.setFromRotationMatrix(new X3.Matrix4().makeBasis(X, Y, Z));
-    g.position.copy(a).lerp(b, 0.5);
-    g.add(o);
-    bake(g);
-    scene.add(g);
-  }
   // 창턱의 은색 판: 김 서림을 막는 바람이 나오는 검은 홈과 나사
-  // 창틀 평면은 아래가 위보다 길다. 그 비율을 넣어야 판의 앞뒤 끝이 창틀 살에 묻히고 기둥과의 사이가 벌어지지 않는다
-  const s0 = 0.14,
-    s1 = U - 0.15,
-    sw = at(s0, 0.074, 0.036).distanceTo(at(s1, 0.074, 0.036));
-  spot(
-    (s0 + s1) / 2,
-    0.074,
-    0.036,
-    tile(sw, 0.062, 0.006, 0.004, M0.sil, 0, 0, 0),
-    tile(sw * 0.62, 0.014, 0.003, 0.003, mBlk, 0, 0.006, 0.005),
-    ...[-0.46, -0.36, 0.34, 0.43].flatMap((k) =>
-      [-0.018, 0.02].map((y) => Cy(0.0032, 0.0032, 0.002, mMet, -q * k * sw, y, 0.0066, 10).rotateX(Math.PI / 2)),
-    ),
-  );
-  // 걸쇠
-  spot(
-    U - 0.241,
-    -0.002,
+  {
+    const x0 = 0.14,
+      x1 = U - 0.19,
+      low = (x) => 0.066 - ((U - 0.215 - x) / (U - 0.355)) * 0.042,
+      high = (x) => 0.101 - ((U - 0.182 - x) / (U - 0.322)) * 0.04,
+      mid = (x, k) => low(x) + (high(x) - low(x)) * k;
+    solid(
+      poly(
+        [
+          [x0, low(x0)],
+          [x0, high(x0)],
+          [x1, high(x1)],
+          [U - 0.218, low(U - 0.218)],
+        ],
+        0.005,
+      ),
+      FACE - 0.004,
+      FACE + 0.0025,
+      M0.sil,
+      0.001,
+    );
+    const a = x0 + 0.07,
+      b = U - 0.25;
+    solid(
+      poly(
+        [
+          [a, mid(a, 0.44)],
+          [a, mid(a, 0.72)],
+          [b + 0.012, mid(b, 0.76)],
+          [b, mid(b, 0.42)],
+        ],
+        0.003,
+      ),
+      FACE - 0.002,
+      FACE + 0.0045,
+      mBlk,
+      0.001,
+    );
+    for (const [x, k] of [
+      [U - 0.204, 0.8],
+      [U - 0.224, 0.18],
+      [x0 + 0.02, 0.8],
+      [x0 + 0.02, 0.2],
+    ])
+      spot(x, mid(x, k), FACE + 0.003, Cy(0.0034, 0.0034, 0.002, mMet, 0, 0, 0, 12).rotateX(Math.PI / 2));
+  }
+  // 걸쇠: 검은 틈 속에 두 쪽으로 갈라진 판, 옆에는 금속 고리
+  spotA(
+    0.42,
+    U - 0.272,
+    0.032,
     FACE,
-    tile(0.05, 0.034, 0.003, 0.003, M0.sil, 0, 0, 0),
-    tile(0.017, 0.028, 0.006, 0.003, mMet, -0.011, 0, 0.002),
-    tile(0.017, 0.028, 0.006, 0.003, mMet, 0.011, 0, 0.002),
+    tile(0.036, 0.046, 0.003, 0.002, mBlk, 0, 0, 0),
+    tile(0.013, 0.038, 0.004, 0.0015, M0.sil, -0.0085, 0, 0.001),
+    tile(0.013, 0.038, 0.004, 0.0015, M0.sil, 0.0065, 0, 0.001),
+    Cy(0.0022, 0.0022, 0.036, mMet, -q * 0.0165, 0, 0.005, 10),
+    tile(0.008, 0.008, 0.006, 0.0015, M0.sil, -q * 0.0165, 0.016, 0.002),
+    tile(0.008, 0.008, 0.006, 0.0015, M0.sil, -q * 0.0165, -0.016, 0.002),
   );
-  // 기둥의 둥근 마개와 아래쪽 고정 구멍
-  spot(U - 0.108, H * 0.525, FACE, Cy(0.011, 0.012, 0.004, M0.plug, 0, 0, 0.001, 24).rotateX(Math.PI / 2));
+  // 기둥의 둥근 마개와 창턱 앞쪽의 고정 구멍
+  spot(U - 0.13, 0.296, FACE, Cy(0.0105, 0.0115, 0.004, M0.plug, 0, 0, 0.001, 24).rotateX(Math.PI / 2));
   spot(
-    U - 0.102,
-    0.054,
+    U - 0.139,
+    0.08,
     FACE,
-    Cy(0.0085, 0.0085, 0.002, mBlk, 0, 0, 0, 20).rotateX(Math.PI / 2),
-    mesh(new X3.TorusGeometry(0.009, 0.0016, 8, 24), M0.brass, 0, 0, 0.001),
+    Cy(0.0095, 0.0095, 0.002, mBlk, 0, 0, 0.0015, 20).rotateX(Math.PI / 2),
+    mesh(new X3.TorusGeometry(0.0062, 0.0014, 8, 24), M0.brass, 0, -0.001, 0.003),
   );
-  // 오목한 판 안의 송풍구와 스위치
+  // 송풍구 판: 도톰한 테두리 안에 오목하게 들어간 남색 판
+  {
+    const rim = poly(inset(vent, -0.003), 0.022);
+    rim.holes.push(hole(inset(vent, 0.009), 0.014));
+    solid(rim, FACE - 0.006, FACE + 0.005, RM.pale, 0.0025);
+    solid(poly(inset(vent, 0.005), 0.014), 0.026, FACE - 0.01, M0.navy, 0.002);
+  }
   const ribs = [...Array(16)].map((_, i) => {
       const a = (i / 16) * Math.PI * 2,
-        b = Bx(0.0024, 0.006, 0.011, mBlk, Math.cos(a) * 0.0195, 0.04 + Math.sin(a) * 0.0195, 0.008);
+        b = Bx(0.002, 0.005, 0.011, mBlk, Math.cos(a) * 0.0155, 0.022 + Math.sin(a) * 0.0155, 0.008);
       b.rotation.z = a - Math.PI / 2;
       return b;
     }),
     onoff = ['ON', 'OFF'].map((t, i) => {
-      const p = plate(0.014, 0.005, [t], '#3b4656', '#ffffff');
-      p.position.set(0, i ? -0.073 : -0.038, 0.0012);
+      const p = plate(0.013, 0.0046, [t], '#3b4656', '#ffffff');
+      p.position.set(0, i ? -0.0515 : -0.0225, 0.0008);
       return p;
     });
   spotA(
-    TILT,
-    px,
-    py,
-    0.038,
-    Cy(0.019, 0.021, 0.014, mBlk, 0, 0.04, 0.007, 32).rotateX(Math.PI / 2),
+    0.2,
+    U - 0.158,
+    0.4255,
+    FACE - 0.01,
+    Cy(0.015, 0.017, 0.014, mBlk, 0, 0.022, 0.007, 32).rotateX(Math.PI / 2),
     ...ribs,
-    ...[0.0125, 0.0085, 0.0045].map((r) => mesh(new X3.TorusGeometry(r, 0.0012, 8, 28), mMet, 0, 0.04, 0.0145)),
-    mesh(new X3.TorusGeometry(0.024, 0.0012, 6, 20, 1.5), mWht, 0, 0.044, 0.0015).rotateZ(0.8),
-    Cy(0.006, 0.007, 0.004, mBlk, 0, -0.008, 0.002, 18).rotateX(Math.PI / 2),
-    tile(0.019, 0.023, 0.004, 0.002, mBlk, 0, -0.055, 0),
-    Bx(0.012, 0.009, 0.006, mGls, 0, -0.051, 0.005),
+    ...[0.01, 0.0068, 0.0036].map((r) => mesh(new X3.TorusGeometry(r, 0.001, 8, 28), mMet, 0, 0.022, 0.0145)),
+    mesh(new X3.TorusGeometry(0.0205, 0.001, 6, 20, 1.5), mWht, 0, 0.026, 0.001).rotateZ(0.8),
+    Cy(0.0052, 0.006, 0.004, mBlk, 0, -0.0107, 0.002, 18).rotateX(Math.PI / 2),
+    tile(0.016, 0.02, 0.004, 0.002, mBlk, 0, -0.037, 0),
+    Bx(0.011, 0.008, 0.006, mGls, 0, -0.0335, 0.005),
     ...onoff,
   );
 }
