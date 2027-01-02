@@ -2224,7 +2224,7 @@ const cons = (s, name, who) => {
   );
   lev(
     'tiller' + s,
-    s === 'L' ? 69 : 239,
+    s === 'L' ? 108 : 212,
     155,
     80,
     70,
@@ -2236,7 +2236,7 @@ const cons = (s, name, who) => {
   );
   pb(
     'pdisc' + s,
-    s === 'L' ? 69 : 239,
+    s === 'L' ? 108 : 212,
     155,
     '',
     `PEDAL DISC 버튼(${who})`,

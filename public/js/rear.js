@@ -260,7 +260,7 @@ function putG(g, id) {
   return g;
 }
 /* 창틀: 네 꼭짓점 사이를 막고 모서리가 둥근 구멍을 낸다 */
-function winFrame(q, m, inset, cut) {
+function winFrame(q, m, inset, cut, fit) {
   const P0 = q.map((e) => v3(...e)),
     U = (P0[0].distanceTo(P0[1]) + P0[3].distanceTo(P0[2])) / 2,
     Vv = (P0[0].distanceTo(P0[3]) + P0[1].distanceTo(P0[2])) / 2,
@@ -285,6 +285,7 @@ function winFrame(q, m, inset, cut) {
     A.copy(P0[0]).lerp(P0[1], u);
     B.copy(P0[3]).lerp(P0[2], u);
     A.lerp(B, v).addScaledVector(N, p.getZ(i) - 0.006);
+    fit && fit(A);
     p.setXYZ(i, A.x, A.y, A.z);
   }
   // 뒤집힌 쪽은 삼각형 도는 방향도 뒤집는다
@@ -325,7 +326,16 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     N = v3(0, 0, 0).crossVectors(A[2].clone().sub(A[0]), A[3].clone().sub(A[1])).normalize(),
     N0 = v3(0, 0, 0)
       .crossVectors(A[1].clone().sub(A[0]), v3(0, 1, 0))
-      .normalize();
+      .normalize(),
+    // 창턱부터 아래는 유리 면보다 안쪽으로 튀어나온 상자다. 앞 기둥 쪽은 더 위에서부터 나온다.
+    // 이 깊이라야 사진에서 창틀 앞 꼭짓점, 글레어실드 끝, 남색 판의 선이 한꺼번에 맞는다
+    BULGE = 0.1,
+    ease = (e) => ((e = Math.max(0, Math.min(1, e))), e * e * (3 - 2 * e)),
+    bulge = (x, t) => {
+      const top = 0.105 + 0.235 * ease((x - U + 0.16) / 0.11),
+        k = Math.max(0, Math.min(1, (top - t) / (top + 0.015)));
+      return BULGE * (k + ease(k)) * 0.5 * ease(x / 0.3);
+    };
   if (N.x * q > 0) N.negate();
   if (N0.x * q > 0) N0.negate();
   // 창턱 위는 유리 기울기를, 아래는 벽을 따라 곧게 내려간다
@@ -335,10 +345,10 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
       if (t > 0) p.lerp(A[3].clone().lerp(A[2], u), t / H);
       else p.y += t;
       const k = Math.min(1, Math.max(0, (0.03 - t) / 0.06));
-      return p.addScaledVector(N.clone().lerp(N0, k).normalize(), h);
+      return p.addScaledVector(N.clone().lerp(N0, k).normalize(), h).addScaledVector(N0, bulge(x, t));
     },
     FACE = 0.05,
-    solid = (sh, z0, z1, m, b = 0.006) => {
+    solid = (sh, z0, z1, m, b = 0.006, cell = 0.045) => {
       const g = new X3.ExtrudeGeometry(sh, {
           depth: z1 - z0 - b * 2,
           bevelSize: b,
@@ -346,7 +356,7 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
           bevelSegments: 3,
           curveSegments: 8,
         }),
-        f = finer(g, 0.045),
+        f = finer(g, cell),
         p = f.attributes.position,
         nr = f.attributes.normal;
       for (let i = 0; i < p.count; i++) {
@@ -413,12 +423,12 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
         [-w / 2, h / 2],
       ].map(([a, b]) => [px + a * Math.cos(TILT) - b * Math.sin(TILT), py + a * Math.sin(TILT) + b * Math.cos(TILT)]),
     pocket = [
-      [U - 0.38, -0.122, 0.012],
-      [U - 0.36, -0.08, 0.03],
-      [U - 0.12, -0.012, 0.03],
-      [U - 0.074, -0.018, 0.014],
-      [U - 0.056, -0.06, 0.01],
-      [U - 0.1, -0.118, 0.01],
+      [U - 0.46, -0.128, 0.012],
+      [U - 0.43, -0.09, 0.03],
+      [U - 0.235, -0.038, 0.05],
+      [U - 0.132, -0.012, 0.014],
+      [U - 0.106, -0.053, 0.01],
+      [U - 0.146, -0.104, 0.01],
     ],
     glass = [
       [0.13, 0.05, 0.05],
@@ -429,10 +439,15 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     body = rpoly(
       new X3.Shape(),
       [
-        [0.012, -0.2, 0.01],
-        [U - 0.062, -0.18, 0.016],
-        [U - 0.01, -0.056, 0.012],
-        [U - 0.026, 0.01, 0.06],
+        [0.012, -0.17, 0.01],
+        [U - 0.163, -0.168, 0.008],
+        [U - 0.073, -0.062, 0.004],
+        [U - 0.0815, -0.044, 0.006],
+        [U - 0.0915, -0.023, 0.01],
+        [U - 0.098, 0, 0.012],
+        [U - 0.0915, 0.025, 0.012],
+        [U - 0.0815, 0.082, 0.02],
+        [U - 0.048, 0.265, 0.02],
         [U - 0.022, H + 0.005, 0.01],
         [0.012, H + 0.005, 0.01],
       ],
@@ -443,12 +458,30 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
     rpoly(new X3.Path(), pocket, 0.03),
     rpoly(new X3.Path(), slant(0.064, 0.17), 0.016),
   );
-  solid(body, 0, FACE, RM.pale, 0.009);
+  solid(body, 0, FACE, RM.pale, 0.009, 0.024);
+  // 튀어나온 상자의 속. 아래나 앞에서 들여다봐도 비어 보이지 않게 벽까지 채운다
+  solid(
+    rpoly(
+      new X3.Shape(),
+      [
+        [0.02, -0.168],
+        [U - 0.17, -0.166],
+        [U - 0.08, -0.063],
+        [U - 0.1, 0],
+        [0.02, 0],
+      ],
+      0.008,
+    ),
+    -BULGE,
+    0.004,
+    RM.pale,
+    0.002,
+  );
   // 홈 바닥과 오목한 판
   solid(
     rpoly(
       new X3.Shape(),
-      pocket.map(([a, b]) => [a + (a < U - 0.13 ? -0.02 : 0.02), b + (b < -0.06 ? -0.012 : 0.02)]),
+      pocket.map(([a, b]) => [a + (a < U - 0.2 ? -0.02 : 0.012), b + (b < -0.06 ? -0.012 : 0.014)]),
       0.03,
     ),
     0.004,
@@ -459,8 +492,8 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   solid(rpoly(new X3.Shape(), slant(0.08, 0.184), 0.016), 0.01, 0.038, M0.navy, 0.002);
   // 홈 안에 비스듬히 누운 검은 손잡이
   {
-    const a = at(U - 0.155, -0.118, 0.042),
-      b = at(U - 0.077, -0.02, 0.042),
+    const a = at(U - 0.21, -0.108, 0.04),
+      b = at(U - 0.137, -0.022, 0.04),
       o = tile(a.distanceTo(b), 0.03, 0.026, 0.008, mGls, 0, 0, -0.013),
       g = new X3.Group(),
       X = b.clone().sub(a).normalize(),
@@ -476,7 +509,7 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   // 창턱의 은색 판: 김 서림을 막는 바람이 나오는 검은 홈과 나사
   // 창틀 평면은 아래가 위보다 길다. 그 비율을 넣어야 판의 앞뒤 끝이 창틀 살에 묻히고 기둥과의 사이가 벌어지지 않는다
   const s0 = 0.14,
-    s1 = U - 0.146,
+    s1 = U - 0.15,
     sw = at(s0, 0.074, 0.036).distanceTo(at(s1, 0.074, 0.036));
   spot(
     (s0 + s1) / 2,
@@ -490,8 +523,8 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   );
   // 걸쇠
   spot(
-    U - 0.208,
-    -0.004,
+    U - 0.241,
+    -0.002,
     FACE,
     tile(0.05, 0.034, 0.003, 0.003, M0.sil, 0, 0, 0),
     tile(0.017, 0.028, 0.006, 0.003, mMet, -0.011, 0, 0.002),
@@ -500,8 +533,8 @@ function sideFrame(q, lo0, lo1, hi1, hi0, M0) {
   // 기둥의 둥근 마개와 아래쪽 고정 구멍
   spot(U - 0.108, H * 0.525, FACE, Cy(0.011, 0.012, 0.004, M0.plug, 0, 0, 0.001, 24).rotateX(Math.PI / 2));
   spot(
-    U - 0.063,
-    0.056,
+    U - 0.102,
+    0.054,
     FACE,
     Cy(0.0085, 0.0085, 0.002, mBlk, 0, 0, 0, 20).rotateX(Math.PI / 2),
     mesh(new X3.TorusGeometry(0.009, 0.0016, 8, 24), M0.brass, 0, 0, 0.001),
